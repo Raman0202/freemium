@@ -1,5 +1,5 @@
 import { useMemo, useState, type JSX } from 'react'
-import { ArrowLeft, ArrowRight, Play } from 'lucide-react'
+import { ArrowLeft, Play } from 'lucide-react'
 import { C, Button, DataTable, FlowChart, IndiaMap, NumberField, Segmented } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { optimiseDispatch } from '../lib/bess.ts'
@@ -9,7 +9,9 @@ import { SECTIONS } from '../nav.ts'
 import { CoalStock, POWER, Power, RE_BY_SOURCE, RE_SHARE, Renewable, ReservoirLevels, Stocks } from '../pages/AllIndia.tsx'
 import { DAY, INSTALLED, LAYERS, LayerDetail, MAP_REGIONS, MARKETS, Move, SOURCES, StateDialog, rowOf, valuesOf, type Layer } from '../pages/Atlas.tsx'
 import { BessProjects, FIGURES, GOALS, SizeMatrix } from '../pages/Bess.tsx'
-import { Catalog, Grants, IES_GOALS, Requests, Transactions } from '../pages/Ies.tsx'
+import { Billing } from '../pages/Billing.tsx'
+import { Catalog, Grants, Requests, Transactions } from '../pages/Ies.tsx'
+import { IesIntro } from '../pages/IesIntro.tsx'
 import { Entities, EX_COLOR, Products, RANKED, REGION_NET, RegionMarket, Traders, weighted } from '../pages/Market.tsx'
 import { CapabilityFlow, Forecast } from '../pages/Price.tsx'
 import { BarRows, BlockLine, Card, DayChart, Hero, Split, StatGrid, useDetails, useScrub } from './kit.tsx'
@@ -263,33 +265,7 @@ const IES_TABS = [{ value: 'catalog', label: 'Datasets' }, { value: 'requests', 
 
 function IesScreen() {
   const [linked, setTab] = useLinkedView()
-  return linked && linked in IES_VIEWS ? <IesPlatform tab={linked} onTab={setTab} onBack={() => setTab(null)} /> : <IesGoals onOpen={setTab} />
-}
-
-function IesGoals({ onOpen }: { onOpen: (tab: string) => void }) {
-  const [id, setId] = useState('catalog')
-  return (
-    <>
-      <Hero label="Datasets in the catalog" value={d.datasets.length} show={whole} unit={`${d.datasets.filter((x) => x.status === 'Published').length} published`}>
-        <dl className="m-trio">
-          <div><dt>Pending requests</dt><dd>{d.accessRequests.filter((r) => r.status === 'Pending').length}</dd></div>
-          <div><dt>Active grants</dt><dd>{d.grants.filter((g) => g.status === 'Active').length}</dd></div>
-          <div><dt>Transactions</dt><dd>{d.transactions.length}</dd></div>
-        </dl>
-      </Hero>
-      <Card title="What do you want to do with energy data?" flush>
-        <ul className="m-goals">{IES_GOALS.map((g) => {
-          const on = g.id === id
-          return (
-            <li key={g.id} data-on={on || undefined}>
-              <button type="button" aria-expanded={on} onClick={() => setId(g.id)}><i aria-hidden><g.icon size={20} /></i><span><b>{g.title}</b><small>{g.text}</small></span></button>
-              <div inert={!on}><div><ul>{g.get.map((t) => <li key={t}>{t}</li>)}</ul><dl>{g.figures.map((f) => <div key={f.name}><dt>{f.name}</dt><dd>{f.text}</dd></div>)}</dl><Button variant="primary" className="wide" icon={ArrowRight} onClick={() => onOpen(g.id)}>Go to IES platform</Button></div></div>
-            </li>
-          )
-        })}</ul>
-      </Card>
-    </>
-  )
+  return linked && linked in IES_VIEWS ? <IesPlatform tab={linked} onTab={setTab} onBack={() => setTab(null)} /> : <IesIntro onOpen={() => setTab('catalog')} />
 }
 
 function IesPlatform({ tab, onTab, onBack }: { tab: string; onTab: (tab: string) => void; onBack: () => void }) {
@@ -298,7 +274,7 @@ function IesPlatform({ tab, onTab, onBack }: { tab: string; onTab: (tab: string)
   return (
     <>
       <Hero label="Requests waiting for a decision" value={count('Pending')} show={whole} unit={`of ${d.accessRequests.length}`}
-        tools={<div className="m-tools"><button type="button" onClick={onBack}><ArrowLeft size={18} aria-hidden />Goals</button></div>}>
+        tools={<div className="m-tools"><button type="button" onClick={onBack}><ArrowLeft size={18} aria-hidden />About IES</button></div>}>
         <Split unit="" parts={[{ label: 'Pending', color: C[1], value: count('Pending') }, { label: 'Approved', color: C[0], value: count('Approved') }, { label: 'Denied', color: '#C9D3D8', value: count('Denied') }]} />
         <Segmented label="Records" value={tab} onChange={onTab} options={IES_TABS} />
       </Hero>
@@ -308,4 +284,4 @@ function IesPlatform({ tab, onTab, onBack }: { tab: string; onTab: (tab: string)
 }
 
 /** Phone screen of each section, by section id. */
-export const SCREENS: Record<string, () => JSX.Element> = { atlas: AtlasScreen, 'all-india': IndiaScreen, price: PriceScreen, market: MarketScreen, bess: BessScreen, ies: IesScreen }
+export const SCREENS: Record<string, () => JSX.Element> = { atlas: AtlasScreen, 'all-india': IndiaScreen, price: PriceScreen, market: MarketScreen, bess: BessScreen, ies: IesScreen, billing: Billing }

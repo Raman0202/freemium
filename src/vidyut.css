@@ -1,0 +1,67 @@
+/* Vidyut AI: the chat page, and the round button that opens it */
+.v-fab { position: fixed; z-index: 5; right: 20px; bottom: 20px; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(135deg, #f18e52, #dd6a34); box-shadow: 0 0 0 3px #fff, 0 10px 24px rgb(226 112 58 / .4); color: #fff; animation: v-float 4s ease-in-out infinite; transition: scale var(--fast) var(--ease); }
+.v-fab:is(:hover, :focus-visible) { animation-play-state: paused; scale: 1.06; } .v-fab:active { scale: .96; }
+/* Floats up and down, with a small wobble near the top. Off under reduced motion, as in styles.css. */
+@keyframes v-float { 0%, 100% { transform: none; } 40% { transform: translateY(-7px); } 48% { transform: translateY(-7px) rotate(-9deg); } 56% { transform: translateY(-7px) rotate(8deg); } 64% { transform: translateY(-6px) rotate(-5deg); } 72% { transform: translateY(-5px) rotate(2deg); } }
+/* It floats over the panels. Pages that scroll get room at the end, so their last row can clear it. */
+.land .land-end { padding-bottom: 92px; }
+
+.vidyut { --v-bg: #fff; --v-side: #f4f7f8; --v-ink: #24494f; --v-on-ink: #fff; position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; border: 1px solid var(--panel-edge); border-radius: var(--r-card); background: var(--card); color: var(--foreground); font-size: 14px; }
+.vidyut[data-dark] {
+  color-scheme: dark; --v-bg: #141b20; --v-side: #10161a; --v-ink: #d9e6e8; --v-on-ink: #17282b; --card: #1c252b; --value: #f1f5f9; --headline: #f1f5f9; --foreground: #d5dde4; --gray-700: #e2e8f0; --gray-600: #b6c2cc; --muted: #93a1ad;
+  --muted-bg: #28333b; --hairline: rgb(163 177 198 / .18); --panel-edge: rgb(130 145 168 / .3); --primary-soft: #3a2a20; --primary-soft-border: #6b452e;
+}
+
+.v-side { flex: none; width: 272px; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px 0; border-right: 1px solid var(--hairline); background: var(--v-side); }
+.v-side header { display: flex; align-items: center; gap: 10px; padding: 0 2px 14px 6px; } .v-side header p { flex: 1; }
+.v-side header i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(135deg, #f18e52, #dd6a34); color: #fff; }
+.v-side header b { display: block; font: 600 17px/1.3 var(--font-display); color: var(--headline); } .v-side header b span, .v-home h2 span { color: var(--primary); } .v-side small { font-size: 12px; color: var(--muted); }
+.v-item { flex: none; display: flex; align-items: center; gap: 11px; width: 100%; min-height: 38px; padding: 0 10px; border-radius: var(--r-md); text-align: left; color: var(--gray-700); }
+.v-find { background: var(--card); } .v-item svg { flex: none; } .v-item > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-item:hover, .v-item[aria-current] { background: color-mix(in srgb, var(--v-ink) 8%, transparent); } .v-item[aria-current] { font-weight: 500; color: var(--headline); }
+.v-new, .v-new:hover { margin-bottom: 6px; background: var(--card); box-shadow: inset 0 0 0 1px var(--panel-edge), var(--lift-sm); font-weight: 600; color: var(--headline); } .v-new:hover { box-shadow: inset 0 0 0 1px var(--primary), var(--lift-sm); } .v-new svg { color: var(--primary); }
+.v-find:focus-within { box-shadow: inset 0 0 0 1px var(--primary); } .v-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; } .v-find button { display: grid; place-items: center; width: 28px; height: 28px; }
+.v-side nav { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 10px; } .v-side nav > p { padding: 16px 10px; color: var(--muted); }
+.v-side h3 { padding: 18px 10px 4px; font: 500 12px/1.4 var(--font-sans); letter-spacing: 0; color: var(--muted); }
+.v-side footer { display: flex; align-items: center; gap: 10px; margin: 0 -10px; padding: 12px 18px; border-top: 1px solid var(--hairline); color: var(--headline); }
+
+.v-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--v-bg); }
+.v-tools { flex: none; display: flex; padding: 10px; } .v-theme { margin-left: auto; } .vidyut .icon-btn { color: var(--gray-600); } .vidyut .icon-btn:hover { background: var(--muted-bg); }
+.v-home { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 0 24px 56px; } .v-home::before, .v-home::after { content: ''; flex: 1; } .v-home > * { width: 100%; max-width: 760px; }
+.v-home h2 { font-size: clamp(26px, 2.5vw, 38px); font-weight: 600; line-height: 1.2; letter-spacing: -.035em; color: var(--v-ink); } .v-home > p { margin: 6px 0 22px; font-size: 16px; color: var(--muted); }
+
+.v-ask { flex: none; width: 100%; max-width: 760px; padding: 16px 12px 10px 18px; border: 1px solid var(--panel-edge); border-radius: 18px; background: var(--card); box-shadow: 0 1px 2px rgb(36 73 79 / .06), 0 14px 36px -12px rgb(36 73 79 / .2); transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.v-ask:focus-within { border-color: var(--primary); box-shadow: 0 0 0 4px rgb(241 142 82 / .14), 0 14px 36px -12px rgb(36 73 79 / .2); }
+.v-ask textarea { display: block; width: 100%; max-height: 160px; padding: 0; border: 0; outline: 0; resize: none; background: none; color: var(--value); font: 400 16px/1.5 var(--font-sans); } .v-ask textarea::placeholder { color: var(--muted); }
+.v-ask > div { display: flex; align-items: center; gap: 8px; margin: 6px 0 0 -8px; }
+.v-file { min-width: 0; display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: var(--r-full); background: var(--muted-bg); font-size: 12px; } .v-file > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .v-file button { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
+.v-send { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-left: auto; border-radius: 11px; background: linear-gradient(135deg, #f18e52, #dd6a34); color: #fff; } .v-send:disabled { opacity: 1; background: var(--muted-bg); color: var(--muted); }
+
+.v-topics { flex: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.v-topics > * { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border: 1px solid var(--panel-edge); border-radius: var(--r-full); background: var(--card); color: var(--gray-700); text-decoration: none; }
+.v-topics svg { color: var(--primary); } .v-topics > :hover { border-color: var(--primary); } .v-topics > [aria-pressed='true'] { border-color: var(--v-ink); background: var(--v-ink); font-weight: 500; color: var(--v-on-ink); } .v-topics > [aria-pressed='true'] svg { color: inherit; }
+.v-examples { flex: none; margin-top: 8px; } .v-examples li + li { border-top: 1px solid var(--hairline); }
+.v-examples button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 42px; padding: 8px 6px; border-radius: 6px; font-size: 15px; text-align: left; color: var(--gray-600); } .v-examples svg { flex: none; color: var(--subtle); } .v-examples button:hover { color: var(--headline); } .v-examples button:hover svg { color: var(--primary); }
+
+.v-log { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 820px; margin: 0 auto; padding: 0 20px 16px; } .v-log > div { display: flex; flex-direction: column; gap: 14px; padding-bottom: 20px; font-size: 15px; line-height: 1.55; }
+.v-q { align-self: flex-end; max-width: 80%; padding: 9px 15px; border-radius: 18px 18px 4px; background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary-soft-border); color: var(--headline); overflow-wrap: anywhere; white-space: pre-wrap; }
+.v-a { display: flex; gap: 10px; } .v-a i { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #fff; }
+.v-log + .v-ask { width: calc(100% - 40px); margin: 0 auto 20px; }
+
+.v-preview .v-topics { justify-content: center; }
+.v-preview { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; border: 1px solid var(--panel-edge); border-radius: var(--r-xl); background: #f8fafc; text-align: center; font-size: 14px; }
+.v-preview > i { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 18px; border-radius: 50%; background: linear-gradient(135deg, #f18e52, #dd6a34); color: #fff; } .v-preview > p { font: 600 20px/1.4 var(--font-display); color: var(--headline); }
+
+/* Phones: fills the page above the tabs, and the chat list slides over the chat. Keep in step with usePhone. */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  .v-fab { right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); } .m-app + .v-fab { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .m-app:has(+ .v-fab) .m-page { padding-bottom: calc(152px + env(safe-area-inset-bottom)); }
+  .m-page > .vidyut { flex: 1; min-height: 0; border: 0; border-radius: 0; }
+  .v-side { position: absolute; inset: 0 auto 0 0; z-index: 2; width: min(300px, 86%); box-shadow: var(--lift-pop); }
+  .v-item { min-height: 44px; } .v-find input { font-size: 16px; } .v-topics > * { height: 44px; } .v-send, .vidyut .icon-btn { width: 44px; height: 44px; }
+  .v-home { padding: 0 16px 12px; } .v-home .v-topics { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; width: calc(100% + 32px); scrollbar-width: none; } .v-home .v-topics > * { flex: none; } .v-examples button { min-height: 44px; } .v-log { padding-inline: 16px; } .v-log + .v-ask { width: calc(100% - 24px); margin-bottom: 8px; }
+}
+/* The bolt is solid wherever it stands for Vidyut AI on orange */
+:is(.v-fab, .v-side header i, .v-a i, .v-preview > i) svg { fill: currentColor; }
+/* A table's page arrows sit left of the floating button, so both can be clicked */
+.app .page .pager { padding-right: 68px; }

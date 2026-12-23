@@ -14,9 +14,9 @@ export function IconButton({ label, icon: Icon, children, className = '', ...res
 
 export type Tone = 'soft' | 'secondary' | 'success' | 'destructive' | 'warning' | 'info'
 const STATUS_TONE: Record<string, Tone> = {
-  Critical: 'destructive', Failed: 'destructive', Denied: 'destructive', Revoked: 'destructive',
+  Critical: 'destructive', Mismatch: 'destructive', Failed: 'destructive', Denied: 'destructive', Revoked: 'destructive',
   'Below norm': 'warning', 'Under construction': 'soft', Active: 'soft',
-  Adequate: 'success', Available: 'success', Approved: 'success', Operational: 'success', Published: 'success', Success: 'success', Open: 'success',
+  Adequate: 'success', Verified: 'success', Available: 'success', Approved: 'success', Operational: 'success', Published: 'success', Success: 'success', Open: 'success',
   Consent: 'info', Grant: 'info',
 }
 /** Every status word maps to one colour here; unknown words are grey. */
@@ -32,7 +32,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, v
     const el = track.current!
     const place = () => {
       const on = el.querySelector<HTMLElement>('[data-on]')
-      if (on) setPill({ x: on.offsetLeft, w: on.offsetWidth })
+      setPill(on ? { x: on.offsetLeft, w: on.offsetWidth } : { x: 0, w: 0 }) // no pill when the page has no tab
     }
     place()
     const on = el.querySelector<HTMLElement>('[data-on]')

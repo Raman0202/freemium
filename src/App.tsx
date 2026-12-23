@@ -6,16 +6,18 @@ import { blockAt, blockTime, fmt } from './lib/format.ts'
 import { useHash, useNow, usePhone, usePlan } from './lib/hooks.ts'
 import { SCREENS } from './mobile/screens.tsx'
 import { PhoneShell } from './mobile/Shell.tsx'
-import { pathOf, SECTIONS } from './nav.ts'
+import { pathOf, SECTIONS, TABS } from './nav.ts'
 import { AllIndia } from './pages/AllIndia.tsx'
 import { PowerAtlas } from './pages/Atlas.tsx'
 import { Bess } from './pages/Bess.tsx'
+import { Billing } from './pages/Billing.tsx'
 import { Ies } from './pages/Ies.tsx'
 import { Landing } from './pages/Landing.tsx'
 import { MarketMonitoring } from './pages/Market.tsx'
 import { PriceForecast } from './pages/Price.tsx'
+import { Vidyut, VidyutButton } from './pages/Vidyut.tsx'
 
-const PAGES: Record<string, () => JSX.Element> = { atlas: PowerAtlas, 'all-india': AllIndia, price: PriceForecast, market: MarketMonitoring, bess: Bess, ies: Ies }
+const PAGES: Record<string, () => JSX.Element> = { atlas: PowerAtlas, 'all-india': AllIndia, price: PriceForecast, market: MarketMonitoring, bess: Bess, ies: Ies, billing: Billing }
 
 const peakPrice = Math.max(...prices.DAM.map((p) => p.forecast))
 const ALERTS = [
@@ -24,10 +26,12 @@ const ALERTS = [
 ]
 // Placeholder until sign-in exists: fill from the session.
 const ACCOUNT = { initials: 'AD', name: 'Admin' }
+/** The same page on desktop and phone. */
+const VidyutPage = () => <Vidyut account={ACCOUNT} />
 const DESTINATIONS = SECTIONS.flatMap((s) => s.views.map((v) => ({ section: s.label, ...v, path: pathOf(s, v) })))
 
 /** The bare address is the landing page; #/section is the app. */
-export const App = () => (/^#?\/?$/.test(useHash()) ? <Landing /> : <Shell />)
+export const App = () => (/^#?\/?$/.test(useHash()) ? <><Landing /><VidyutButton /></> : <Shell />)
 
 function Shell() {
   const hash = useHash()
@@ -35,7 +39,7 @@ function Shell() {
   const [plan, setPlan] = usePlan()
   const [open, setOpen] = useState<'search' | 'alerts' | 'more' | 'account' | null>(null)
   const section = SECTIONS.find((s) => s.id === hash.split('/')[1]) ?? SECTIONS[0]
-  const Page = (phone ? SCREENS : PAGES)[section.id]
+  const Page = section.id === 'vidyut' ? VidyutPage : (phone ? SCREENS : PAGES)[section.id]
 
   useEffect(() => { document.title = `${section.label} · GNAi` }, [section])
   useEffect(() => {
@@ -59,12 +63,13 @@ function Shell() {
         <IconButton className="bell" label={`Alerts, ${ALERTS.length}`} icon={Bell} onClick={() => setOpen('alerts')}>{ALERTS.length > 0 && <em>{ALERTS.length}</em>}</IconButton>
         <button type="button" className="avatar" aria-label="Account" title="Account" onClick={() => setOpen('account')}>{ACCOUNT.initials}</button>
       </header>
-      <div className="nav-row"><Segmented variant="bar" label="Sections" value={section.id} onChange={goSection} options={SECTIONS.map((s, i) => ({ value: s.id, label: s.label, icon: s.icon, group: s.group === SECTIONS[i - 1]?.group ? undefined : s.group }))} /><Clock /></div>
+      <div className="nav-row"><Segmented variant="bar" label="Sections" value={section.id} onChange={goSection} options={TABS.map((s, i) => ({ value: s.id, label: s.label, icon: s.icon, group: s.group === TABS[i - 1]?.group ? undefined : s.group }))} /><Clock /></div>
 
       <main key={section.id} className="page" aria-label={section.label}>
         <Page />
       </main>
       </div>}
+      {section.id !== 'vidyut' && <VidyutButton />}
 
       {open === 'search' && <SearchPalette onClose={() => setOpen(null)} onGo={goFromDialog} />}
       {open === 'alerts' && (

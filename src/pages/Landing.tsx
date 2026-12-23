@@ -1,22 +1,27 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Mail, MapPinned, Megaphone, Signal, Wifi } from 'lucide-react'
+import { ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Mail, MapPinned, Megaphone, Network, ReceiptIndianRupee, Signal, Wifi, Zap } from 'lucide-react'
 import { Button, C, Chart, IndiaMap, Logo } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { optimiseDispatch } from '../lib/bess.ts'
 import { avg, blockTime, fmt } from '../lib/format.ts'
 import { useBlock, useMedia } from '../lib/hooks.ts'
-import { pathOf, SECTIONS } from '../nav.ts'
+import { pathOf, SECTIONS, TABS } from '../nav.ts'
 import { PowerChart } from './AllIndia.tsx'
 import { DAY, MAP_REGIONS } from './Atlas.tsx'
+import { BillingPair } from './Billing.tsx'
+import { IesPair } from './IesIntro.tsx'
 import { RegionFlows } from './Market.tsx'
 import { PriceChart } from './Price.tsx'
+import { VidyutPreview } from './Vidyut.tsx'
 
-type Screen = 'price' | 'demand'
-const SCREENS = [['price', 'DAM Price', IndianRupee], ['demand', 'Demand', MapPinned]] as const
+type Screen = 'price' | 'demand' | 'vidyut'
+type Preview = Screen | 'billing' | 'ies'
+const PREVIEWS = [['price', 'DAM Price', IndianRupee], ['demand', 'Demand', MapPinned], ['billing', 'Billing', ReceiptIndianRupee], ['ies', 'IES', Network], ['vidyut', 'Vidyut AI', Zap]] as const
 const [DAM, RTM] = (['DAM', 'RTM'] as const).map((m) => d.prices[m].map((r) => r.forecast))
 /** What the app shows on each screen: its section, main panel and key figures. */
 function useScreen(id: Screen) {
   const block = useBlock(), now = DAY[block]
+  if (id === 'vidyut') return { section: 'vidyut', title: 'Vidyut AI', view: <VidyutPreview />, kpis: [] }
   return id === 'price'
     ? { section: 'price', title: 'DAM Price Forecast', view: <PriceChart market="DAM" rows={d.prices.DAM} />, kpis: [['Average DAM', fmt(avg(DAM), 2), '₹/kWh'], ['Maximum DAM', fmt(Math.max(...DAM), 2), '₹/kWh'], ['Average RTM', fmt(avg(RTM), 2), '₹/kWh']] }
     : { section: 'atlas', title: 'State-wise Demand', view: <IndiaMap values={now.states} name="Demand" unit="MW" />, kpis: [['Demand', fmt(now.demand), 'MW'], ['Generation', fmt(now.totalGeneration), 'MW'], ['Grid frequency', fmt(d.frequencyCurve[block], 2), 'Hz']] }
@@ -30,8 +35,8 @@ function Laptop({ screen }: { screen: Screen }) {
     <section className="laptop" aria-label="Desktop view">
       <div className="lid">
         <div className="screen">
-          <header><Logo /><nav aria-label="Sections">{SECTIONS.map((s) => <a key={s.id} href={pathOf(s)} data-on={s.id === section || undefined}><s.icon aria-hidden />{s.short}</a>)}</nav><span>Block {block + 1}</span></header>
-          <Figures items={kpis} />
+          <header><Logo /><nav aria-label="Sections">{TABS.map((s) => <a key={s.id} href={pathOf(s)} data-on={s.id === section || undefined}><s.icon aria-hidden />{s.short}</a>)}</nav><span>Block {block + 1}</span></header>
+          {kpis.length > 0 && <Figures items={kpis} />}
           <section><h2>{title}</h2>{view}</section>
         </div>
       </div>
@@ -47,7 +52,7 @@ function Phone({ screen }: { screen: Screen }) {
       <div className="screen">
         <p className="status" aria-hidden><b>{blockTime(useBlock())}</b><i /><span><Signal /><Wifi /><BatteryFull /></span></p>
         <header><Logo /><Bell aria-hidden /></header>
-        <Figures items={kpis.slice(0, 2)} />
+        {kpis.length > 0 && <Figures items={kpis.slice(0, 2)} />}
         <section><h2>{title}</h2>{view}</section>
         <nav aria-label="Sections, mobile">{SECTIONS.slice(0, 4).map((s) => <a key={s.id} href={pathOf(s)} data-on={s.id === section || undefined}><s.icon aria-hidden />{s.short}</a>)}<span><Ellipsis aria-hidden />More</span></nav>
       </div>
@@ -55,15 +60,15 @@ function Phone({ screen }: { screen: Screen }) {
   )
 }
 
-/** Headline beside the app on a laptop and a phone. The toggle picks the laptop's screen; the phone shows the other one. */
+/** Headline beside the app on a laptop and a phone. The toggle picks what they show; price and demand appear side by side. */
 function Hero({ onStart }: { onStart: () => void }) {
-  const [screen, setScreen] = useState<Screen>('price')
+  const [screen, setScreen] = useState<Preview>('price')
   const alone = useMedia('(max-width: 767px)') // the laptop is hidden, so the phone follows the toggle
   return (
     <div className="hero-main">
       <div className="hero-text">
         <h1>Indian Power <span>Market Suite</span></h1>
-        <p>Demand supply position, DAM and RTM price forecast, power exchange and trader volumes, BESS and IES, all in one suite.</p>
+        <p>Demand supply position, price forecast, market volumes and BESS, with bill verification, IES data sharing and Vidyut AI, all in one suite.</p>
         <div className="hero-actions">
           <Button variant="primary" onClick={onStart}>Let’s explore<ArrowRight size={18} aria-hidden /></Button>
           <a className="btn btn-outline" href="#/atlas">Open GNAi</a>
@@ -71,30 +76,19 @@ function Hero({ onStart }: { onStart: () => void }) {
         <div className="hero-preview">
           <span id="hero-preview">Preview</span>
           <div className="hero-switch" role="group" aria-labelledby="hero-preview">
-            {SCREENS.map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={id === screen} onClick={() => setScreen(id)}><Icon size={16} aria-hidden />{label}</button>)}
+            {PREVIEWS.map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={id === screen} onClick={() => setScreen(id)}><Icon size={16} aria-hidden />{label}</button>)}
           </div>
         </div>
       </div>
-      <div className="devices">
-        <Laptop screen={screen} />
-        <Phone screen={alone ? screen : screen === 'price' ? 'demand' : 'price'} />
-      </div>
+      {screen === 'billing' ? <BillingPair /> : screen === 'ies' ? <IesPair /> : (
+        <div className="devices">
+          <Laptop screen={screen} />
+          <Phone screen={alone || screen === 'vidyut' ? screen : screen === 'price' ? 'demand' : 'price'} />
+        </div>
+      )}
     </div>
   )
 }
-
-/** Records in each IES register. */
-const withStatus = (rows: { status: string }[], status: string) => `${rows.filter((r) => r.status === status).length} ${status.toLowerCase()}`
-const DataSteps = () => (
-  <ol className="data-steps">
-    {([
-      ['Dataset Catalog', d.datasets.length, 'datasets', withStatus(d.datasets, 'Published')],
-      ['Access Requests', d.accessRequests.length, 'requests', withStatus(d.accessRequests, 'Pending')],
-      ['Grants', d.grants.length, 'grants', withStatus(d.grants, 'Active')],
-      ['Transactions', d.transactions.length, 'transactions', withStatus(d.transactions, 'Failed')],
-    ] as const).map(([name, n, unit, text]) => <li key={name}><h3>{name}</h3><p>{text}</p><b>{n} <small>{unit}</small></b></li>)}
-  </ol>
-)
 
 const BATTERY = optimiseDispatch(d.prices.DAM.map((p) => p.forecast), 100, 2, 0.85)
 const DISPATCH = d.prices.DAM.map((p, i) => ({ time: p.time, charge: Math.min(0, BATTERY.steps[i].mw), discharge: Math.max(0, BATTERY.steps[i].mw) }))
@@ -109,7 +103,9 @@ function useSteps(): Step[] {
     { title: 'DAM Price Forecast', text: `Block-wise day-ahead market price forecast in ₹/kWh, with forecast range, previous day MCP and the price cap of ₹${d.PRICE_CAP}/kWh.`, view: <PriceChart market="DAM" rows={d.prices.DAM} /> },
     { title: 'Region to Region', text: 'Energy sold in MU by seller region and buyer region, including power exchange volume.', view: <RegionFlows /> },
     { title: 'BESS Dispatch Schedule', text: 'Block-wise charge and discharge schedule in MW for a 100 MW / 200 MWh BESS at 85% round-trip efficiency, based on the DAM price forecast.', view: <Chart label="BESS charge and discharge by time block" data={DISPATCH} x="time" unit="MW" domain={[-100, 100]} ticks={[-100, -50, 0, 50, 100]} refY={{ y: 0, label: '' }} series={[{ key: 'charge', name: 'Charge', color: C[0], type: 'bar', stack: true }, { key: 'discharge', name: 'Discharge', color: C[1], type: 'bar', stack: true }]} /> },
-    { title: 'IES Data Access', text: 'Dataset catalog, access requests, grants and transactions between data providers and data consumers.', view: <DataSteps /> },
+    { title: 'Bill Verification', text: 'Generator, DSM, DISCOM and SLDC bills checked against energy accounts, meter data and tariff orders to find any excess billed.', view: <BillingPair /> },
+    { title: 'IES Data Access', text: 'Dataset catalog, access requests, grants and transactions between data providers and data consumers.', view: <IesPair /> },
+    { title: 'Ask Vidyut AI', text: 'Ask questions on power markets, banking, landed cost and regulations in plain language.', view: <VidyutPreview /> },
   ]
 }
 
