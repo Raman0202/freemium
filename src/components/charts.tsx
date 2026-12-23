@@ -1,0 +1,140 @@
+import type { CSSProperties } from 'react'
+import type { LucideIcon } from 'lucide-react'
+import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { fmt, sum } from '../lib/format.ts'
+import { useSize } from '../lib/hooks.ts'
+
+/** Series colours 1-5, in fixed order. */
+export const C = ['#34656D', '#F18E52', '#0A9FD8', '#16A34A', '#64748B'] as const
+const GRID = 'rgb(163 177 198 / .35)'
+const GOOD = '#2E8B57', BAD = '#D64545' // --success, --destructive
+const AXIS = { fontSize: 11, fill: '#6B7280' }
+
+export type Series = { key: string; name: string; color: string; type?: 'line' | 'area' | 'bar' | 'band'; dashed?: boolean; stack?: boolean; /** Round the outer end of a stacked bar. Only where a column shows one series on each side of zero. */ round?: boolean; negative?: string; right?: boolean }
+type Props = { data: object[]; /** Axis names. The y name is printed with the unit. */ xName?: string; yName?: string; /** 'time' and 'block' (1-96) get a day axis; a row's `title` replaces the x value in the tooltip. */ x: string; series: Series[]; unit: string; digits?: number; domain?: [number | 'auto', number | 'auto']; ticks?: number[]; label: string; refY?: { y: number; label: string }; step?: boolean; /** Second y-axis, for series marked `right`. Only where two units must share one plot. */ right?: { unit: string; digits: number; domain: [number, number]; ticks: number[]; /** Target value, and the allowed range around it. */ centre: number; band: [number, number]; bandName: string } }
+
+type TipProps = { active?: boolean; label?: string | number; payload?: readonly { payload?: Record<string, unknown> }[] }
+function Tip({ active, label, payload, series, unit, digits, right }: TipProps & Pick<Props, 'series' | 'unit' | 'digits' | 'right'>) {
+  const row = payload?.[0]?.payload
+  if (!active || !row) return null
+  const show = (v: unknown, d = digits) => (Array.isArray(v) ? v.map((n) => fmt(n, d)).join(' – ') : fmt(v as number, d))
+  const side = (v: number) => (!right ? '' : v < right.band[0] ? ', below band' : v > right.band[1] ? ', above band' : '')
+  return (
+    <div className="tip"><b>{(row.title as string) ?? label}</b>
+      {series.map((s) => <div key={s.key}><i style={{ background: s.color }} /><span>{s.name}</span><strong>{s.right && right ? `${show(row[s.key], right.digits)} ${right.unit}${side(row[s.key] as number)}` : `${show(row[s.key])} ${unit}`}</strong></div>)}
+    </div>
+  )
+}
+
+export function Legend({ series }: { series: Pick<Series, 'name' | 'color' | 'type' | 'dashed'>[] }) {
+  return <ul className="legend">{series.map((s) => <li key={s.name}><i className={s.type === 'line' || !s.type ? (s.dashed ? 'dash' : 'line') : ''} style={{ color: s.color, opacity: s.type === 'band' ? 0.25 : 1 }} />{s.name}</li>)}</ul>
+}
+
+/** One chart for every x-axis series: lines, stacked areas, bars and a low-high band. One y-axis, plus an optional right one. */
+export function Chart({ data, x, series, unit, digits = 0, domain, ticks: yTicks, label, refY, step, right, xName, yName }: Props) {
+  const compact = (v: number) => (Math.abs(v) >= 1000 ? `${fmt(v / 1000)}k` : fmt(v, Number.isInteger(v) ? 0 : 1))
+  const time = x === 'time'
+  const [plot, width] = useSize<HTMLDivElement>()
+  const every = width < 420 ? 6 : 3 // hours between labels
+  const ticks = time ? (data as { time: string }[]).map((r) => r.time).filter((t) => t.endsWith(':00') && +t.slice(0, 2) % every === 0) : undefined
+  const bin = width < 420 ? 24 : width < 620 ? 16 : 8 // blocks per bin on the 'block' axis
+  const bins = Array.from({ length: 96 / bin }, (_, i) => i * bin)
+  return (
+    <div className="chart" role="group" aria-label={label}>
+      <div className="chart-top"><span>{yName ? `${yName} (${unit})` : unit}</span>{series.length > 1 && <Legend series={right ? [...series, { name: `${right.bandName} ${right.band.map((v) => fmt(v, right.digits)).join('–')}`, color: GOOD, type: 'band' }] : series} />}{right && <span>{right.unit}</span>}</div>
+      <div ref={plot} className="chart-plot">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={{ top: 8, right: right ? 0 : 12, bottom: 0, left: 0 }} stackOffset="sign" barCategoryGap="18%">
+            <CartesianGrid vertical={false} stroke={GRID} />
+            {x === 'block' ? (
+              <XAxis type="number" dataKey={(r) => r.block - 0.5} domain={[0, 96]} ticks={bins.map((b) => b + bin / 2)} interval={0} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} tickFormatter={(mid: number) => `${mid - bin / 2 + 1}–${mid + bin / 2}`} />
+            ) : <XAxis dataKey={x} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} ticks={ticks} minTickGap={12} {...(!time && { interval: 0, angle: -35, textAnchor: 'end', height: 52 })} />}
+            <YAxis tick={AXIS} tickLine={false} axisLine={false} width={42} tickFormatter={compact} domain={domain} ticks={yTicks} />
+            {right && <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} width={42} domain={right.domain} ticks={right.ticks} interval={0}
+              tick={({ x, y, payload }) => <text x={x} y={y} dy={4} fontSize={11} fontWeight={600} fill={payload.value === right.centre ? GOOD : payload.value <= right.band[0] || payload.value >= right.band[1] ? BAD : AXIS.fill}>{fmt(payload.value, right.digits)}</text>} />}
+            {right && <ReferenceArea yAxisId="right" y1={right.band[0]} y2={right.band[1]} fill={GOOD} fillOpacity={0.1} />}
+            {right && <ReferenceLine yAxisId="right" y={right.centre} stroke={GOOD} strokeWidth={1} />}
+            {right?.band.map((v) => <ReferenceLine key={v} yAxisId="right" y={v} stroke={BAD} strokeWidth={1} strokeDasharray="4 4" />)}
+            {x === 'block' && [...bins, 96].map((b) => <ReferenceLine key={b} x={b} stroke={GRID} />)}
+            <Tooltip isAnimationActive={false} cursor={{ stroke: '#9CA3AF', fill: 'rgb(52 101 109 / .06)' }} content={(p) => <Tip {...(p as unknown as TipProps)} series={series} unit={unit} digits={digits} right={right} />} />
+            {refY && <ReferenceLine y={refY.y} stroke="#6B7280" strokeWidth={1} label={{ value: refY.label, position: 'insideTopLeft', fontSize: 11, fill: '#6B7280' }} />}
+            {series.map((s) => {
+              const p = { key: s.key, dataKey: s.key, name: s.name, isAnimationActive: false }
+              const curve = step ? 'stepAfter' : 'monotone'
+              if (s.type === 'band') return <Area {...p} key={s.key} type={curve} stroke="none" fill={s.color} fillOpacity={0.16} activeDot={false} />
+              if (s.type === 'area') return <Area {...p} key={s.key} type={curve} stackId="a" stroke="#fff" strokeWidth={1} fill={s.color} fillOpacity={0.88} activeDot={false} />
+              if (s.type === 'bar') return (
+                <Bar {...p} key={s.key} stackId={s.stack ? 'b' : undefined} fill={s.color} maxBarSize={26} radius={s.stack && !s.round ? 0 : [4, 4, 0, 0]}>
+                  {s.negative && data.map((d, i) => <Cell key={i} fill={((d as Record<string, number>)[s.key] ?? 0) < 0 ? s.negative : s.color} />)}
+                </Bar>
+              )
+              return <Line {...p} key={s.key} yAxisId={s.right ? 'right' : 0} type={curve} stroke={s.color} strokeWidth={s.right ? 1.5 : 2} strokeDasharray={s.dashed ? '5 4' : undefined} dot={false} activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }} />
+            })}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      {xName && <p className="chart-x">{xName}</p>}
+    </div>
+  )
+}
+
+export type ShareItem = { label: string; value: number; color: string }
+const shareOf = (items: ShareItem[]) => { const total = sum(items.map((i) => i.value)); return (v: number) => (total ? (v / total) * 100 : 0) }
+
+/** Parts of a whole: a ring with the total in the middle, and every share printed beside it. */
+export function Donut({ items, name, valueName, unit, digits = 1 }: { items: ShareItem[]; /** Column headings: the parts, and their values. */ name: string; valueName: string; unit: string; digits?: number }) {
+  const share = shareOf(items)
+  return (
+    <div className="donut">
+      <div className="donut-plot" aria-hidden>
+        <p><b>{fmt(sum(items.map((i) => i.value)), digits)}</b>{unit}</p>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart accessibilityLayer={false}>
+            <Pie data={items.map((i) => ({ ...i, fill: i.color }))} dataKey="value" nameKey="label" outerRadius="98%" innerRadius="66%" startAngle={90} endAngle={-270} stroke="#fff" strokeWidth={2} isAnimationActive={false} />
+            <Tooltip isAnimationActive={false} content={({ active, payload }) => {
+              const i = payload?.[0]?.payload as ShareItem | undefined
+              return active && i ? <div className="tip"><b>{i.label}</b><div><i style={{ background: i.color }} /><span>{fmt(share(i.value), 1)}%</span><strong>{fmt(i.value, digits)} {unit}</strong></div></div> : null
+            }} />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+      <ul><li className="head"><span>{name}</span><small>{valueName}</small><b>Share</b></li>{items.map((i) => <li key={i.label}><i style={{ background: i.color }} /><span>{i.label}</span><small>{fmt(i.value, digits)} {unit}</small><b>{fmt(share(i.value), 1)}%</b></li>)}</ul>
+    </div>
+  )
+}
+
+/** `note` goes on a second line, under the value. */
+export type Fact = [label: string, value: string, unit: string, note?: string]
+/** Share of each part: a tile each where there is room, else one compact bar each. `facts` show in the tiles only. */
+export function ShareTiles({ items, unit, digits = 1 }: { items: (ShareItem & { icon: LucideIcon; facts: Fact[] })[]; unit: string; digits?: number }) {
+  const share = shareOf(items)
+  return (
+    <ul className="sharetiles">{items.map(({ label, value, color, icon: Icon, facts }) => (
+      <li key={label} style={{ '--c': color } as CSSProperties}>
+        <span><i aria-hidden><Icon /></i>{label}</span>
+        <b>{fmt(share(value), 1)}%</b>
+        <small>{fmt(value, digits)} {unit}</small>
+        <div aria-hidden><i style={{ width: `${share(value)}%` }} /></div>
+        <dl>{([['Generation', fmt(value, digits), unit], ...facts] as Fact[]).map(([k, v, u, note]) => <div key={k}><dt>{k}</dt><dd>{v} <small>{u}</small></dd>{note && <dd className="note">{note}</dd>}</div>)}</dl>
+      </li>
+    ))}</ul>
+  )
+}
+
+export type BarItem = { label: string; value: number }
+/** Ranked horizontal bars with printed values. */
+export function BarList({ items, unit, digits = 1 }: { items: BarItem[]; unit: string; digits?: number }) {
+  const max = Math.max(...items.map((i) => i.value)) || 1
+  return (
+    <div className="barlist">
+      <div className="chart-top"><span>{unit}</span></div>
+      <ul>{items.map((i) => (
+        <li key={i.label}>
+          <span title={i.label}>{i.label}</span>
+          <div><i style={{ width: `${(i.value / max) * 100}%`, background: C[0] }} /></div>
+          <b>{fmt(i.value, digits)}</b>
+        </li>
+      ))}</ul>
+    </div>
+  )
+}

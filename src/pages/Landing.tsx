@@ -1,0 +1,194 @@
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Mail, MapPinned, Megaphone, Signal, Wifi } from 'lucide-react'
+import { Button, C, Chart, IndiaMap, Logo } from '../components/index.ts'
+import * as d from '../data/index.ts'
+import { optimiseDispatch } from '../lib/bess.ts'
+import { avg, blockTime, fmt } from '../lib/format.ts'
+import { useBlock, useMedia } from '../lib/hooks.ts'
+import { pathOf, SECTIONS } from '../nav.ts'
+import { PowerChart } from './AllIndia.tsx'
+import { DAY, MAP_REGIONS } from './Atlas.tsx'
+import { RegionFlows } from './Market.tsx'
+import { PriceChart } from './Price.tsx'
+
+type Screen = 'price' | 'demand'
+const SCREENS = [['price', 'DAM Price', IndianRupee], ['demand', 'Demand', MapPinned]] as const
+const [DAM, RTM] = (['DAM', 'RTM'] as const).map((m) => d.prices[m].map((r) => r.forecast))
+/** What the app shows on each screen: its section, main panel and key figures. */
+function useScreen(id: Screen) {
+  const block = useBlock(), now = DAY[block]
+  return id === 'price'
+    ? { section: 'price', title: 'DAM Price Forecast', view: <PriceChart market="DAM" rows={d.prices.DAM} />, kpis: [['Average DAM', fmt(avg(DAM), 2), '₹/kWh'], ['Maximum DAM', fmt(Math.max(...DAM), 2), '₹/kWh'], ['Average RTM', fmt(avg(RTM), 2), '₹/kWh']] }
+    : { section: 'atlas', title: 'State-wise Demand', view: <IndiaMap values={now.states} name="Demand" unit="MW" />, kpis: [['Demand', fmt(now.demand), 'MW'], ['Generation', fmt(now.totalGeneration), 'MW'], ['Grid frequency', fmt(d.frequencyCurve[block], 2), 'Hz']] }
+}
+const Figures = ({ items }: { items: string[][] }) => <dl>{items.map(([label, value, unit]) => <div key={label}><dt>{label}</dt><dd>{value} <small>{unit}</small></dd></div>)}</dl>
+
+function Laptop({ screen }: { screen: Screen }) {
+  const { section, title, view, kpis } = useScreen(screen)
+  const block = useBlock()
+  return (
+    <section className="laptop" aria-label="Desktop view">
+      <div className="lid">
+        <div className="screen">
+          <header><Logo /><nav aria-label="Sections">{SECTIONS.map((s) => <a key={s.id} href={pathOf(s)} data-on={s.id === section || undefined}><s.icon aria-hidden />{s.short}</a>)}</nav><span>Block {block + 1}</span></header>
+          <Figures items={kpis} />
+          <section><h2>{title}</h2>{view}</section>
+        </div>
+      </div>
+      <i className="base" aria-hidden />
+    </section>
+  )
+}
+
+function Phone({ screen }: { screen: Screen }) {
+  const { section, title, view, kpis } = useScreen(screen)
+  return (
+    <section className="phone" aria-label="Mobile view">
+      <div className="screen">
+        <p className="status" aria-hidden><b>{blockTime(useBlock())}</b><i /><span><Signal /><Wifi /><BatteryFull /></span></p>
+        <header><Logo /><Bell aria-hidden /></header>
+        <Figures items={kpis.slice(0, 2)} />
+        <section><h2>{title}</h2>{view}</section>
+        <nav aria-label="Sections, mobile">{SECTIONS.slice(0, 4).map((s) => <a key={s.id} href={pathOf(s)} data-on={s.id === section || undefined}><s.icon aria-hidden />{s.short}</a>)}<span><Ellipsis aria-hidden />More</span></nav>
+      </div>
+    </section>
+  )
+}
+
+/** Headline beside the app on a laptop and a phone. The toggle picks the laptop's screen; the phone shows the other one. */
+function Hero({ onStart }: { onStart: () => void }) {
+  const [screen, setScreen] = useState<Screen>('price')
+  const alone = useMedia('(max-width: 767px)') // the laptop is hidden, so the phone follows the toggle
+  return (
+    <div className="hero-main">
+      <div className="hero-text">
+        <h1>Indian Power <span>Market Suite</span></h1>
+        <p>Demand supply position, DAM and RTM price forecast, power exchange and trader volumes, BESS and IES, all in one suite.</p>
+        <div className="hero-actions">
+          <Button variant="primary" onClick={onStart}>Let’s explore<ArrowRight size={18} aria-hidden /></Button>
+          <a className="btn btn-outline" href="#/atlas">Open GNAi</a>
+        </div>
+        <div className="hero-preview">
+          <span id="hero-preview">Preview</span>
+          <div className="hero-switch" role="group" aria-labelledby="hero-preview">
+            {SCREENS.map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={id === screen} onClick={() => setScreen(id)}><Icon size={16} aria-hidden />{label}</button>)}
+          </div>
+        </div>
+      </div>
+      <div className="devices">
+        <Laptop screen={screen} />
+        <Phone screen={alone ? screen : screen === 'price' ? 'demand' : 'price'} />
+      </div>
+    </div>
+  )
+}
+
+/** Records in each IES register. */
+const withStatus = (rows: { status: string }[], status: string) => `${rows.filter((r) => r.status === status).length} ${status.toLowerCase()}`
+const DataSteps = () => (
+  <ol className="data-steps">
+    {([
+      ['Dataset Catalog', d.datasets.length, 'datasets', withStatus(d.datasets, 'Published')],
+      ['Access Requests', d.accessRequests.length, 'requests', withStatus(d.accessRequests, 'Pending')],
+      ['Grants', d.grants.length, 'grants', withStatus(d.grants, 'Active')],
+      ['Transactions', d.transactions.length, 'transactions', withStatus(d.transactions, 'Failed')],
+    ] as const).map(([name, n, unit, text]) => <li key={name}><h3>{name}</h3><p>{text}</p><b>{n} <small>{unit}</small></b></li>)}
+  </ol>
+)
+
+const BATTERY = optimiseDispatch(d.prices.DAM.map((p) => p.forecast), 100, 2, 0.85)
+const DISPATCH = d.prices.DAM.map((p, i) => ({ time: p.time, charge: Math.min(0, BATTERY.steps[i].mw), discharge: Math.max(0, BATTERY.steps[i].mw) }))
+
+/** One step per section, in the order of SECTIONS. The text says what is shown, without figures or findings. */
+type Step = { title: string; text: string; view: ReactNode }
+function useSteps(): Step[] {
+  const now = DAY[useBlock()]
+  return [
+    { title: 'State-wise Demand', text: 'State-wise demand in MW for the current time block, with the total for each region: Northern, Western, Southern, Eastern and North-Eastern.', view: <IndiaMap values={now.states} name="Demand" unit="MW" regions={MAP_REGIONS} /> },
+    { title: 'Demand Supply Position', text: 'All India demand, generation and grid frequency for 96 time blocks, with the CERC frequency band of 49.90–50.05 Hz.', view: <PowerChart /> },
+    { title: 'DAM Price Forecast', text: `Block-wise day-ahead market price forecast in ₹/kWh, with forecast range, previous day MCP and the price cap of ₹${d.PRICE_CAP}/kWh.`, view: <PriceChart market="DAM" rows={d.prices.DAM} /> },
+    { title: 'Region to Region', text: 'Energy sold in MU by seller region and buyer region, including power exchange volume.', view: <RegionFlows /> },
+    { title: 'BESS Dispatch Schedule', text: 'Block-wise charge and discharge schedule in MW for a 100 MW / 200 MWh BESS at 85% round-trip efficiency, based on the DAM price forecast.', view: <Chart label="BESS charge and discharge by time block" data={DISPATCH} x="time" unit="MW" domain={[-100, 100]} ticks={[-100, -50, 0, 50, 100]} refY={{ y: 0, label: '' }} series={[{ key: 'charge', name: 'Charge', color: C[0], type: 'bar', stack: true }, { key: 'discharge', name: 'Discharge', color: C[1], type: 'bar', stack: true }]} /> },
+    { title: 'IES Data Access', text: 'Dataset catalog, access requests, grants and transactions between data providers and data consumers.', view: <DataSteps /> },
+  ]
+}
+
+const SITE = 'https://gna.energy'
+/** Same links as the footer of gna.energy. */
+const COMPANY_LINKS: [label: ReactNode, href: string][] = [
+  ['GNA Energy OTC Platform', 'https://otc.gna.energy/'], [<>GN<em>Ai</em></>, 'https://insights.gna.energy/'], ['Why GNA Energy', `${SITE}/`], ['Careers', `${SITE}/careers`], ['Insights', `${SITE}/insights`],
+  ['Use Case', `${SITE}/cases`], ['Contact Us', `${SITE}/contact`], ['Knowledge Hub', `${SITE}/knowledge_hub`], ['GNA Business Rule', 'https://gna-general-files.s3.ap-south-1.amazonaws.com/Website+Assets+PDF/GNA-business-rules.pdf'], ['Virtual Power Purchase Agreement (VPPA)', `${SITE}/cases/virtual_power_purchase_agreement_vppa_in_india`],
+]
+const away = { target: '_blank', rel: 'noreferrer' }
+
+function CompanyFooter() {
+  const top = () => document.querySelector('.land')?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  return (
+    <footer className="land-end">
+      <div className="end-main">
+        <div className="end-about">
+          <div className="end-brand"><a href={SITE} {...away} aria-label="GNA Energy"><Logo company /></a><p>Regulated by the <span>Central Electricity Regulatory Commission (CERC)</span></p></div>
+          <p>GNA Energy is a digital OTC Platform that brings together potential buyers and sellers of electricity. The Central Electricity Regulatory Commission (CERC) has granted us registration to establish and operate an OTC Platform for the Indian Power Market.</p>
+          <a className="end-hiring" href={`${SITE}/careers`} {...away}><Megaphone size={28} strokeWidth={1.5} aria-hidden /><span><small>Want to join us?</small>We are hiring</span></a>
+        </div>
+        <nav aria-label="GNA Energy"><ul>{COMPANY_LINKS.map(([label, href]) => <li key={href}><a href={href} {...away}>{label}</a></li>)}</ul></nav>
+      </div>
+      <div className="end-base">
+        <p>© {new Date().getFullYear()} GNA Energy Private Limited. All Rights Reserved.<small>Figures on this page are sample data.</small></p>
+        <a href="https://www.linkedin.com/company/gna-energy/" {...away} aria-label="GNA Energy on LinkedIn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M3 9h4v12H3zM5 3a2.2 2.2 0 1 1 0 4.4A2.2 2.2 0 0 1 5 3zM9.5 9h3.8v1.7c.6-1 1.9-2 3.9-2 3.7 0 4.8 2.3 4.8 5.7V21h-4v-5.900c0-1.600-.3-3-2.100-3s-2.400 1.400-2.400 3V21h-4z" /></svg></a>
+        <a href="mailto:info@gna.energy" aria-label="Email GNA Energy"><Mail size={18} aria-hidden /></a>
+        <button type="button" aria-label="Back to top" onClick={top}><ArrowUp size={20} aria-hidden /></button>
+      </div>
+    </footer>
+  )
+}
+
+export function Landing() {
+  const steps = useSteps()
+  const refs = useRef<(HTMLElement | null)[]>([])
+  const [active, setActive] = useState(0)
+  useEffect(() => { document.title = 'GNAi: Indian Power Market Suite' }, [])
+  useEffect(() => {
+    // The step crossing the middle of the screen is the active one.
+    const seen = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setActive(refs.current.indexOf(e.target as HTMLElement))), { rootMargin: '-50% 0px -50% 0px' })
+    refs.current.forEach((el) => el && seen.observe(el))
+    return () => seen.disconnect()
+  }, [])
+  const go = (i: number) => refs.current[i]?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  return (
+    <div className="land">
+      <header className="land-hero">
+        <div className="land-top">
+          <Logo /><span className="sr">GNAi</span>
+          <nav aria-label="Main"><a href="#/" aria-current="page">Home</a>{SECTIONS.map((s) => <a key={s.id} href={pathOf(s)}>{s.label}</a>)}</nav>
+          <a className="btn btn-primary" href="#/atlas">Open GNAi</a>
+        </div>
+        <Hero onStart={() => go(0)} />
+      </header>
+
+      <main className="journey">
+        <nav aria-label="Journey">
+          <ol style={{ '--at': active } as CSSProperties}>{SECTIONS.map((s, i) => <li key={s.id} data-done={i < active || undefined}><button type="button" aria-current={i === active ? 'step' : undefined} onClick={() => go(i)}><i aria-hidden><s.icon size={18} /></i><span>{s.label}<small>{steps[i].title}</small></span></button></li>)}</ol>
+        </nav>
+        <div>
+          {steps.map((step, i) => {
+            const s = SECTIONS[i]
+            return (
+              <section key={s.id} ref={(el) => { refs.current[i] = el }} className="step" aria-labelledby={`step-${s.id}`}>
+                <div className="step-text">
+                  <p className="step-name"><i aria-hidden><s.icon size={16} /></i>{s.label}</p>
+                  <h2 id={`step-${s.id}`}>{step.title}</h2>
+                  <p>{step.text}</p>
+                  <a className="btn btn-soft" href={pathOf(s)}>Open {s.label}</a>
+                </div>
+                <div className="step-view">{step.view}</div>
+              </section>
+            )
+          })}
+        </div>
+      </main>
+
+      <CompanyFooter />
+    </div>
+  )
+}
