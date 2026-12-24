@@ -16,5 +16,5 @@ python -m http.server 4173 --directory dist
 - `src/pages/Landing.tsx`: landing page at `/`, one step per section of `src/nav.ts`, in the same order.
 - `src/nav.ts`: sections, and the panels a link such as `#/all-india/coal` opens in full.
 - `src/data/index.ts`: **sample data only**. Replace each export with an API call.
-- `src/components/SinglePage.tsx`: layout of BESS, Billing Desk, IES and EPM. Each is one page with nothing to open.
+- `src/components/SinglePage.tsx`: layout of VidyutSanchay (BESS), Billing Desk, IES and EPM. Each is one page with nothing to open.
 - `src/data/india-map.ts`: state outlines from github.com/udit-001/india-maps-data. That repository states no licence and describes itself as for personal usage, so get a licensed or Survey of India source before public or commercial release.

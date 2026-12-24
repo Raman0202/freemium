@@ -28,7 +28,7 @@ export const SECTIONS: Section[] = [
     { id: 'entities', label: 'Entities', icon: Factory },
     { id: 'region', label: 'Region to Region', icon: Map },
   ] },
-  { id: 'bess', label: 'BESS', short: 'BESS', group: 'Storage', icon: BatteryCharging, views: [] },
+  { id: 'bess', label: 'VidyutSanchay', short: 'Sanchay', group: 'Storage', icon: BatteryCharging, views: [] },
   { id: 'billing', label: 'Billing Desk', short: 'Billing', group: 'Accounts', icon: ReceiptIndianRupee, views: [] },
   { id: 'ies', label: 'IES', short: 'IES', group: 'Data Share', icon: Network, views: [] },
   { id: 'epm', label: 'EPM', short: 'EPM', group: 'Platform', icon: LayoutDashboard, views: [] },

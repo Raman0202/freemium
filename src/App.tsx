@@ -109,7 +109,7 @@ function SearchPalette({ onClose, onGo }: { onClose: () => void; onGo: (path: st
   const [q, setQ] = useState('')
   const [i, setI] = useState(0)
   const [scope, setScope] = useState('All')
-  const hits = DESTINATIONS.filter((x) => (scope === 'All' || x.section === scope) && `${x.section} ${x.label}`.toLowerCase().includes(q.trim().toLowerCase()))
+  const hits = DESTINATIONS.filter((x) => (scope === 'All' || x.section === scope) && `${x.section} ${x.id} ${x.label}`.toLowerCase().includes(q.trim().toLowerCase()))
   const at = Math.min(i, hits.length - 1)
   const keys = (e: KeyboardEvent) => {
     if (e.key === 'Enter' && hits[at]) { e.preventDefault(); onGo(hits[at].path) }

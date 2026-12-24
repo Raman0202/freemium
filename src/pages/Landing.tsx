@@ -68,7 +68,7 @@ function Hero({ onStart }: { onStart: () => void }) {
   return (
     <div className="hero-main">
       <div className="hero-text">
-        <h1>Indian Power <span>Market Suite</span></h1>
+        <h1>Indian Power <span>Market Intelligence Suite</span></h1>
         <p>Demand supply position, price forecast, market volumes and BESS, with bill verification, IES data sharing and Vidyut AI, all in one suite.</p>
         <div className="hero-actions">
           <Button variant="primary" onClick={onStart}>Let’s explore<ArrowRight size={18} aria-hidden /></Button>
@@ -157,7 +157,7 @@ export function Landing() {
   const steps = useSteps()
   const refs = useRef<(HTMLElement | null)[]>([])
   const [active, setActive] = useState(0)
-  useEffect(() => { document.title = 'GNAi: Indian Power Market Suite' }, [])
+  useEffect(() => { document.title = 'GNAi: Indian Power Market Intelligence Suite' }, [])
   useEffect(() => {
     // The step crossing the middle of the screen is the active one.
     const seen = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setActive(refs.current.indexOf(e.target as HTMLElement))), { rootMargin: '-50% 0px -50% 0px' })
