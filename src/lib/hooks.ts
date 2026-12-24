@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { parseAccount, type Account } from './account.ts'
 import { blockAt } from './format.ts'
 
 export function useMedia(query: string) {
@@ -14,14 +15,16 @@ export const useCompact = () => useMedia('(max-width: 1099px), (max-height: 520p
 
 export const useHash = () => useSyncExternalStore((cb) => { addEventListener('hashchange', cb); return () => removeEventListener('hashchange', cb) }, () => location.hash)
 
-export type Plan = 'free' | 'paid'
-const planNow = (): Plan => (localStorage.getItem('plan') === 'paid' ? 'paid' : 'free')
-/** Plan being viewed, kept in this browser. For testing only: take it from the session once sign-in exists, and enforce it on the server. */
-export function usePlan() {
-  const plan = useSyncExternalStore((cb) => { addEventListener('storage', cb); return () => removeEventListener('storage', cb) }, planNow)
-  // Browsers send `storage` to other tabs only, so tell this one too.
-  const setPlan = (p: Plan) => { localStorage.setItem('plan', p); dispatchEvent(new Event('storage')) }
-  return [plan, setPlan] as const
+const onStorage = (cb: () => void) => { addEventListener('storage', cb); return () => removeEventListener('storage', cb) }
+/** Who is signed in and what they may open, kept in this browser. A stand-in: take it from the session once sign-in and payment exist, and enforce it on the server. */
+export function useAccount() {
+  const account = parseAccount(useSyncExternalStore(onStorage, () => localStorage.getItem('account')))
+  const save = (a: Account | null) => {
+    if (a) localStorage.setItem('account', JSON.stringify(a))
+    else localStorage.removeItem('account')
+    dispatchEvent(new Event('storage')) // browsers send it to other tabs only
+  }
+  return { account, level: account?.level ?? 1, save }
 }
 
 /** Id of the full view to show, opened by the link #/section/id or by the setter. */
@@ -29,7 +32,7 @@ export function useLinkedView() {
   const [, section, linked] = useHash().split('/')
   const [open, setOpen] = useState<string | null>(null)
   useEffect(() => {
-    if (!linked) return
+    if (!linked || section === 'login' || section === 'unlock') return // leaving for the login page: the rest of its address is where to come back to
     history.replaceState(null, '', `#/${section}`) // the link did its job; Back should not reopen it
     setOpen(linked)
   }, [section, linked])

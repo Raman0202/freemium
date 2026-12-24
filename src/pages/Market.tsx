@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, Building2, ChartPie, Coins, Gavel, IndianRupee, MapPin, Scale, TrendingDown, TrendingUp, Trophy, Users, Zap } from 'lucide-react'
-import { BuyersSellers, C, FlowChart, MarketTable, Overview, PageBody, PaidOnly, Panel, Segmented, ShareMap, TablePanel } from '../components/index.ts'
+import { BuyersSellers, C, FlowChart, MarketTable, Overview, PageBody, Panel, Segmented, ShareMap, TablePanel } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { fmt, fmtSigned, sum } from '../lib/format.ts'
 
@@ -12,8 +12,6 @@ export const REGION_NET = d.REGIONS.map((r) => {
   const areas = d.bidAreas.filter((x) => x.region === r), buy = sum(areas.map((x) => x.buy)), sell = sum(areas.map((x) => x.sell))
   return { label: d.REGION_NAME[r], net: sell - buy }
 }).sort((a, b) => b.net - a.net)
-
-const TABLE_POINTS = ['Search and sort every row', 'Download as CSV']
 
 /** Volume by market, or by each product. `only` shows a single exchange. */
 function MarketVolumes({ by, only }: { by: 'market' | 'product'; only?: Ex }) {
@@ -49,11 +47,9 @@ export function Products() {
       panes={[
         { id: 'chart', label: 'Volume', node: <Panel title="Product-wise cleared volume"><MarketVolumes by="product" only={ex === 'All' ? undefined : ex} /></Panel> },
         { id: 'table', label: 'Products', node: (
-          <PaidOnly title="All products, bids and prices" points={TABLE_POINTS}>
-            <TablePanel title="Products" rows={rows} initialSort={{ key: 'cleared', dir: -1 }} columns={[
-              { key: 'product', label: 'Product' }, { key: 'market', label: 'Market' }, { key: 'exchange', label: 'Exchange', kind: 'mono' }, { key: 'buy', label: 'Purchase bid', unit: 'MU', kind: 'num', digits: 2 }, { key: 'sell', label: 'Sell bid', unit: 'MU', kind: 'num', digits: 2 }, { key: 'cleared', label: 'Cleared volume', unit: 'MU', kind: 'num', digits: 2 }, { key: 'price', label: 'Price', unit: '₹/kWh', kind: 'num', digits: 2 },
-            ]} />
-          </PaidOnly>
+          <TablePanel title="Products" rows={rows} initialSort={{ key: 'cleared', dir: -1 }} columns={[
+            { key: 'product', label: 'Product' }, { key: 'market', label: 'Market' }, { key: 'exchange', label: 'Exchange', kind: 'mono' }, { key: 'buy', label: 'Purchase bid', unit: 'MU', kind: 'num', digits: 2 }, { key: 'sell', label: 'Sell bid', unit: 'MU', kind: 'num', digits: 2 }, { key: 'cleared', label: 'Cleared volume', unit: 'MU', kind: 'num', digits: 2 }, { key: 'price', label: 'Price', unit: '₹/kWh', kind: 'num', digits: 2 },
+          ]} />
         ) },
       ]}
     />
@@ -73,11 +69,9 @@ export function Traders() {
       panes={[
         { id: 'share', label: 'Market share', node: <Panel title="Market share"><TraderShares /></Panel> },
         { id: 'table', label: 'Licensees', node: (
-          <PaidOnly title="All licensees, prices and margins" points={TABLE_POINTS}>
-            <TablePanel title="Trading licensees" rows={d.traders} initialSort={{ key: 'volume', dir: -1 }} columns={[
-              { key: 'trader', label: 'Trader' }, { key: 'category', label: 'Licence' }, { key: 'volume', label: 'Volume', unit: 'MU', kind: 'num', digits: 1 }, { key: 'share', label: 'Share', unit: '%', kind: 'num', digits: 1 }, { key: 'price', label: 'Sale price', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'margin', label: 'Margin', unit: 'paise/kWh', kind: 'num', digits: 2 }, { key: 'change', label: 'Change', unit: '% vs previous day', kind: 'signed' },
-            ]} />
-          </PaidOnly>
+          <TablePanel title="Trading licensees" rows={d.traders} initialSort={{ key: 'volume', dir: -1 }} columns={[
+            { key: 'trader', label: 'Trader' }, { key: 'category', label: 'Licence' }, { key: 'volume', label: 'Volume', unit: 'MU', kind: 'num', digits: 1 }, { key: 'share', label: 'Share', unit: '%', kind: 'num', digits: 1 }, { key: 'price', label: 'Sale price', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'margin', label: 'Margin', unit: 'paise/kWh', kind: 'num', digits: 2 }, { key: 'change', label: 'Change', unit: '% vs previous day', kind: 'signed' },
+          ]} />
         ) },
       ]}
     />
@@ -100,11 +94,9 @@ export function Entities() {
       panes={[
         { id: 'chart', label: 'Net position', node: <Panel title="Top net buyers and net sellers"><EntitySides rows={rows} /></Panel> },
         { id: 'table', label: 'Entities', node: (
-          <PaidOnly title="All entities, volumes and prices" points={TABLE_POINTS}>
-            <TablePanel title="Entities" rows={rows} initialSort={{ key: 'buy', dir: -1 }} columns={[
-              { key: 'entity', label: 'Entity' }, { key: 'type', label: 'Type' }, { key: 'state', label: 'State' }, { key: 'buy', label: 'Purchase', unit: 'MU', kind: 'num', digits: 1 }, { key: 'sell', label: 'Sale', unit: 'MU', kind: 'num', digits: 1 }, { key: 'net', label: 'Net', unit: 'MU', kind: 'signed' }, { key: 'price', label: 'Average price', unit: '₹/kWh', kind: 'num', digits: 2 },
-            ]} />
-          </PaidOnly>
+          <TablePanel title="Entities" rows={rows} initialSort={{ key: 'buy', dir: -1 }} columns={[
+            { key: 'entity', label: 'Entity' }, { key: 'type', label: 'Type' }, { key: 'state', label: 'State' }, { key: 'buy', label: 'Purchase', unit: 'MU', kind: 'num', digits: 1 }, { key: 'sell', label: 'Sale', unit: 'MU', kind: 'num', digits: 1 }, { key: 'net', label: 'Net', unit: 'MU', kind: 'signed' }, { key: 'price', label: 'Average price', unit: '₹/kWh', kind: 'num', digits: 2 },
+          ]} />
         ) },
       ]}
     />
@@ -125,11 +117,9 @@ export function RegionMarket() {
       panes={[
         { id: 'chart', label: 'Flows', node: <Panel title="Region to Region" unit="MU"><RegionFlows /></Panel> },
         { id: 'table', label: 'Bid areas', node: (
-          <PaidOnly title="All bid areas and prices" points={TABLE_POINTS}>
-            <TablePanel title="Bid areas" rows={rows} initialSort={{ key: 'area', dir: 1 }} columns={[
-              { key: 'area', label: 'Bid area' }, { key: 'regionName', label: 'Region' }, { key: 'buy', label: 'Purchase', unit: 'MU', kind: 'num', digits: 1 }, { key: 'sell', label: 'Sale', unit: 'MU', kind: 'num', digits: 1 }, { key: 'net', label: 'Net', unit: 'MU', kind: 'signed' }, { key: 'price', label: 'Area clearing price (ACP)', unit: '₹/kWh', kind: 'num', digits: 2 },
-            ]} />
-          </PaidOnly>
+          <TablePanel title="Bid areas" rows={rows} initialSort={{ key: 'area', dir: 1 }} columns={[
+            { key: 'area', label: 'Bid area' }, { key: 'regionName', label: 'Region' }, { key: 'buy', label: 'Purchase', unit: 'MU', kind: 'num', digits: 1 }, { key: 'sell', label: 'Sale', unit: 'MU', kind: 'num', digits: 1 }, { key: 'net', label: 'Net', unit: 'MU', kind: 'signed' }, { key: 'price', label: 'Area clearing price (ACP)', unit: '₹/kWh', kind: 'num', digits: 2 },
+          ]} />
         ) },
       ]}
     />

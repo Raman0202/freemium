@@ -1,11 +1,11 @@
 import { useMemo, useState, type CSSProperties } from 'react'
-import { Atom, Cloud, CloudRain, Droplet, Droplets, Factory, Flame, Sun, Thermometer, Wind, type LucideIcon } from 'lucide-react'
-import { C, Button, Dialog, InDialogHeader, IndiaMap, Locked, PageBody, Panel, TablePanel } from '../components/index.ts'
+import { Atom, Cloud, CloudRain, Droplet, Droplets, Factory, Flame, Lock, Sun, Thermometer, Wind, type LucideIcon } from 'lucide-react'
+import { C, Button, Dialog, InDialogHeader, IndiaMap, LevelTwo, PageBody, Panel, TablePanel } from '../components/index.ts'
 import { atlas, blockSnapshot, fuels, REGION_NAME, REGIONS, stateSnapshot, type AtlasRow } from '../data/index.ts'
 import type { MapRegion } from '../components/IndiaMap.tsx'
 import { STATE_PATHS } from '../data/india-map.ts'
 import { REPORT_DATE, blockTime, fmt, sum } from '../lib/format.ts'
-import { useBlock, useLinkedView, usePhone } from '../lib/hooks.ts'
+import { useAccount, useBlock, useLinkedView, usePhone } from '../lib/hooks.ts'
 
 export type Layer = 'demand' | 'coal' | 'solar' | 'wind' | 'hydro' | 'bess'
 export const LAYERS: Record<Layer, { name: string; unit: string; digits: number; average?: boolean }> = {
@@ -47,14 +47,16 @@ function StateMap({ state }: { state: string }) {
 const CAPACITY = [['coal', 'Coal', Factory], ['solar', 'Solar', Sun], ['wind', 'Wind', Wind], ['hydro', 'Hydro', Droplets]] as const
 const FACTS: Layer[] = ['coal', 'solar', 'wind', 'bess'] // peak demand is shown above, hydro capacity in the capacity list
 
-export function StateDialog({ row, onClose }: { row: AtlasRow; onClose: () => void }) {
+export function StateDialog({ row, onClose, viewAll }: { row: AtlasRow; onClose: () => void; /** Offers the full view of all states. */ viewAll?: boolean }) {
+  const { level } = useAccount()
   const block = useBlock()
   const now = useMemo(() => stateSnapshot(row.state, block), [row.state, block])
   const { weather } = now
-  const [viewAll, setViewAll] = useState(false)
   const shortfall = Math.round(now.demand ?? 0) - Math.round(now.supply ?? 0)
   const reading = (v: number | null, digits: number, unit: string) => (v == null ? <span className="missing">No data</span> : <>{fmt(v, digits)} <small>{unit}</small></>)
-  const view = (
+  return (
+    <Dialog title={row.state} onClose={onClose}>
+      {viewAll && <InDialogHeader><Button variant="soft" icon={level === 1 ? Lock : undefined} onClick={() => { location.replace('#/atlas/demand'); onClose() }}>View All States</Button></InDialogHeader>}
       <div className="state-view">
         <div className="state-side">
           <StateMap state={row.state} />
@@ -93,12 +95,6 @@ export function StateDialog({ row, onClose }: { row: AtlasRow; onClose: () => vo
           </dl>
         </div>
       </div>
-  )
-  return (
-    <Dialog title={row.state} onClose={onClose}>
-      <InDialogHeader><Button variant="soft" onClick={() => setViewAll(!viewAll)}>{viewAll ? 'Back' : 'View All'}</Button></InDialogHeader>
-      {/* There is no full state view yet, so this asks every plan to subscribe. Once there is one, open it for paid users. */}
-      {viewAll ? <Locked title={`Full details: ${row.state}`} onSubscribe={() => setViewAll(false)}>{view}</Locked> : view}
     </Dialog>
   )
 }
@@ -214,8 +210,8 @@ export function PowerAtlas() {
         <header><h2>Installed Capacity</h2><span>All India</span></header>
         <Sources title="Total" items={INSTALLED} />
       </section>
-      {state && <StateDialog row={state} onClose={() => setState(null)} />}
-      {layer && <Dialog key={layer} large title={`${LAYERS[layer].name} (${LAYERS[layer].unit})`} onClose={() => setOpen(null)}><LayerDetail layer={layer} /></Dialog>}
+      {state && <StateDialog viewAll row={state} onClose={() => setState(null)} />}
+      {layer && <Dialog key={layer} large title={`${LAYERS[layer].name} (${LAYERS[layer].unit})`} onClose={() => setOpen(null)}><LevelTwo title={LAYERS[layer].name} view={layer}><LayerDetail layer={layer} /></LevelTwo></Dialog>}
     </div>
   )
 }

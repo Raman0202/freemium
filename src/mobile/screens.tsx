@@ -28,7 +28,7 @@ function AtlasScreen() {
   const peak = maxAt(DAY.slice(0, block + 1).map((x) => x.demand))
   const [layer, setLayer] = useState<Layer>('demand')
   const [state, setState] = useState<d.AtlasRow | null>(null)
-  const { open, view } = useDetails(ATLAS_DETAILS)
+  const { to, view } = useDetails(ATLAS_DETAILS)
   const values = useMemo(() => (layer === 'demand' ? now.states : valuesOf(layer)), [layer, now])
   const { name, unit, digits } = LAYERS[layer]
   const mapName = layer === 'demand' ? 'Demand now' : name
@@ -41,7 +41,7 @@ function AtlasScreen() {
           <div><dt>Frequency</dt><dd>{fmt(d.frequencyCurve[block], 2)} <small>Hz</small></dd></div>
         </dl>
       </Hero>
-      <Card title={mapName} unit={unit} onOpen={() => open(layer)}>
+      <Card title={mapName} unit={unit} {...to(layer)}>
         <div className="m-chips" role="group" aria-label="Map layer">{SECTIONS[0].views.map((v) => <button key={v.id} type="button" aria-pressed={v.id === layer} onClick={() => setLayer(v.id as Layer)}><v.icon size={16} aria-hidden />{v.label}</button>)}</div>
         <div className="m-map"><IndiaMap values={values} name={mapName} unit={unit} digits={digits} regions={layer === 'demand' ? MAP_REGIONS : undefined} onSelect={(s) => setState(rowOf(s))} /></div>
         <p className="m-hint">Tap a state for its demand, capacity and weather.</p>
@@ -53,7 +53,7 @@ function AtlasScreen() {
         ))}</ul>
       </Card>
       <Card title="Installed capacity"><Split unit="MW" parts={INSTALLED.map((i) => ({ label: i.label, color: i.color, value: i.mw }))} /></Card>
-      {state && <StateDialog row={state} onClose={() => setState(null)} />}
+      {state && <StateDialog viewAll row={state} onClose={() => setState(null)} />}
       {view}
     </>
   )
@@ -76,7 +76,7 @@ const OFF_BAND = d.frequencyCurve.filter((f) => f < 49.9 || f > 50.05).length
 
 function IndiaScreen() {
   const scrub = useScrub()
-  const { open, view } = useDetails(INDIA_DETAILS)
+  const { to, view } = useDetails(INDIA_DETAILS)
   const peak = maxAt(DEMAND)
   return (
     <>
@@ -92,17 +92,17 @@ function IndiaScreen() {
         <DayChart label="Grid frequency" unit="Hz" digits={2} ticks={[49.9, 50, 50.05]} domain={[49.88, 50.09]} target={[49.9, 50.05]} scrub={scrub} height={190} traces={[{ name: 'Frequency', color: C[0], values: d.frequencyCurve }]} />
         <p className="m-hint">Green: CERC band, 49.90 to 50.05 Hz. Outside it for {OFF_BAND} of 96 blocks, in red.</p>
       </Card>
-      <Card title="Demand and supply" onOpen={() => open('demand')}>
+      <Card title="Demand and supply" {...to('demand')}>
         <StatGrid items={[
           { label: 'Energy demand', value: fmt(sum(DEMAND) / 4000), unit: 'MU' }, { label: 'Generation', value: fmt(sum(d.fuels.map((f) => f.gen))), unit: 'MU' },
           { label: 'Peak demand', value: fmt(peak.value), unit: 'MW', sub: `Block ${peak.at + 1}, ${blockTime(peak.at)}` }, { label: 'Average frequency', value: fmt(avg(d.frequencyCurve), 2), unit: 'Hz' },
         ]} />
       </Card>
-      <Card title="Renewable generation" unit={`${fmt(RE_SHARE, 1)}% of total`} onOpen={() => open('re')}><Split unit="MU" digits={1} parts={RE_BY_SOURCE} /></Card>
-      <Card title="Reservoir storage" unit="% of capacity" onOpen={() => open('reservoir')}>
+      <Card title="Renewable generation" unit={`${fmt(RE_SHARE, 1)}% of total`} {...to('re')}><Split unit="MU" digits={1} parts={RE_BY_SOURCE} /></Card>
+      <Card title="Reservoir storage" unit="% of capacity" {...to('reservoir')}>
         <ReservoirLevels />
       </Card>
-      <Card title="Coal stock" unit="% of normative" onOpen={() => open('coal')}>
+      <Card title="Coal stock" unit="% of normative" {...to('coal')}>
         <CoalStock />
       </Card>
       {view}
@@ -112,15 +112,15 @@ function IndiaScreen() {
 
 /* ---------- Price ---------- */
 const PRICE_DETAILS = [
-  { id: 'dam', alias: ['rtm'], title: 'Price Forecast', View: Forecast, paid: true },
-  { id: 'other', title: 'What prices feed into', View: () => <CapabilityFlow /> },
+  { id: 'dam', alias: ['rtm'], title: 'Price Forecast', View: Forecast },
+  { id: 'other', title: 'What prices feed into', View: () => <CapabilityFlow />, free: true },
 ]
 const SPREAD = d.spread.map((s) => s.spread), SPREAD_MAX = Math.ceil(Math.max(...SPREAD.map(Math.abs)) * 2) / 2
 
 function PriceScreen() {
   const scrub = useScrub()
   const [market, setMarket] = useState<d.Market>('DAM')
-  const { open, locked, view } = useDetails(PRICE_DETAILS)
+  const { to, view } = useDetails(PRICE_DETAILS)
   const rows = d.prices[market], f = rows.map((r) => r.forecast)
   const max = maxAt(f), min = minAt(f)
   const color = market === 'DAM' ? C[1] : C[2]
@@ -131,7 +131,7 @@ function PriceScreen() {
         <DayChart label={`${market} price`} unit="₹/kWh" digits={2} ticks={[0, 2.5, 5, 7.5, d.PRICE_CAP]} scrub={scrub} extremes height={240}
           traces={[{ name: 'Previous day', color: C[4], values: rows.map((r) => r.previous), dashed: true }, { name: 'Forecast', color, values: f, band: rows.map((r) => [r.low, r.high]) }]} />
       </Hero>
-      <Card title="Block-wise forecast" onOpen={() => open(market.toLowerCase())} locked={locked('dam')}>
+      <Card title="Block-wise forecast" {...to(market.toLowerCase())}>
         <StatGrid items={[
           { label: 'Average', value: fmt(avg(f), 2), unit: '₹/kWh', sub: `${fmtSigned(avg(f) - avg(rows.map((r) => r.previous)), 2)} vs previous day` },
           { label: 'Evening peak', value: fmt(avg(f.slice(72, 88)), 2), unit: '₹/kWh', sub: '18:00–22:00' },
@@ -143,7 +143,7 @@ function PriceScreen() {
         <DayChart label="RTM minus DAM price" unit="₹/kWh" digits={2} ticks={[-SPREAD_MAX, 0, SPREAD_MAX]} scrub={scrub} height={170} traces={[{ name: 'RTM minus DAM', color: C[0], below: C[1], values: SPREAD, bars: true }]} />
         <p className="m-hint">Day average {fmtSigned(avg(SPREAD), 2)}. Above zero, RTM costs more than DAM.</p>
       </Card>
-      <Card title="What prices feed into" onOpen={() => open('other')}><p className="m-hint">Spread, bid guidance, area clearing price and market splitting.</p></Card>
+      <Card title="What prices feed into" {...to('other')}><p className="m-hint">Spread, bid guidance, area clearing price and market splitting.</p></Card>
       {view}
     </>
   )
@@ -159,7 +159,7 @@ const BY_MARKET = [...Map.groupBy(d.products, (p) => p.market)].map(([label, rs]
 const PRICES = d.bidAreas.toSorted((a, b) => b.price - a.price)
 
 function MarketScreen() {
-  const { open, view } = useDetails(MARKET_DETAILS)
+  const { to, view } = useDetails(MARKET_DETAILS)
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
   const sign = side === 'buy' ? -1 : 1
   const top = d.entities.filter((e) => e.net * sign > 0).sort((a, b) => (b.net - a.net) * sign).slice(0, 5)
@@ -168,13 +168,13 @@ function MarketScreen() {
       <Hero label="Cleared volume" value={CLEARED} show={(v) => fmt(v, 1)} unit="MU" line={<p className="m-block"><span>At {fmt(weighted(d.products), 2)} ₹/kWh, weighted average</span></p>}>
         <Split unit="MU" digits={1} parts={d.EXCHANGES.map((e) => ({ label: e, color: EX_COLOR[e], value: sum(d.products.filter((p) => p.exchange === e).map((p) => p.cleared)) }))} />
       </Hero>
-      <Card title="Markets" unit="MU" onOpen={() => open('products')}><BarRows rows={BY_MARKET.map((m) => ({ label: m.label, value: m.value, text: fmt(m.value, 1), note: `${fmt(m.price, 2)} ₹/kWh average` }))} /></Card>
-      <Card title="Top traders" unit={`of ${RANKED.length}`} onOpen={() => open('traders')}><BarRows rows={RANKED.slice(0, 5).map((t) => ({ label: t.trader, value: t.share, text: `${fmt(t.share, 1)}%`, note: `${fmt(t.volume, 1)} MU` }))} /></Card>
-      <Card title="Largest positions" unit="MU" onOpen={() => open('entities')}>
+      <Card title="Markets" unit="MU" {...to('products')}><BarRows rows={BY_MARKET.map((m) => ({ label: m.label, value: m.value, text: fmt(m.value, 1), note: `${fmt(m.price, 2)} ₹/kWh average` }))} /></Card>
+      <Card title="Top traders" unit={`of ${RANKED.length}`} {...to('traders')}><BarRows rows={RANKED.slice(0, 5).map((t) => ({ label: t.trader, value: t.share, text: `${fmt(t.share, 1)}%`, note: `${fmt(t.volume, 1)} MU` }))} /></Card>
+      <Card title="Largest positions" unit="MU" {...to('entities')}>
         <Segmented label="Position" value={side} onChange={setSide} options={[{ value: 'buy', label: 'Net buyers' }, { value: 'sell', label: 'Net sellers' }]} />
         <BarRows rows={top.map((e) => ({ label: e.entity, note: `${e.type}, ${e.state}`, value: Math.abs(e.net), text: fmt(Math.abs(e.net), 1), color: side === 'buy' ? EX_COLOR.PXIL : undefined }))} />
       </Card>
-      <Card title="Region to region" unit="MU" onOpen={() => open('region')}>
+      <Card title="Region to region" unit="MU" {...to('region')}>
         <div className="m-flow"><FlowChart unit="MU" left="Seller region" right="Buyer region" nodes={[...d.REGIONS, 'Exchange']} neutral="Exchange" flows={d.regionFlows} /></div>
         <StatGrid items={[
           { label: 'Highest net sale', value: fmtSigned(REGION_NET[0].net), unit: 'MU', sub: REGION_NET[0].label }, { label: 'Highest net purchase', value: fmt(Math.abs(REGION_NET.at(-1)!.net), 1), unit: 'MU', sub: REGION_NET.at(-1)!.label },

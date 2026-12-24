@@ -3,11 +3,11 @@ import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check, ChevronDown, ChevronRigh
 import type { Column } from '../components/DataTable.tsx'
 import { Badge, type Kpi } from '../components/controls.tsx'
 import { Dialog } from '../components/Dialog.tsx'
-import { PaidOnly } from '../components/Overview.tsx'
+import { LevelTwo } from '../components/Overview.tsx'
 import type { Pane } from '../components/layout.tsx'
 import { curve, type Point } from '../lib/curve.ts'
 import { blockTime, fmt, fmtSigned, sum } from '../lib/format.ts'
-import { useBlock, useLinkedView, usePlan, useSize } from '../lib/hooks.ts'
+import { useAccount, useBlock, useLinkedView, useSize } from '../lib/hooks.ts'
 import { sortRows, type Cell, type Sort } from '../lib/sort.ts'
 import { useGlide } from './motion.ts'
 
@@ -138,22 +138,21 @@ export const Hero = ({ label, value, show, snap, unit, line, tools, children }: 
   </section>
 )
 
-export type Detail = { id: string; alias?: string[]; title: string; paid?: boolean; View: (p: { open: string }) => JSX.Element }
-/** Full-screen views of a page. A link such as #/market/traders opens one, and so does `open(id)`. */
+export type Detail = { id: string; alias?: string[]; title: string; /** Open on Level 1 too. */ free?: boolean; View: (p: { open: string }) => JSX.Element }
+/** Full-screen views of a page. A link such as #/market/traders opens one, and so does a card given `to(id)`. */
 export function useDetails(details: Detail[]) {
   const [id, open] = useLinkedView()
-  const [plan] = usePlan()
+  const { level } = useAccount()
   const it = details.find((d) => id && (d.id === id || d.alias?.includes(id)))
   return {
-    open,
-    locked: (d: string) => plan === 'free' && !!details.find((x) => x.id === d)?.paid,
-    view: id && it && <Dialog key={id} large title={it.title} onClose={() => open(null)}>{it.paid ? <PaidOnly title={it.title}><it.View open={id} /></PaidOnly> : <it.View open={id} />}</Dialog>,
+    to: (d: string) => ({ onOpen: () => open(d), locked: level === 1 && !details.find((x) => x.id === d)?.free }),
+    view: id && it && <Dialog key={id} large title={it.title} onClose={() => open(null)}>{it.free ? <it.View open={id} /> : <LevelTwo title={it.title} view={id}><it.View open={id} /></LevelTwo>}</Dialog>,
   }
 }
 
 /** One topic on a page. With `onOpen`, its heading opens the full view. */
 export const Card = ({ title, unit, onOpen, locked, children, flush }: { title: string; unit?: string; onOpen?: () => void; locked?: boolean; children?: ReactNode; /** Rows reach the card's edges. */ flush?: boolean }) => {
-  const head = <><span>{title}{unit && <small>{unit}</small>}</span>{locked && <Lock size={15} aria-label="Paid plan" />}{onOpen && <ChevronRight size={18} aria-hidden />}</>
+  const head = <><span>{title}{unit && <small>{unit}</small>}</span>{locked && <Lock size={15} aria-label="Level 2" />}{onOpen && <ChevronRight size={18} aria-hidden />}</>
   return (
     <section className={flush ? 'm-card flush' : 'm-card'} aria-label={title}>
       <h2>{onOpen ? <button type="button" onClick={onOpen}>{head}</button> : head}</h2>

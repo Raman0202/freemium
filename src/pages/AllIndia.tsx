@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Droplets, Sun, Wind } from 'lucide-react'
-import { C, Chart, DialogTools, Donut, Overview, PageBody, PaidOnly, Panel, Segmented, Select, ShareTiles, TablePanel, type Column, type Fact } from '../components/index.ts'
+import { C, Chart, DialogTools, Donut, Overview, PageBody, Panel, Segmented, Select, ShareTiles, TablePanel, type Column, type Fact } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { avg, blockTime, fmt, sum } from '../lib/format.ts'
 import { useCompact, usePhone } from '../lib/hooks.ts'
@@ -91,12 +91,10 @@ export function Power() {
           ]} />
         ) },
         { id: 'states', label: 'Demand', node: (
-          <PaidOnly title="State-wise demand" points={['Peak demand, shortage and energy met', 'Download as CSV']}>
-            <TablePanel title="State-wise demand" roomy search={false} rows={states} initialSort={{ key: 'peak', dir: -1 }} columns={[
-              { key: 'state', label: 'State' }, { key: 'region', label: 'Region', kind: 'mono' }, { key: 'peak', label: 'Peak demand', unit: 'MW', kind: 'num', bar: { max: PEAK_MAX } }, { key: 'shortage', label: 'Shortage', unit: 'MW', kind: 'num' },
-              { key: 'energy', label: 'Energy met', unit: 'MU', kind: 'num', digits: 1 },
-            ]} />
-          </PaidOnly>
+          <TablePanel title="State-wise demand" roomy search={false} rows={states} initialSort={{ key: 'peak', dir: -1 }} columns={[
+            { key: 'state', label: 'State' }, { key: 'region', label: 'Region', kind: 'mono' }, { key: 'peak', label: 'Peak demand', unit: 'MW', kind: 'num', bar: { max: PEAK_MAX } }, { key: 'shortage', label: 'Shortage', unit: 'MW', kind: 'num' },
+            { key: 'energy', label: 'Energy met', unit: 'MU', kind: 'num', digits: 1 },
+          ]} />
         ) },
       ]}
     />
@@ -155,19 +153,15 @@ function Reservoir() {
             { key: 'name', label }, { key: 'pct', label: 'Storage', unit: '%', kind: 'num', digits: 1, bar: { max: 100, mark: (r) => r.normal } }, { key: 'normal', label: '10-year normal', unit: '%', kind: 'num', digits: 1 },
           ]} />
         ) },
-        { id: 'level', label: 'Level', node: (
-          <PaidOnly title="Reservoir-wise storage" points={['Capacity, live storage and water level', 'Region, state and reservoir-wise data', 'Download as CSV']}>
-            {level === 'unit' ? (
-              <TablePanel key="unit" title="Reservoir level" roomy search={false} rows={scope} initialSort={{ key: 'live', dir: -1 }} columns={[
-                { key: 'reservoir', label: 'Reservoir' }, { key: 'state', label: 'State' }, { key: 'level', label: 'Level', unit: 'm', kind: 'num', digits: 2 }, { key: 'frl', label: 'FRL', unit: 'm', kind: 'num', digits: 2 }, { key: 'cap', label: 'Capacity', unit: 'BCM', kind: 'num', digits: 2 }, { key: 'live', label: 'Live storage', unit: 'BCM', kind: 'num', digits: 2 },
-              ]} />
-            ) : (
-              <TablePanel key={level} title={level === 'region' ? 'Region-wise live storage' : 'State-wise live storage'} roomy search={false} rows={groups} initialSort={{ key: 'live', dir: -1 }} onOpen={drill} openLabel={level === 'region' ? 'View states' : 'View reservoirs'} columns={[
-                { key: 'name', label }, { key: 'reservoirs', label: 'Reservoirs', kind: 'num' }, { key: 'below', label: 'Below normal', kind: 'num' }, { key: 'cap', label: 'Capacity', unit: 'BCM', kind: 'num', digits: 2 }, { key: 'live', label: 'Live storage', unit: 'BCM', kind: 'num', digits: 2 },
-              ]} />
-            )}
-          </PaidOnly>
-        ) },
+        { id: 'level', label: 'Level', node: level === 'unit' ? (
+            <TablePanel key="unit" title="Reservoir level" roomy search={false} rows={scope} initialSort={{ key: 'live', dir: -1 }} columns={[
+              { key: 'reservoir', label: 'Reservoir' }, { key: 'state', label: 'State' }, { key: 'level', label: 'Level', unit: 'm', kind: 'num', digits: 2 }, { key: 'frl', label: 'FRL', unit: 'm', kind: 'num', digits: 2 }, { key: 'cap', label: 'Capacity', unit: 'BCM', kind: 'num', digits: 2 }, { key: 'live', label: 'Live storage', unit: 'BCM', kind: 'num', digits: 2 },
+            ]} />
+          ) : (
+            <TablePanel key={level} title={level === 'region' ? 'Region-wise live storage' : 'State-wise live storage'} roomy search={false} rows={groups} initialSort={{ key: 'live', dir: -1 }} onOpen={drill} openLabel={level === 'region' ? 'View states' : 'View reservoirs'} columns={[
+              { key: 'name', label }, { key: 'reservoirs', label: 'Reservoirs', kind: 'num' }, { key: 'below', label: 'Below normal', kind: 'num' }, { key: 'cap', label: 'Capacity', unit: 'BCM', kind: 'num', digits: 2 }, { key: 'live', label: 'Live storage', unit: 'BCM', kind: 'num', digits: 2 },
+            ]} />
+          ) },
       ]}
     />
   )
@@ -203,16 +197,12 @@ function Coal() {
             { key: 'name', label }, { key: 'pct', label: 'Of normative', unit: '%', kind: 'num', bar: { max: 100 } }, { key: 'days', label: 'Stock', unit: 'days', kind: 'num', digits: 1 },
           ]} />
         ) },
-        { id: 'table', label: 'Stock', node: (
-          <PaidOnly title="Plant-wise coal stock" points={['Capacity, daily requirement and stock', 'Region, state and plant-wise data', 'Download as CSV']}>
-            {level === 'unit' ? (
-              <TablePanel key="plant" title="Plant-wise coal stock" roomy search={false} rows={scope.map((p) => ({ ...p, critical: p.status === 'Critical' ? p.status : null }))} initialSort={{ key: 'stock', dir: -1 }} columns={[{ key: 'plant', label: 'Plant' }, { key: 'state', label: 'State' }, ...COAL_COLUMNS, { key: 'critical', label: 'Status', kind: 'badge' }]} />
-            ) : (
-              <TablePanel key={level} title={level === 'region' ? 'Region-wise coal stock' : 'State-wise coal stock'} roomy search={false} rows={groups} initialSort={{ key: 'stock', dir: -1 }} onOpen={drill} openLabel={level === 'region' ? 'View states' : 'View plants'}
-                columns={[{ key: 'name', label }, { key: 'plants', label: 'Plants', kind: 'num' }, { key: 'critical', label: 'Critical plants', kind: 'num' }, ...COAL_COLUMNS]} />
-            )}
-          </PaidOnly>
-        ) },
+        { id: 'table', label: 'Stock', node: level === 'unit' ? (
+            <TablePanel key="plant" title="Plant-wise coal stock" roomy search={false} rows={scope.map((p) => ({ ...p, critical: p.status === 'Critical' ? p.status : null }))} initialSort={{ key: 'stock', dir: -1 }} columns={[{ key: 'plant', label: 'Plant' }, { key: 'state', label: 'State' }, ...COAL_COLUMNS, { key: 'critical', label: 'Status', kind: 'badge' }]} />
+          ) : (
+            <TablePanel key={level} title={level === 'region' ? 'Region-wise coal stock' : 'State-wise coal stock'} roomy search={false} rows={groups} initialSort={{ key: 'stock', dir: -1 }} onOpen={drill} openLabel={level === 'region' ? 'View states' : 'View plants'}
+              columns={[{ key: 'name', label }, { key: 'plants', label: 'Plants', kind: 'num' }, { key: 'critical', label: 'Critical plants', kind: 'num' }, ...COAL_COLUMNS]} />
+          ) },
       ]}
     />
   )
@@ -273,12 +263,10 @@ export function Renewable() {
       panes={[
         { id: 'curve', label: 'Generation', node: <Panel title="Block-wise generation"><ReCurve data={curve} /></Panel> },
         { id: 'states', label: 'States', node: (
-          <PaidOnly title="State-wise renewable generation" points={['Solar, wind and hydro generation in MU', 'Download as CSV']}>
-            <TablePanel title="State-wise RE generation" roomy search={false} actions={<ReLegend />} rows={inRegion(RE_STATES, region)} initialSort={{ key: 'total', dir: -1 }} columns={[
-              { key: 'state', label: 'State' }, { key: 'mw', label: 'Installed', unit: 'MW', kind: 'num' }, { key: 'solar', label: 'Solar', unit: 'MU', kind: 'num', digits: 1 }, { key: 'wind', label: 'Wind', unit: 'MU', kind: 'num', digits: 1 }, { key: 'hydro', label: 'Hydro', unit: 'MU, listed stations', kind: 'num', digits: 1 },
-              { key: 'total', label: 'Total', unit: 'MU', kind: 'num', digits: 1, bar: { max: RE_STATE_MAX, color: reSplit } },
-            ]} />
-          </PaidOnly>
+          <TablePanel title="State-wise RE generation" roomy search={false} actions={<ReLegend />} rows={inRegion(RE_STATES, region)} initialSort={{ key: 'total', dir: -1 }} columns={[
+            { key: 'state', label: 'State' }, { key: 'mw', label: 'Installed', unit: 'MW', kind: 'num' }, { key: 'solar', label: 'Solar', unit: 'MU', kind: 'num', digits: 1 }, { key: 'wind', label: 'Wind', unit: 'MU', kind: 'num', digits: 1 }, { key: 'hydro', label: 'Hydro', unit: 'MU, listed stations', kind: 'num', digits: 1 },
+            { key: 'total', label: 'Total', unit: 'MU', kind: 'num', digits: 1, bar: { max: RE_STATE_MAX, color: reSplit } },
+          ]} />
         ) },
       ]}
     />

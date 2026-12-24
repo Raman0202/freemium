@@ -101,7 +101,7 @@ export function PriceForecast() {
       ]}
       columns="2fr 1fr" areas={['dam other']}
       panels={[
-        { id: 'dam', alias: ['rtm'], title: 'Price Forecast', node: <div className="markets"><MarketSection market="DAM" /><MarketSection market="RTM" /></div>, View: Forecast, paid: true },
+        { id: 'dam', alias: ['rtm'], title: 'Price Forecast', node: <div className="markets"><MarketSection market="DAM" /><MarketSection market="RTM" /></div>, View: Forecast },
         { id: 'other', title: 'DAM–RTM Spread and Market Splitting', node: <CapabilityFlow /> },
       ]}
     />

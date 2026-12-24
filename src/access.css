@@ -1,0 +1,42 @@
+/* Login and Level 2: the map of what each level holds, beside the form. Scrolls in its own box, like the landing page. */
+.access { height: 100dvh; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 7fr) minmax(420px, 5fr); background: #fff; font-size: 15px; line-height: 1.5; color: var(--gray-600); }
+.access > main { display: flex; flex-direction: column; padding: 22px clamp(28px, 4vw, 72px) 28px; } .access > main > header { display: flex; align-items: center; justify-content: space-between; } .access .logo { display: block; height: 28px; }
+.access header a:last-child { display: flex; align-items: center; gap: 6px; padding: 8px 0; font-weight: 500; text-decoration: none; color: var(--gray-600); } .access header a:hover { color: var(--headline); }
+.access > main > :is(form, div) { width: 100%; max-width: 440px; margin: auto; padding-block: 20px; display: flex; flex-direction: column; gap: 16px; }
+.access h1 { font-size: clamp(27px, 2.3vw, 36px); font-weight: 800; line-height: 1.15; letter-spacing: -.035em; color: #24494f; text-wrap: balance; } .access h1:focus { outline: 0; } .access h1 + p { margin-top: -6px; text-wrap: pretty; }
+.access .btn-primary { height: 50px; gap: 10px; border-radius: 13px; font-size: 16px; }
+
+.access .seg-track { align-self: stretch; height: 44px; } .access .seg-track button { flex: 1; height: 100%; font-size: 14px; }
+.access :is(label, .field) { font-size: 14px; font-weight: 500; color: var(--headline); }
+.access input { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid #c3cad4; border-radius: 11px; background: #fff; font-size: 16px; font-weight: 400; color: var(--value); outline: 0; transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.access input:hover { border-color: #9aa5b3; } .access input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgb(241 142 82 / .22); } .access input:user-invalid { border-color: var(--destructive); }
+.field { position: relative; display: grid; grid-template-columns: 1fr auto; } .field > input { grid-column: 1 / -1; padding-right: 50px; } .field > a { font-weight: 400; color: var(--teal); } .field > button { position: absolute; right: 4px; top: 31px; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 9px; color: var(--muted); } .field > small { grid-column: 1 / -1; margin-top: 5px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.access-note { font-size: 13px; color: var(--muted); }
+.access-later { align-self: center; padding: 4px 8px; font-weight: 500; color: var(--teal); }
+.access-adds { border-block: 1px solid var(--hairline); } .access-adds li { display: flex; gap: 14px; padding: 12px 0; } .access-adds li + li { border-top: 1px solid var(--hairline); } .access-adds i { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--primary-soft); color: var(--primary); } .access-adds b { display: block; font-weight: 600; color: var(--headline); } .access-adds span { font-size: 14px; line-height: 1.4; }
+.access-open > i { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 22px; background: var(--primary); color: #fff; animation: unlock .7s var(--ease) both; } .access-open li { display: flex; align-items: center; gap: 10px; padding: 4px 0; color: var(--headline); } .access-open li svg { color: var(--success); }
+
+/* The map. Shades run from the panel's own teal to white for the free layer, and to the logo's orange for Level 2. */
+.level-map { position: sticky; top: 0; height: calc(100dvh - 28px); margin: 14px 0 14px 14px; padding: clamp(24px, 3vw, 48px); display: grid; grid-template: auto minmax(0, 1fr) / 190px minmax(0, 1fr); gap: 20px 28px; border-radius: 28px; background: #1d3f45; color: #cfe0e2; overflow: hidden; }
+.level-map h2 { grid-column: 1 / -1; max-width: 17em; font-size: clamp(26px, 2.8vw, 46px); font-weight: 800; line-height: 1.1; letter-spacing: -.035em; color: #fff; text-wrap: balance; }
+.level-map svg[role=img] { grid-area: 2 / 2; width: 100%; height: 100%; min-height: 0; } .level-map path { fill: color-mix(in srgb, var(--hue) calc(40% + var(--shade) * 15%), #1d3f45); stroke: #1d3f45; stroke-width: 1.5px; vector-effect: non-scaling-stroke; transition: fill .5s var(--ease); }
+.level-map path.none { fill: #42666c; } .level-map button path { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: none; } [data-hue=free] { --hue: #d5e8ea; } [data-hue=locked] { --hue: #a87552; } [data-hue=open] { --hue: #f18e52; }
+.level-side { grid-area: 2 / 1; align-self: end; display: grid; gap: 18px; } .level-side ul { display: grid; gap: 4px; margin-left: -12px; }
+.level-side button { display: flex; align-items: center; gap: 11px; width: 100%; height: 42px; padding: 0 12px; border-radius: 11px; font-weight: 500; text-align: left; white-space: nowrap; color: #cfe0e2; } .level-side button:hover { background: rgb(255 255 255 / .07); } .level-side [aria-pressed=true] { background: rgb(255 255 255 / .13); color: #fff; } .level-side button svg:last-child:not(:first-child) { margin-left: auto; color: #8fb0b5; }
+.level-side p { min-height: 66px; font-size: 14px; } .level-side b { display: block; font-weight: 600; color: #fff; }
+[data-level='2'] .level-side button svg:last-child:not(:first-child) { color: var(--primary); animation: unlock .55s calc(var(--i) * 110ms) var(--ease) both; }
+@keyframes unlock { 0% { transform: scale(.4) rotate(-24deg); opacity: 0; } 60% { transform: scale(1.25) rotate(8deg); opacity: 1; } }
+
+/* Narrow: the map is a band above the form, with its layers in a row */
+@media (max-width: 1023px) {
+  .access { grid-template: max-content 1fr / minmax(0, 1fr); } .access > main { padding: 16px 20px 32px; } .access > main > header { order: -1; }
+  .level-map { position: static; height: auto; margin: 10px 10px 0; padding: 20px; grid-template: auto auto / minmax(0, 1fr) 128px; gap: 14px 12px; border-radius: 22px; } .level-map h2 { grid-area: 1 / 1; align-self: center; font-size: clamp(22px, 5.6vw, 36px); } .level-map svg[role=img] { grid-area: 1 / 2; height: 146px; }
+  .level-side { grid-area: 2 / 1 / auto / -1; min-width: 0; gap: 10px; } .level-side ul { display: flex; gap: 6px; margin: 0 -20px; padding: 2px 20px; overflow-x: auto; scrollbar-width: none; } .level-side li { flex: none; } .level-side button { height: 40px; gap: 8px; padding: 0 12px; background: rgb(255 255 255 / .07); } .level-side p { min-height: 42px; }
+}
+/* Wide but short: the layers sit closer */
+@media (min-width: 1024px) and (max-height: 640px) { .level-map { padding: 20px 28px; gap: 8px 24px; } .level-side { gap: 8px; } .level-side ul { gap: 0; } .level-side button { height: 36px; } .access > main > :is(form, div) { gap: 11px; padding-block: 10px; } .access input { height: 42px; } .field > button { top: 28px; } }
+
+/* Guests see Login where the account button is */
+.top .login { flex: none; height: 34px; padding: 0 16px; font-size: 13px; text-decoration: none; }
+.account-actions { display: flex; gap: 8px; margin-top: 12px; } .account-actions .btn { flex: 1; height: 42px; font-size: 14px; }
+.account span { display: block; font-size: 13px; color: var(--muted); } .account .badge { margin-left: auto; }

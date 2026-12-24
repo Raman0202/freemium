@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Info, Ma
 import { Button, DataCard, IndiaMap, Logo, RegionDemand, type DataCardProps, type DataRow } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { avg, blockTime, fmt, sum } from '../lib/format.ts'
-import { useBlock, useMedia } from '../lib/hooks.ts'
+import { useAccount, useBlock, useMedia } from '../lib/hooks.ts'
 import { pathOf, SECTIONS, TABS } from '../nav.ts'
 import { PowerChart } from './AllIndia.tsx'
 import { DAY, MAP_REGIONS } from './Atlas.tsx'
@@ -155,6 +155,7 @@ function CompanyFooter() {
 
 export function Landing() {
   const steps = useSteps()
+  const { account } = useAccount()
   const refs = useRef<(HTMLElement | null)[]>([])
   const [active, setActive] = useState(0)
   useEffect(() => { document.title = 'GNAi: Indian Power Market Intelligence Suite' }, [])
@@ -170,8 +171,8 @@ export function Landing() {
       <header className="land-hero">
         <div className="land-top">
           <Logo /><span className="sr">GNAi</span>
-          <nav aria-label="Main"><a href="#/" aria-current="page">Home</a>{SECTIONS.map((s) => <a key={s.id} href={pathOf(s)}>{s.label}</a>)}</nav>
-          <a className="btn btn-primary" href="#/atlas">Open GNAi</a>
+          <nav aria-label="Main"><a href="#/" aria-current="page">Home</a>{SECTIONS.map((s, i) => <button key={s.id} type="button" onClick={() => go(i)}>{s.label}</button>)}</nav>
+          {account ? <a className="btn btn-primary" href="#/atlas">Open GNAi</a> : <a className="btn btn-primary" href="#/login">Login</a>}
         </div>
         <Hero onStart={() => go(0)} />
       </header>

@@ -1,12 +1,14 @@
 import { Fragment, useEffect, useState, type JSX, type KeyboardEvent } from 'react'
 import { Clock3, Bell, Search } from 'lucide-react'
-import { Badge, Dialog, IconButton, Logo, Segmented } from './components/index.ts'
+import { Badge, Button, Dialog, IconButton, Logo, Segmented } from './components/index.ts'
 import { coalPlants, prices } from './data/index.ts'
+import { initialsOf } from './lib/account.ts'
 import { blockAt, blockTime, fmt } from './lib/format.ts'
-import { useHash, useNow, usePhone, usePlan } from './lib/hooks.ts'
+import { useHash, useNow, usePhone, useAccount } from './lib/hooks.ts'
 import { SCREENS } from './mobile/screens.tsx'
 import { PhoneShell } from './mobile/Shell.tsx'
 import { linksOf, pathOf, SECTIONS, TABS } from './nav.ts'
+import { Access } from './pages/Access.tsx'
 import { AllIndia } from './pages/AllIndia.tsx'
 import { PowerAtlas } from './pages/Atlas.tsx'
 import { Bess } from './pages/Bess.tsx'
@@ -25,19 +27,25 @@ const ALERTS = [
   ...(peakPrice >= 8 ? [{ text: `Maximum DAM price forecast: ₹${fmt(peakPrice, 2)}/kWh`, status: 'DAM', path: '#/price/dam' }] : []),
   ...coalPlants.filter((p) => p.status === 'Critical').map((p) => ({ text: `${p.plant}: ${fmt(p.days, 1)} days of coal stock`, status: 'Critical', path: '#/all-india/coal' })),
 ]
-// Placeholder until sign-in exists: fill from the session.
-const ACCOUNT = { initials: 'AD', name: 'Admin' }
 /** The same page on desktop and phone. */
-const VidyutPage = () => <Vidyut account={ACCOUNT} />
+function VidyutPage() {
+  const name = useAccount().account?.name ?? 'Guest'
+  return <Vidyut account={{ name, initials: initialsOf(name) }} />
+}
 const DESTINATIONS = SECTIONS.flatMap((s) => linksOf(s).map((v) => ({ section: s.label, ...v })))
 
-/** The bare address is the landing page; #/section is the app. */
-export const App = () => (/^#?\/?$/.test(useHash()) ? <><Landing /><VidyutButton /></> : <Shell />)
+/** The bare address is the landing page, #/login and #/unlock the way in, and #/section the app. */
+export function App() {
+  const hash = useHash()
+  if (/^#?\/?$/.test(hash)) return <><Landing /><VidyutButton /></>
+  return /^#\/(login|unlock)(\/|$)/.test(hash) ? <Access /> : <Shell />
+}
 
 function Shell() {
   const hash = useHash()
   const phone = usePhone()
-  const [plan, setPlan] = usePlan()
+  const { account, level, save } = useAccount()
+  const initials = initialsOf(account?.name ?? 'Guest')
   const [open, setOpen] = useState<'search' | 'alerts' | 'more' | 'account' | null>(null)
   const section = SECTIONS.find((s) => s.id === hash.split('/')[1]) ?? SECTIONS[0]
   const Page = section.id === 'vidyut' ? VidyutPage : (phone ? SCREENS : PAGES)[section.id]
@@ -57,12 +65,12 @@ function Shell() {
 
   return (
     <>
-      {phone ? <PhoneShell section={section} alerts={ALERTS.length} initials={ACCOUNT.initials} onOpen={setOpen}><Page /></PhoneShell> : <div className="app">
+      {phone ? <PhoneShell section={section} alerts={ALERTS.length} initials={initials} onOpen={setOpen}><Page /></PhoneShell> : <div className="app">
       <header className="top">
         <a className="brand" href="#/" aria-label="GNAi home"><Logo /></a>
         <button type="button" className="search-open" onClick={() => setOpen('search')}><Search size={18} aria-hidden /><span>Search demand, price forecast, traders, coal stock…</span><kbd>Ctrl K</kbd></button>
         <IconButton className="bell" label={`Alerts, ${ALERTS.length}`} icon={Bell} onClick={() => setOpen('alerts')}>{ALERTS.length > 0 && <em>{ALERTS.length}</em>}</IconButton>
-        <button type="button" className="avatar" aria-label="Account" title="Account" onClick={() => setOpen('account')}>{ACCOUNT.initials}</button>
+        {account ? <button type="button" className="avatar" aria-label="Account" title="Account" onClick={() => setOpen('account')}>{initials}</button> : <a className="btn btn-primary login" href={`#/login/${section.id}`}>Login</a>}
       </header>
       <div className="nav-row"><Segmented variant="bar" label="Sections" value={section.id} onChange={goSection} options={TABS.map((s, i) => ({ value: s.id, label: s.label, icon: s.icon, group: s.group === TABS[i - 1]?.group ? undefined : s.group }))} /><Clock /></div>
 
@@ -80,8 +88,12 @@ function Shell() {
       )}
       {open === 'account' && (
         <Dialog title="Account" onClose={() => setOpen(null)}>
-          <div className="account"><i className="avatar" aria-hidden>{ACCOUNT.initials}</i><b>{ACCOUNT.name}</b><Segmented label="Plan" value={plan} onChange={setPlan} options={[{ value: 'free', label: 'Free' }, { value: 'paid', label: 'Paid' }]} /></div>
-          <dl className="tiles"><div><dt>Email</dt><dd>Not provided</dd></div><div><dt>Sign-in</dt><dd>Not connected</dd></div></dl>
+          <div className="account"><i className="avatar" aria-hidden>{initials}</i><div><b>{account?.name ?? 'Guest'}</b><span>{account?.email ?? 'Not logged in'}</span></div><Badge tone={level === 2 ? 'success' : 'soft'}>{`Level ${level}`}</Badge></div>
+          <p>{level === 2 ? 'Every full view is open, on every section.' : 'Every section page is open. Level 2 opens the full data behind them.'}</p>
+          <div className="account-actions">
+            {level === 1 && <Button variant="primary" onClick={() => goFromDialog(`#/unlock/${section.id}`)}>Unlock Level 2</Button>}
+            {account ? <Button onClick={() => { save(null); setOpen(null) }}>Log out</Button> : <Button onClick={() => goFromDialog(`#/login/${section.id}`)}>Login</Button>}
+          </div>
         </Dialog>
       )}
       {open === 'more' && (

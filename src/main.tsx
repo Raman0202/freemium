@@ -9,6 +9,7 @@ import './styles.css'
 import './mobile/mobile.css'
 import './vidyut.css'
 import './ies.css'
+import './access.css'
 import { App } from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(<App />)
