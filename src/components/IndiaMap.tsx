@@ -4,7 +4,7 @@ import { binOf, quantileEdges } from '../lib/bins.ts'
 import { fmt, sum } from '../lib/format.ts'
 
 /** One hue, light to dark: more is darker. */
-const RAMP = ['#D5E4E6', '#A6C6CA', '#73A1A8', '#4B7F87', '#24494F']
+export const RAMP = ['#D5E4E6', '#A6C6CA', '#73A1A8', '#4B7F87', '#24494F']
 const EMPTY = '#EEF1F5'
 
 /** How much of a region's colour each step of the ramp has, %. */
@@ -14,7 +14,7 @@ const SLATE = '#475569'
 /** A group of states in one colour, with its name at `label` in the map's own units. */
 export type MapRegion = { id: string; name: string; color: string; states: string[]; label: { x: number; y: number; anchor: 'start' | 'middle' | 'end' } }
 /** Outer edge of a group of states: the sides that no other state in the group shares. */
-function outline(states: string[]) {
+export function outline(states: string[]) {
   const sides = new Map<string, number>()
   for (const s of states) for (const ring of STATE_PATHS[s].split('Z')) {
     const points = ring.match(/-?[\d.]+ -?[\d.]+/g) ?? []
