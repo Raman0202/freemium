@@ -5,7 +5,7 @@ import { fmt, sum } from '../lib/format.ts'
 import { useSize } from '../lib/hooks.ts'
 
 /** Series colours 1-5, in fixed order. */
-export const C = ['#34656D', '#F18E52', '#0A9FD8', '#16A34A', '#64748B'] as const
+export const C = ['var(--series, #34656D)', '#F18E52', '#0A9FD8', '#16A34A', '#64748B'] as const
 const GRID = 'rgb(163 177 198 / .35)'
 const GOOD = '#2E8B57', BAD = '#D64545' // --success, --destructive
 const AXIS = { fontSize: 11, fill: '#6B7280' }

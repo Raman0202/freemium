@@ -4,12 +4,11 @@ import { binOf, quantileEdges } from '../lib/bins.ts'
 import { fmt, sum } from '../lib/format.ts'
 
 /** One hue, light to dark: more is darker. */
-export const RAMP = ['#D5E4E6', '#A6C6CA', '#73A1A8', '#4B7F87', '#24494F']
+export const RAMP = ['var(--ramp-1, #D5E4E6)', 'var(--ramp-2, #A6C6CA)', 'var(--ramp-3, #73A1A8)', 'var(--ramp-4, #4B7F87)', 'var(--ramp-5, #24494F)']
 const EMPTY = '#EEF1F5'
 
 /** How much of a region's colour each step of the ramp has, %. */
 const TINT = [26, 42, 60, 80, 100]
-const SLATE = '#475569'
 
 /** A group of states in one colour, with its name at `label` in the map's own units. */
 export type MapRegion = { id: string; name: string; color: string; states: string[]; label: { x: number; y: number; anchor: 'start' | 'middle' | 'end' } }
@@ -37,6 +36,8 @@ export function IndiaMap({ values, name, unit, digits = 0, regions, onSelect }: 
   // Fewer groups than colours: spread them over the ramp so the darkest still means most.
   const step = (bin: number) => (edges.length ? Math.round((bin * (RAMP.length - 1)) / edges.length) : 2)
   const color = (bin: number, hue?: string) => (hue ? `color-mix(in srgb, ${hue} ${TINT[step(bin)]}%, #fff)` : RAMP[step(bin)])
+  /** One step of the ramp in every region's colour, as equal stripes. */
+  const stripes = (bin: number) => `linear-gradient(var(--stripes, to bottom), ${regions!.map((r, i, { length }) => `${color(bin, r.color)} ${(i / length) * 100}% ${((i + 1) / length) * 100}%`).join(', ')})`
   const regionOf = (s: string) => regions?.find((r) => r.states.includes(s))
   const range = (i: number) => (!edges.length ? 'All' : i === 0 ? `Under ${fmt(edges[0], edges[0] < 10 ? digits : 0)}` : i === edges.length ? `${fmt(edges[i - 1], edges[i - 1] < 10 ? digits : 0)} and above` : `${fmt(edges[i - 1], edges[i - 1] < 10 ? digits : 0)} – ${fmt(edges[i], edges[i] < 10 ? digits : 0)}`)
   const bins = [...edges.map((_, i) => i), edges.length]
@@ -66,8 +67,8 @@ export function IndiaMap({ values, name, unit, digits = 0, regions, onSelect }: 
       {regions ? (
         <section className="map-key" aria-label="Map legend">
           <h3>{name} <small>{unit}</small></h3>
-          {/* Wide: one bar with the limits under its joints. Narrow: a list of ranges. */}
-          <ul className="key-scale">{bins.map((i) => <li key={i}><i style={{ background: color(i, SLATE) }} /><span>{range(i)}</span>{i > 0 && <b aria-hidden>{fmt(edges[i - 1], edges[i - 1] < 10 ? digits : 0)}</b>}</li>)}</ul>
+          {/* Wide: one bar with a stripe per region, and the limits under its joints. Narrow: a list of ranges. */}
+          <ul className="key-scale">{bins.map((i) => <li key={i}><i style={{ background: stripes(i) }} /><span>{range(i)}</span>{i > 0 && <b aria-hidden>{fmt(edges[i - 1], edges[i - 1] < 10 ? digits : 0)}</b>}</li>)}</ul>
           <p><i style={{ background: EMPTY }} />No data</p>
         </section>
       ) : (

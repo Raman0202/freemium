@@ -128,3 +128,50 @@
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 /* Narrowest phones: four tabs still fit without scrolling */
 @media (max-width: 359px) { .seg-track button { padding: 0 5px; font-size: 12.5px; } }
+
+/* Phone look: white surfaces, ink for figures and marks, and orange as the only accent. No teal fills: --teal is ink here.
+   Comes after the rules above on purpose. */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  :root { --series: #28303d; --region-sr: #a67c00; --ramp-1: #fbe4d5; --ramp-2: #f7c3a0; --ramp-3: #f18e52; --ramp-4: #cc6328; --ramp-5: #8f3d10; }
+  .m-app, .dialog { --teal: #28303d; --ink: #171c26; --headline: #171c26; --edge-line: rgb(23 28 38 / .08); --orb: radial-gradient(circle at 34% 26%, #ffc39c, #f18e52 46%, #dd6a34); }
+  .m-app, .dialog.large { background: #f4f5f7; } .seg-track, .dialog.large > header .seg-track, .more i, .m-bars div, .m-line { background: #eceef2; } .m-tanks div { background: #f3f4f6; } .m-dial path { stroke: #eceef2; }
+
+  /* App bar: the title opens the list of pages */
+  .m-top h1 button { display: flex; align-items: center; justify-content: flex-start; gap: 4px; width: auto; max-width: 100%; height: 26px; border-radius: 8px; white-space: nowrap; } .m-top h1 button::after { content: ''; position: absolute; inset: -8px -10px -20px; } .m-top h1 button:active { background: none; opacity: .6; } .m-top h1 svg { flex: none; color: var(--primary); }
+  .m-top p { font-variant-numeric: tabular-nums; }
+
+  /* Hero: a warm glow behind the opening figure */
+  .m-hero { padding-bottom: 14px; background: radial-gradient(90% 200px at 50% 200px, rgb(241 142 82 / .1), transparent) #fff; }
+
+  /* Day ring */
+  .m-ring { position: relative; container-type: inline-size; width: min(100%, 330px, 46dvh); min-width: 236px; aspect-ratio: 1; margin: 0 auto; border-radius: 50%; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; }
+  .m-ring svg { display: block; width: 100%; overflow: visible; } .m-ring text { font: 500 11px var(--font-sans); fill: var(--muted); font-variant-numeric: tabular-nums; }
+  :is(.m-ring, .m-mark) line { stroke-width: 3.6; stroke-linecap: round; animation: m-tick .5s var(--glide) backwards; animation-delay: calc(var(--b) * 7ms); } .m-ring line.ahead { opacity: .45; } .m-ring line.at { stroke: var(--ink) !important; stroke-width: 5; }
+  @keyframes m-tick { from { opacity: 0; } }
+  .m-ring .glow { animation: m-glow 2.8s ease-in-out infinite; } @keyframes m-glow { 50% { opacity: .5; } }
+  .m-ring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; text-align: center; font-size: 14px; } .m-ring .m-figure { margin: 2px 0; font-size: 0; } .m-ring .m-figure b { font-size: 12.6cqw; }
+  .m-ring-key { display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; } .m-ring-key i { display: inline-block; width: 34px; height: 5px; margin: 0 6px 2px; border-radius: 3px; background: linear-gradient(90deg in oklab, #bcc4cf, #ee7431); } .m-ring-key + .m-block { justify-content: center; gap: 4px; margin-top: 6px; color: var(--ink); }
+
+  /* What stands out */
+  .m-brief { margin-top: 16px; } .m-brief header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; } .m-brief h3 { font: 600 17px var(--font-display); color: var(--ink); }
+  .m-brief header a { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px 0 11px; border-radius: 18px; background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary-soft-border); font-size: 13px; font-weight: 600; color: #a94e1b; text-decoration: none; } .m-brief header svg { fill: var(--primary); color: var(--primary); }
+  .m-brief ul { margin-top: 4px; border-radius: 20px; background: #fff; box-shadow: inset 0 0 0 1px var(--edge-line), 0 10px 28px -12px rgb(23 28 38 / .14); } .m-brief li + li { border-top: 1px solid var(--edge-line); }
+  .m-brief li a { display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 10px 12px; border-radius: 20px; color: var(--muted); text-decoration: none; transition: background .2s; } .m-brief li a:active { background: var(--muted-bg); } .m-brief li span { flex: 1; min-width: 0; } .m-brief li a > svg { flex: none; color: var(--subtle); }
+  .m-brief li b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink); font-variant-numeric: tabular-nums; } .m-brief li small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+  .m-brief li i { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #f0f2f5; color: var(--ink); } .m-brief .watch i { background: var(--primary-soft-hover); color: #c25a20; }
+
+  /* Tabs: Vidyut AI raised in the middle */
+  .m-tabs { background: rgb(255 255 255 / .86); } .m-app:has(.vidyut[data-dark]) .m-tabs { background: #fff; }
+  .m-tabs > .m-orb { justify-content: flex-end; padding-bottom: 7px; } .m-orb i { position: absolute; top: -25px; left: 50%; display: grid; place-items: center; width: 50px; height: 50px; margin-left: -25px; border-radius: 50%; background: var(--orb); box-shadow: 0 0 0 5px #fff, 0 10px 24px rgb(241 142 82 / .5); }
+  .m-tabs .m-orb svg { color: #fff; fill: currentColor; transform: none; }
+
+  /* Vidyut AI */
+  .m-app .vidyut:not([data-dark]) { --v-bg: radial-gradient(90% 200px at 50% 170px, rgb(241 142 82 / .12), transparent) #fff; --v-side: #f7f8fa; --v-ink: #171c26; } .m-app:has(.vidyut:not([data-dark])) { background: #fff; } .m-app:has(.vidyut[data-dark]) { background: #141b20; }
+  .m-app .v-home > .m-mark { position: relative; flex: none; width: min(190px, 26dvh); aspect-ratio: 1; margin: 0 auto 14px; } .m-mark svg { display: block; }
+  .m-mark i { position: absolute; inset: 27%; display: grid; place-items: center; border-radius: 50%; background: var(--orb); box-shadow: 0 10px 34px rgb(241 142 82 / .45); color: #fff; } .m-mark i svg { fill: currentColor; }
+  .v-home:has(.m-mark) > :is(h2, p) { text-align: center; }
+}
+/* Sideways there is no height to spare */
+@media (max-height: 500px) and (pointer: coarse) { .m-ring { width: 236px; } .m-orb i { top: -20px; width: 40px; height: 40px; margin-left: -20px; } .m-tabs > .m-orb { padding-bottom: 2px; } .m-app .v-home > .m-mark { width: 84px; margin-bottom: 6px; } .m-mark i svg { width: 18px; } }
+/* Narrowest phones: the longest title still clears the search button */
+@media (max-width: 359px) { .m-top h1 { font-size: 16px; } .m-top h1 svg { width: 15px; } }

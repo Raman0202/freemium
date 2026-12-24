@@ -7,6 +7,7 @@
 .ies-text h2 { margin: clamp(8px, 3cqh, 24px) 0 clamp(6px, 2cqh, 16px); font-size: clamp(23px, min(3.6cqi, 8cqh), 60px); font-weight: 800; line-height: 1.1; letter-spacing: -.04em; text-wrap: balance; color: #24494f; } .ies-text h2 em { font-style: normal; color: var(--primary); }
 .ies-text .ies-brand { display: flex; align-items: center; gap: 14px; font-size: 14px; line-height: 1.35; } .ies-brand .logo { height: 24px; } .ies-brand span { padding-left: 14px; border-left: 1px solid var(--panel-edge); } .ies-brand b { display: block; }
 .ies-text .ies-wordmark { font-size: 14px; line-height: 1.35; } .ies-wordmark strong { display: block; font-size: 1.75em; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; color: var(--headline); } .ies-wordmark em { font-style: normal; font-weight: 600; color: var(--primary); } .ies-wordmark strong em { font-weight: inherit; }
+.ies-go { height: clamp(40px, 7cqh, 50px); margin-top: clamp(10px, 3cqh, 24px); padding: 0 22px; gap: 8px; border-radius: 13px; font-size: 16px; text-decoration: none; }
 .ies-safe { margin-top: clamp(12px, 4cqh, 36px); padding-top: clamp(10px, 3cqh, 24px); border-top: 1px solid var(--hairline); } .ies-safe h3 { margin-bottom: clamp(6px, 1.8cqh, 14px); font-size: clamp(15px, 1.3cqi, 20px); color: var(--headline); }
 .ies-safe ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(5px, 1.6cqh, 12px) 16px; font-size: clamp(13px, 1.02cqi, 16px); } .ies-safe li { display: flex; gap: 9px; } .ies-safe i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: var(--primary); color: #fff; }
 
@@ -17,7 +18,8 @@
 /* Taller than wide, and phones: the pair goes below the text */
 @media (max-width: 1023px) and (orientation: portrait), (max-width: 767px) and (min-height: 501px) { .ies { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); } }
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) { .m-app .m-page:has(> .ies) { padding-bottom: calc(80px + env(safe-area-inset-bottom)); } .ies { border: 0; border-radius: 0; box-shadow: none; padding-block: 14px; } }
-@media (max-width: 767px) { .ies-safe ul { gap: 5px 10px; font-size: 12px; } .ies-safe i { width: 16px; height: 16px; } }
+/* Phones: the heading of the points is for screen readers only, which leaves its height to the pair */
+@media (max-width: 767px) { .ies-go { height: 40px; margin-top: 12px; padding: 0 18px; font-size: 15px; } .ies-safe { position: relative; margin-top: 14px; padding-top: 12px; } .ies-safe h3 { position: absolute; clip-path: inset(50%); } .ies-safe ul { gap: 5px 10px; font-size: 12px; } .ies-safe i { width: 16px; height: 16px; } }
 /* A phone on its side is too short for all of it: the one place it scrolls */
 @media (max-height: 500px) { .ies { overflow-y: auto; } .ies-text { align-self: start; } }
 
@@ -35,6 +37,7 @@
 @media (max-width: 767px) { .ies-safe.named-points ul { gap: 8px 10px; } }
 /* Short phones: only the names, so that the pair stays large enough to read as one */
 @media (max-width: 767px) and (max-height: 780px) { .named-points li span span { display: none; } }
+@media (max-width: 767px) and (max-height: 700px) { .ies-safe { margin-top: 12px; padding-top: 0; border: 0; } }
 /* EPM on the phone */
 .epm section { display: flex; flex-direction: column; gap: .8em; } .platform .epm h3 { margin: 0; font: 600 1.15em/1.2 var(--font-display); color: var(--headline); }
 .epm-now span, .epm-now em { display: block; font-style: normal; } .epm-now b { font-size: 2.6em; line-height: 1.2; letter-spacing: -.03em; color: var(--headline); } .epm-now small { font-size: .45em; font-weight: 400; letter-spacing: 0; color: var(--muted); }

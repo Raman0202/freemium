@@ -78,7 +78,7 @@ function Shell() {
         <Page />
       </main>
       </div>}
-      {section.id !== 'vidyut' && <VidyutButton />}
+      {!phone && section.id !== 'vidyut' && <VidyutButton />}
 
       {open === 'search' && <SearchPalette onClose={() => setOpen(null)} onGo={goFromDialog} />}
       {open === 'alerts' && (

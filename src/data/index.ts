@@ -273,14 +273,14 @@ export const bessProjects = ([
 type BillInput = { type: 'Generator' | 'DSM' | 'DISCOM' | 'SLDC'; charge: string; qty: number; unit: string; rate: number; rateUnit: string; /** Turns quantity x rate into ₹ lakh. */ toLakh: number; source: string; /** What the source says; null until the bill is checked. */ records: { qty: number; rate: number } | null }
 const perKWh = { unit: 'MU', rateUnit: '₹/kWh', toLakh: 10 } // 1 MU at ₹1/kWh is ₹10 lakh
 const BILLS: BillInput[] = [
-  { type: 'Generator', charge: 'Energy charge', qty: 62.4, rate: 3.42, ...perKWh, source: 'REA and PPA', records: { qty: 60.8, rate: 3.42 } },
-  { type: 'Generator', charge: 'Capacity charge', qty: 120, unit: 'MW', rate: 9.6, rateUnit: '₹ lakh/MW', toLakh: 1, source: 'REA and PPA', records: { qty: 120, rate: 9.6 } },
-  { type: 'DSM', charge: 'Deviation, week 1', qty: 1.8, rate: 3.1, ...perKWh, source: 'Weekly DSM account', records: { qty: 1.6, rate: 3.1 } },
-  { type: 'DSM', charge: 'Deviation, week 2', qty: 1.2, rate: 3.1, ...perKWh, source: 'Weekly DSM account', records: { qty: 1.2, rate: 3.1 } },
-  { type: 'DISCOM', charge: 'Wheeling charge', qty: 21.3, rate: 0.68, ...perKWh, source: 'Tariff order', records: { qty: 21.3, rate: 0.64 } },
-  { type: 'DISCOM', charge: 'Cross-subsidy surcharge', qty: 9.1, rate: 1.42, ...perKWh, source: 'Meter data', records: { qty: 9.1, rate: 1.42 } },
-  { type: 'SLDC', charge: 'System operation charge', qty: 340, unit: 'MW', rate: 1850, rateUnit: '₹/MW', toLakh: 1e-5, source: 'SLDC fee order', records: { qty: 340, rate: 1850 } },
-  { type: 'SLDC', charge: 'Scheduling charge', qty: 30, unit: 'days', rate: 2000, rateUnit: '₹/day', toLakh: 1e-5, source: 'SLDC fee order', records: null },
+  { type: 'Generator', charge: 'Energy Charge', qty: 62.4, rate: 3.42, ...perKWh, source: 'REA and PPA', records: { qty: 60.8, rate: 3.42 } },
+  { type: 'Generator', charge: 'Capacity Charge', qty: 120, unit: 'MW', rate: 9.6, rateUnit: '₹ lakh/MW', toLakh: 1, source: 'REA and PPA', records: { qty: 120, rate: 9.6 } },
+  { type: 'DSM', charge: 'Deviation, Week 1', qty: 1.8, rate: 3.1, ...perKWh, source: 'Weekly DSM Account', records: { qty: 1.6, rate: 3.1 } },
+  { type: 'DSM', charge: 'Deviation, Week 2', qty: 1.2, rate: 3.1, ...perKWh, source: 'Weekly DSM Account', records: { qty: 1.2, rate: 3.1 } },
+  { type: 'DISCOM', charge: 'Wheeling Charge', qty: 21.3, rate: 0.68, ...perKWh, source: 'Tariff Order', records: { qty: 21.3, rate: 0.64 } },
+  { type: 'DISCOM', charge: 'Cross-Subsidy Surcharge', qty: 9.1, rate: 1.42, ...perKWh, source: 'Meter Data', records: { qty: 9.1, rate: 1.42 } },
+  { type: 'SLDC', charge: 'System Operation Charge', qty: 340, unit: 'MW', rate: 1850, rateUnit: '₹/MW', toLakh: 1e-5, source: 'SLDC Fee Order', records: { qty: 340, rate: 1850 } },
+  { type: 'SLDC', charge: 'Scheduling Charge', qty: 30, unit: 'days', rate: 2000, rateUnit: '₹/day', toLakh: 1e-5, source: 'SLDC Fee Order', records: null },
 ]
 /** Amounts are in ₹ lakh. A bill is verified when nothing was billed above or below the records. */
 export const bills = BILLS.map((b, i) => {

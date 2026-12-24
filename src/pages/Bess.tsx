@@ -3,8 +3,8 @@ import phoneShot from '../assets/bess-phone.webp'
 import { DevicePair, SinglePage } from '../components/index.ts'
 
 const RESULTS: [string, string][] = [
-  ['Optimal size', 'MWh and MW with the highest NPV'], ['Project returns', 'NPV, IRR, payback and LCOS'],
-  ['Revenue strategies', 'Energy arbitrage, solar co-location and capacity contracts'], ['Battery operations', 'Cycles, state of health and round-trip losses'],
+  ['Optimal BESS Size', 'MW and MWh with the Highest NPV'], ['Project Returns', 'NPV, IRR, Payback Period and LCOS'],
+  ['Revenue Strategies', 'Energy Arbitrage, Solar Co-location and Capacity Contracts'], ['Battery Operations', 'Cycles, State of Health (SoH) and Round-Trip Losses'],
 ]
 
 export const BessPair = () => (
@@ -15,7 +15,7 @@ export const BessPair = () => (
 )
 
 export const Bess = () => (
-  <SinglePage wordmark={<p className="ies-wordmark"><strong>Vidyut<em>Sanchay</em></strong>A BESS Platform <em>By GNA</em></p>} title={<><em>Size</em> Your Battery for the <em>Highest NPV</em>.</>}
-    text="Battery sizes simulated block by block, and compared on returns, cost of storage and yearly operations."
-    heading="What each project shows" points={RESULTS} pair={<BessPair />} />
+  <SinglePage product="VidyutSanchay" wordmark={<p className="ies-wordmark"><strong>Vidyut<em>Sanchay</em></strong>A BESS Platform <em>By GNA</em></p>} title={<><em>Size</em> Your Battery for the <em>Highest NPV</em>.</>}
+    text="BESS sizes simulated for each time block, and compared on NPV, IRR, Levelised Cost of Storage (LCOS) and yearly operations."
+    heading="What Each Project Shows" points={RESULTS} pair={<BessPair />} />
 )

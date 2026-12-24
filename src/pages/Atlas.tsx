@@ -22,7 +22,7 @@ export const valuesOf = (layer: Layer) => Object.fromEntries(atlas.map((s) => [s
 const REGION_STYLE: Record<(typeof REGIONS)[number], Pick<MapRegion, 'color' | 'label'>> = {
   NR: { color: '#2F6690', label: { x: 480, y: 170, anchor: 'start' } },
   WR: { color: '#C8642B', label: { x: 135, y: 745, anchor: 'end' } },
-  SR: { color: '#2B7A6B', label: { x: 470, y: 915, anchor: 'start' } },
+  SR: { color: 'var(--region-sr, #2B7A6B)', label: { x: 470, y: 915, anchor: 'start' } },
   ER: { color: '#75559F', label: { x: 705, y: 655, anchor: 'start' } },
   NER: { color: '#B23A6B', label: { x: 880, y: 210, anchor: 'middle' } },
 }

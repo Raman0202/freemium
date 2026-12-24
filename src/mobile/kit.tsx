@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check, ChevronDown, ChevronRight, Lock, RotateCcw } from 'lucide-react'
+import { Activity, ArrowDownWideNarrow, ArrowUpNarrowWide, Check, ChevronDown, ChevronRight, Flame, Gauge, IndianRupee, Lock, MapPinned, RotateCcw, Scale, ShoppingCart, TrendingDown, Users, Waves, Zap, type LucideIcon } from 'lucide-react'
 import type { Column } from '../components/DataTable.tsx'
 import { Badge, type Kpi } from '../components/controls.tsx'
 import { Dialog } from '../components/Dialog.tsx'
@@ -9,7 +9,8 @@ import { curve, type Point } from '../lib/curve.ts'
 import { blockTime, fmt, fmtSigned, sum } from '../lib/format.ts'
 import { useAccount, useBlock, useLinkedView, useSize } from '../lib/hooks.ts'
 import { sortRows, type Cell, type Sort } from '../lib/sort.ts'
-import { useGlide } from './motion.ts'
+import { brief, type Finding } from './brief.ts'
+import { slideTo, useGlide } from './motion.ts'
 
 /* ---------- Day chart ---------- */
 
@@ -137,6 +138,21 @@ export const Hero = ({ label, value, show, snap, unit, line, tools, children }: 
     {children}
   </section>
 )
+
+const KIND: Record<Finding['kind'], LucideIcon> = { demand: Gauge, balance: Activity, price: IndianRupee, low: TrendingDown, spread: Scale, coal: Flame, water: Waves, traders: Users, area: MapPinned, buyer: ShoppingCart }
+/** What stands out right now, each finding a link to its figures. Closes the hero of a section. */
+export function Brief({ section }: { section: string }) {
+  const block = useBlock()
+  return (
+    <section className="m-brief" aria-label="What stands out">
+      <header><h3>What stands out</h3><a href="#/vidyut" onClick={(e) => { e.preventDefault(); slideTo('#/vidyut') }}><Zap size={14} aria-hidden />Ask Vidyut</a></header>
+      <ul>{brief(section, block).map((f) => {
+        const Icon = KIND[f.kind], elsewhere = f.path.split('/').length === 2 // another section, not a full view of this one
+        return <li key={f.kind}><a href={f.path} className={f.watch ? 'watch' : undefined} onClick={(e) => { if (elsewhere) { e.preventDefault(); slideTo(f.path) } }}><i aria-hidden><Icon size={18} /></i><span><b>{f.head}</b><small>{f.note}</small></span><ChevronRight size={18} aria-hidden /></a></li>
+      })}</ul>
+    </section>
+  )
+}
 
 export type Detail = { id: string; alias?: string[]; title: string; /** Open on Level 1 too. */ free?: boolean; View: (p: { open: string }) => JSX.Element }
 /** Full-screen views of a page. A link such as #/market/traders opens one, and so does a card given `to(id)`. */

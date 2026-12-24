@@ -2,7 +2,7 @@ import desktopShot from '../assets/ies-desktop.webp'
 import phoneShot from '../assets/ies-phone.webp'
 import { DevicePair, SinglePage } from '../components/index.ts'
 
-const SECURITY = ['Ed25519 message signing', 'Encryption at rest', 'Rate limiting', 'Duplicate request protection', 'Deny-by-default policy checks', 'Weekly IES schema updates']
+const SECURITY = ['Ed25519 Message Signing', 'Encryption at Rest', 'Rate Limiting', 'Duplicate Request Protection', 'Deny-by-Default Policy Checks', 'Weekly IES Schema Updates']
 
 export const IesPair = () => (
   <DevicePair
@@ -12,7 +12,7 @@ export const IesPair = () => (
 )
 
 export const Ies = () => (
-  <SinglePage brand={<><b>India Energy Stack</b> participant</>} title={<>One Platform for <em>Sharing</em> Power Market <em>Datasets</em>.</>}
+  <SinglePage product="IES" brand={<><b>India Energy Stack</b> Participant</>} title={<>One Platform for <em>Sharing</em> Power Market <em>Datasets</em>.</>}
     text={<>Built on the <b>India Energy Stack</b> (IES), India’s digital infrastructure for the Power Market.</>}
-    heading="Security and compliance" points={SECURITY} pair={<IesPair />} />
+    heading="Security and Compliance" points={SECURITY} pair={<IesPair />} />
 )

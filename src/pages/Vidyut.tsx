@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowUp, ArrowUpLeft, CalendarClock, Moon, PanelLeft, Plus, Search, SquarePen, Sun, X, Zap } from 'lucide-react'
 import { IconButton } from '../components/index.ts'
 import { useLinkedView, useNow, usePhone } from '../lib/hooks.ts'
+import { RingMark } from '../mobile/ring.tsx'
 import { SECTIONS } from '../nav.ts'
 
 export const TOPICS = SECTIONS.find((s) => s.id === 'vidyut')!.views
@@ -115,6 +116,7 @@ export function Vidyut({ account }: { account: { initials: string; name: string 
           </>
         ) : (
           <div className="v-home">
+            {phone && <RingMark><Zap size={30} /></RingMark>}
             <Greeting name={account.name} />
             <p>Ask about power markets, banking, landed cost or regulations.</p>
             {composer}
