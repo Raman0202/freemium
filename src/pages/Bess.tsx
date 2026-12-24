@@ -15,7 +15,7 @@ export const BessPair = () => (
 )
 
 export const Bess = () => (
-  <SinglePage brand={<><b>BESS</b> sizing and returns</>} title={<><em>Size</em> Your Battery for the <em>Highest NPV</em>.</>}
+  <SinglePage wordmark={<p className="ies-wordmark"><strong>Vidyut<em>Sanchay</em></strong>A BESS Platform <em>By GNA</em></p>} title={<><em>Size</em> Your Battery for the <em>Highest NPV</em>.</>}
     text="Battery sizes simulated block by block, and compared on returns, cost of storage and yearly operations."
     heading="What each project shows" points={RESULTS} pair={<BessPair />} />
 )

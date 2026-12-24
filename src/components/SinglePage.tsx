@@ -11,12 +11,12 @@ export const DevicePair = ({ laptop, phone }: { laptop: ReactNode; phone: ReactN
 )
 
 /** A section that is one page, on desktop and phone: text beside a device pair. It fits the screen and has nothing to open. A point is a line of text, or a name with a line of text. */
-export function SinglePage({ brand, title, text, heading, points, pair }: { brand: ReactNode; title: ReactNode; text: ReactNode; heading: string; points: (string | [name: string, text: string])[]; pair: ReactNode }) {
+export function SinglePage({ brand, wordmark, title, text, heading, points, pair }: { /** Shown after the GNA logo. */ brand?: ReactNode; /** The product's own name, in place of the logo and brand. */ wordmark?: ReactNode; title: ReactNode; text: ReactNode; heading: string; points: (string | [name: string, text: string])[]; pair: ReactNode }) {
   const named = points.some((p) => typeof p !== 'string')
   return (
     <div className="ies">
       <div className="ies-text">
-        <p className="ies-brand"><Logo company /><span>{brand}</span></p>
+        {wordmark ?? <p className="ies-brand"><Logo company /><span>{brand}</span></p>}
         <h2>{title}</h2>
         <p>{text}</p>
         <section className={`ies-safe${named ? ' named-points' : ''}`} aria-labelledby="points"><h3 id="points">{heading}</h3><ul>{points.map((p) => (
