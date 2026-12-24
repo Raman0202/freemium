@@ -106,8 +106,6 @@
   .dialog.large .dialog .dialog-body { display: block; padding: 6px 16px calc(20px + env(safe-area-inset-bottom)); }
   .dialog.large > .dialog-body { padding: 12px 12px calc(20px + env(safe-area-inset-bottom)); } .large .dialog-body > * { flex: none; } .large .dialog-body > .locked { flex: 1; } .large .dialog-body > .flow { overflow: visible; }
   .flow h3 { font-size: 13px; } .palette footer { display: none; } .hits { max-height: none; } .scopes button { height: 44px; padding: 0 14px; } .hits li[role=option] { height: 48px; }
-  .more button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 14px; font-size: 12px; } .more button:active { background: var(--muted-bg); } .more i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: #e6edee; color: var(--teal); }
-  .more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; } .more [aria-current] { font-weight: 600; color: var(--primary); } .more [aria-current] i { background: var(--primary-soft); color: var(--primary); }
   .alerts button { min-height: 56px; font-size: 14px; } .state-view { font-size: 14px; }
 }
 /* Phone held sideways: height is scarce, so the frame thins out */

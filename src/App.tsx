@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type JSX, type KeyboardEvent } from 'react'
-import { Clock3, Bell, Search } from 'lucide-react'
+import { Clock3, Bell, House, Search } from 'lucide-react'
 import { Badge, Button, Dialog, IconButton, Logo, Segmented } from './components/index.ts'
 import { coalPlants, prices } from './data/index.ts'
 import { initialsOf } from './lib/account.ts'
@@ -98,7 +98,7 @@ function Shell() {
       )}
       {open === 'more' && (
         <Dialog title="All pages" onClose={() => setOpen(null)}>
-          <div className="more">{SECTIONS.map((s) => <button key={s.id} type="button" aria-current={s === section ? 'page' : undefined} onClick={() => goFromDialog(pathOf(s))}><i aria-hidden><s.icon size={20} /></i><span>{s.label}</span></button>)}</div>
+          <div className="more"><button type="button" onClick={() => goFromDialog('#/')}><i aria-hidden><House size={20} /></i><span>Home</span></button>{SECTIONS.map((s) => <button key={s.id} type="button" aria-current={s === section ? 'page' : undefined} onClick={() => goFromDialog(pathOf(s))}><i aria-hidden><s.icon size={20} /></i><span>{s.label}</span></button>)}</div>
         </Dialog>
       )}
     </>

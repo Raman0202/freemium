@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Info, Mail, MapPinned, Megaphone, Network, ReceiptIndianRupee, Signal, Wifi, Zap } from 'lucide-react'
-import { Button, DataCard, IndiaMap, Logo, RegionDemand, type DataCardProps, type DataRow } from '../components/index.ts'
+import { ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Info, Mail, MapPinned, Megaphone, Menu, Network, ReceiptIndianRupee, Signal, Wifi, Zap } from 'lucide-react'
+import { Button, DataCard, Dialog, IconButton, IndiaMap, Logo, RegionDemand, type DataCardProps, type DataRow } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { avg, blockTime, fmt, sum } from '../lib/format.ts'
 import { useAccount, useBlock, useMedia } from '../lib/hooks.ts'
@@ -158,6 +158,8 @@ export function Landing() {
   const { account } = useAccount()
   const refs = useRef<(HTMLElement | null)[]>([])
   const [active, setActive] = useState(0)
+  const [menu, setMenu] = useState(false)
+  const picked = useRef<number | null>(null) // scrolls once the menu has closed
   useEffect(() => { document.title = 'GNAi: Indian Power Market Intelligence Suite' }, [])
   useEffect(() => {
     // The step crossing the middle of the screen is the active one.
@@ -168,14 +170,18 @@ export function Landing() {
   const go = (i: number) => refs.current[i]?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   return (
     <div className="land">
-      <header className="land-hero">
-        <div className="land-top">
-          <Logo /><span className="sr">GNAi</span>
-          <nav aria-label="Main"><a href="#/" aria-current="page">Home</a>{SECTIONS.map((s, i) => <button key={s.id} type="button" onClick={() => go(i)}>{s.label}</button>)}</nav>
-          {account ? <a className="btn btn-primary" href="#/atlas">Open GNAi</a> : <a className="btn btn-primary" href="#/login">Login</a>}
-        </div>
-        <Hero onStart={() => go(0)} />
+      <header className="land-top">
+        <Logo /><span className="sr">GNAi</span>
+        <nav aria-label="Main"><a href="#/" aria-current="page">Home</a>{SECTIONS.map((s, i) => <button key={s.id} type="button" onClick={() => go(i)}>{s.label}</button>)}</nav>
+        {account ? <a className="btn btn-primary" href="#/atlas">Open GNAi</a> : <a className="btn btn-primary" href="#/login">Login</a>}
+        <IconButton className="land-menu" label="Menu" icon={Menu} aria-haspopup="dialog" onClick={() => setMenu(true)} />
       </header>
+      <div className="land-hero"><Hero onStart={() => go(0)} /></div>
+      {menu && (
+        <Dialog title="Menu" onClose={() => { setMenu(false); if (picked.current !== null) go(picked.current); picked.current = null }}>
+          <div className="more">{SECTIONS.map((s, i) => <button key={s.id} type="button" onClick={() => { picked.current = i; history.back() }}><i aria-hidden><s.icon size={20} /></i><span>{s.label}</span></button>)}</div>
+        </Dialog>
+      )}
 
       <main className="journey">
         <nav aria-label="Journey">
