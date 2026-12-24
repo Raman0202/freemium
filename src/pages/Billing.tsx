@@ -1,10 +1,8 @@
-import { Check } from 'lucide-react'
-import { Badge, Logo } from '../components/index.ts'
+import { Badge, DevicePair, SinglePage } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { fmt, sum } from '../lib/format.ts'
-import { DevicePair } from './IesIntro.tsx'
 
-const CHECKS = [
+const CHECKS: [string, string][] = [
   ['Generator bills', 'Energy and capacity charges against REA and PPA'], ['DSM bills', 'Deviation charges against the weekly DSM account'],
   ['DISCOM bills', 'Wheeling and surcharge against meter data and tariff order'], ['SLDC bills', 'Scheduling and operation charges against the SLDC fee order'],
 ]
@@ -48,19 +46,10 @@ const BillCheck = () => (
   </div>
 )
 
-const VIEWS = { laptop: { title: 'Bill verification on desktop', node: <Desk /> }, phone: { title: 'Bill check on mobile', node: <BillCheck /> } }
+export const BillingPair = () => <DevicePair laptop={<Desk />} phone={<BillCheck />} />
 
-export const BillingPair = () => <DevicePair views={VIEWS} />
-
-/** Billing Desk: a single page, laid out like the first page of IES. */
 export const Billing = () => (
-  <div className="ies">
-    <div className="ies-text">
-      <p className="ies-brand"><Logo company /><span><b>Billing Desk</b> bill verification</span></p>
-      <h2><em>Verify</em> Every Power Bill <em>Before You Pay</em>.</h2>
-      <p>Quantity, rate and amount on each bill, checked against energy accounts, meter data and tariff orders.</p>
-      <section className="ies-safe bill-checks" aria-labelledby="bill-checks"><h3 id="bill-checks">Bills we verify</h3><ul>{CHECKS.map(([name, text]) => <li key={name}><i aria-hidden><Check size={12} strokeWidth={3} /></i><span><b>{name}</b><span>{text}</span></span></li>)}</ul></section>
-    </div>
-    <div className="ies-pair"><BillingPair /></div>
-  </div>
+  <SinglePage brand={<><b>Billing Desk</b> bill verification</>} title={<><em>Verify</em> Every Power Bill <em>Before You Pay</em>.</>}
+    text="Quantity, rate and amount on each bill, checked against energy accounts, meter data and tariff orders."
+    heading="Bills we verify" points={CHECKS} pair={<BillingPair />} />
 )

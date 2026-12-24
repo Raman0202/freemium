@@ -6,18 +6,19 @@ import { blockAt, blockTime, fmt } from './lib/format.ts'
 import { useHash, useNow, usePhone, usePlan } from './lib/hooks.ts'
 import { SCREENS } from './mobile/screens.tsx'
 import { PhoneShell } from './mobile/Shell.tsx'
-import { pathOf, SECTIONS, TABS } from './nav.ts'
+import { linksOf, pathOf, SECTIONS, TABS } from './nav.ts'
 import { AllIndia } from './pages/AllIndia.tsx'
 import { PowerAtlas } from './pages/Atlas.tsx'
 import { Bess } from './pages/Bess.tsx'
 import { Billing } from './pages/Billing.tsx'
+import { Epm } from './pages/Epm.tsx'
 import { Ies } from './pages/Ies.tsx'
 import { Landing } from './pages/Landing.tsx'
 import { MarketMonitoring } from './pages/Market.tsx'
 import { PriceForecast } from './pages/Price.tsx'
 import { Vidyut, VidyutButton } from './pages/Vidyut.tsx'
 
-const PAGES: Record<string, () => JSX.Element> = { atlas: PowerAtlas, 'all-india': AllIndia, price: PriceForecast, market: MarketMonitoring, bess: Bess, ies: Ies, billing: Billing }
+const PAGES: Record<string, () => JSX.Element> = { atlas: PowerAtlas, 'all-india': AllIndia, price: PriceForecast, market: MarketMonitoring, bess: Bess, ies: Ies, billing: Billing, epm: Epm }
 
 const peakPrice = Math.max(...prices.DAM.map((p) => p.forecast))
 const ALERTS = [
@@ -28,7 +29,7 @@ const ALERTS = [
 const ACCOUNT = { initials: 'AD', name: 'Admin' }
 /** The same page on desktop and phone. */
 const VidyutPage = () => <Vidyut account={ACCOUNT} />
-const DESTINATIONS = SECTIONS.flatMap((s) => s.views.map((v) => ({ section: s.label, ...v, path: pathOf(s, v) })))
+const DESTINATIONS = SECTIONS.flatMap((s) => linksOf(s).map((v) => ({ section: s.label, ...v })))
 
 /** The bare address is the landing page; #/section is the app. */
 export const App = () => (/^#?\/?$/.test(useHash()) ? <><Landing /><VidyutButton /></> : <Shell />)
@@ -59,7 +60,7 @@ function Shell() {
       {phone ? <PhoneShell section={section} alerts={ALERTS.length} initials={ACCOUNT.initials} onOpen={setOpen}><Page /></PhoneShell> : <div className="app">
       <header className="top">
         <a className="brand" href="#/" aria-label="GNAi home"><Logo /></a>
-        <button type="button" className="search-open" onClick={() => setOpen('search')}><Search size={18} aria-hidden /><span>Search demand, price forecast, traders, grants…</span><kbd>Ctrl K</kbd></button>
+        <button type="button" className="search-open" onClick={() => setOpen('search')}><Search size={18} aria-hidden /><span>Search demand, price forecast, traders, coal stock…</span><kbd>Ctrl K</kbd></button>
         <IconButton className="bell" label={`Alerts, ${ALERTS.length}`} icon={Bell} onClick={() => setOpen('alerts')}>{ALERTS.length > 0 && <em>{ALERTS.length}</em>}</IconButton>
         <button type="button" className="avatar" aria-label="Account" title="Account" onClick={() => setOpen('account')}>{ACCOUNT.initials}</button>
       </header>
@@ -85,11 +86,7 @@ function Shell() {
       )}
       {open === 'more' && (
         <Dialog title="All pages" onClose={() => setOpen(null)}>
-          {SECTIONS.map((s) => (
-            <section key={s.id} className="more"><h3>{s.label}</h3><div>
-              {s.views.map((v) => <button key={v.id} type="button" onClick={() => goFromDialog(pathOf(s, v))}><i aria-hidden><v.icon size={20} /></i><span>{v.label}</span></button>)}
-            </div></section>
-          ))}
+          <div className="more">{SECTIONS.map((s) => <button key={s.id} type="button" aria-current={s === section ? 'page' : undefined} onClick={() => goFromDialog(pathOf(s))}><i aria-hidden><s.icon size={20} /></i><span>{s.label}</span></button>)}</div>
         </Dialog>
       )}
     </>

@@ -1,17 +1,15 @@
 import { useMemo, useState, type JSX } from 'react'
-import { ArrowLeft, Play } from 'lucide-react'
-import { C, Button, DataTable, FlowChart, IndiaMap, NumberField, Segmented } from '../components/index.ts'
+import { C, FlowChart, IndiaMap, Segmented } from '../components/index.ts'
 import * as d from '../data/index.ts'
-import { optimiseDispatch } from '../lib/bess.ts'
 import { avg, blockTime, fmt, fmtSigned, sum } from '../lib/format.ts'
-import { useBlock, useLinkedView } from '../lib/hooks.ts'
+import { useBlock } from '../lib/hooks.ts'
 import { SECTIONS } from '../nav.ts'
 import { CoalStock, POWER, Power, RE_BY_SOURCE, RE_SHARE, Renewable, ReservoirLevels, Stocks } from '../pages/AllIndia.tsx'
 import { DAY, INSTALLED, LAYERS, LayerDetail, MAP_REGIONS, MARKETS, Move, SOURCES, StateDialog, rowOf, valuesOf, type Layer } from '../pages/Atlas.tsx'
-import { BessProjects, FIGURES, GOALS, SizeMatrix } from '../pages/Bess.tsx'
+import { Bess } from '../pages/Bess.tsx'
 import { Billing } from '../pages/Billing.tsx'
-import { Catalog, Grants, Requests, Transactions } from '../pages/Ies.tsx'
-import { IesIntro } from '../pages/IesIntro.tsx'
+import { Epm } from '../pages/Epm.tsx'
+import { Ies } from '../pages/Ies.tsx'
 import { Entities, EX_COLOR, Products, RANKED, REGION_NET, RegionMarket, Traders, weighted } from '../pages/Market.tsx'
 import { CapabilityFlow, Forecast } from '../pages/Price.tsx'
 import { BarRows, BlockLine, Card, DayChart, Hero, Split, StatGrid, useDetails, useScrub } from './kit.tsx'
@@ -188,100 +186,5 @@ function MarketScreen() {
   )
 }
 
-/* ---------- BESS ---------- */
-const BESS_DETAILS = [{ id: 'projects', title: 'BESS projects', View: BessProjects }]
-
-function BessScreen() {
-  const [started, setStarted] = useState(false)
-  const { open, view } = useDetails(BESS_DETAILS)
-  // A link opens a view of the workspace, so skip the start page for it.
-  const [linked] = useLinkedView()
-  return <>{started || linked ? <Battery onBack={() => setStarted(false)} onProjects={() => open('projects')} /> : <Goals onOpen={() => setStarted(true)} />}{view}</>
-}
-
-function Goals({ onOpen }: { onOpen: () => void }) {
-  const [id, setId] = useState('memo')
-  const s = d.bessSample
-  return (
-    <>
-      <Hero label="Sample project, LFP 100 MW: net present value" value={s.npv} show={(v) => `₹${fmt(v, 1)}`} unit="Cr" line={<p className="m-block"><span>Day-ahead 2024 prices over 15 years</span></p>}>
-        <dl className="m-trio">
-          <div><dt>Optimal size</dt><dd>{fmt(s.mwh)} <small>MWh</small></dd></div>
-          <div><dt>IRR</dt><dd>{fmt(s.irr, 1)}%</dd></div>
-          <div><dt>LCOS</dt><dd>₹{fmt(s.lcos)} <small>/MWh</small></dd></div>
-        </dl>
-      </Hero>
-      <Card title="What are you looking to achieve?" flush>
-        <ul className="m-goals">{GOALS.map((g) => {
-          const on = g.id === id
-          return (
-            <li key={g.id} data-on={on || undefined}>
-              <button type="button" aria-expanded={on} onClick={() => setId(g.id)}><i aria-hidden><g.icon size={20} /></i><span><b>{g.title}</b><small>{g.text}</small></span></button>
-              <div inert={!on}><div><ul>{g.get.map((t) => <li key={t}>{t}</li>)}</ul><dl>{g.figures.map((f) => <div key={f}><dt>{f}</dt><dd>{FIGURES[f].text}</dd></div>)}</dl><Button variant="primary" className="wide" icon={Play} onClick={onOpen}>Run project</Button></div></div>
-            </li>
-          )
-        })}</ul>
-      </Card>
-      <Card title="NPV by size"><SizeMatrix /></Card>
-      <Button className="wide m-plain" onClick={onOpen}>Configure from scratch</Button>
-    </>
-  )
-}
-
-function Battery({ onBack, onProjects }: { onBack: () => void; onProjects: () => void }) {
-  const scrub = useScrub()
-  const [market, setMarket] = useState<d.Market>('DAM')
-  const [mw, setMw] = useState(100)
-  const [hours, setHours] = useState(2)
-  const [rte, setRte] = useState(85)
-  const price = d.prices[market].map((p) => p.forecast)
-  const plan = useMemo(() => optimiseDispatch(d.prices[market].map((p) => p.forecast), mw, hours, rte / 100), [market, mw, hours, rte])
-  const step = plan.steps[scrub.at]
-  return (
-    <>
-      <Hero label="Arbitrage margin per day" value={plan.revenue / 1e5} show={(v) => `₹${two(v)}`} unit="lakh" line={<BlockLine scrub={scrub} />}
-        tools={<div className="m-tools"><button type="button" onClick={onBack}><ArrowLeft size={18} aria-hidden />Goals</button><Segmented label="Market" value={market} onChange={setMarket} options={[{ value: 'DAM', label: 'DAM' }, { value: 'RTM', label: 'RTM' }]} /></div>}>
-        <DayChart label="Battery dispatch" unit="MW" ticks={[-mw, 0, mw]} scrub={scrub} height={190} traces={[{ name: step.mw < 0 ? 'Charging' : step.mw > 0 ? 'Discharging' : 'Idle', color: C[1], below: C[0], values: plan.steps.map((s) => s.mw), bars: true }]} />
-      </Hero>
-      <Card title="Battery"><div className="fields">
-        <NumberField label="Power" unit="MW" value={mw} min={1} max={2000} onChange={setMw} />
-        <NumberField label="Duration" unit="hours" value={hours} min={0.5} max={8} step={0.25} onChange={setHours} />
-        <NumberField label="Efficiency" unit="%" value={rte} min={50} max={100} onChange={setRte} />
-      </div></Card>
-      <Card title="Result" unit="before charges and degradation"><StatGrid items={[
-        { label: 'Margin per MW', value: fmt(plan.revenue / mw), unit: '₹/MW/day' }, { label: 'Cycles', value: fmt(plan.chargedMWh / (mw * hours), 2), unit: 'per day' },
-        { label: 'Energy charged', value: fmt(plan.chargedMWh), unit: 'MWh' }, { label: 'Energy discharged', value: fmt(plan.dischargedMWh), unit: 'MWh' },
-      ]} /></Card>
-      <Card title="State of charge" unit="%"><DayChart label="State of charge" unit="%" ticks={[0, 50, 100]} scrub={scrub} height={170} traces={[{ name: 'State of charge', color: C[2], values: plan.steps.map((s) => s.soc) }]} /></Card>
-      <Card title={`${market} price forecast`} unit="₹/kWh"><DayChart label={`${market} price`} unit="₹/kWh" digits={2} ticks={[0, 5, 10]} scrub={scrub} extremes height={180} traces={[{ name: 'Forecast', color: C[1], values: price }]} /></Card>
-      <Card title="Projects" onOpen={onProjects} flush><DataTable rows={d.bessProjects.toSorted((a, b) => b.mw - a.mw).slice(0, 5)} columns={[{ key: 'project', label: 'Project' }, { key: 'mw', label: 'Power', unit: 'MW', kind: 'num' }]} /></Card>
-    </>
-  )
-}
-
-/* ---------- IES ---------- */
-const IES_VIEWS: Record<string, () => JSX.Element> = { catalog: Catalog, requests: Requests, grants: Grants, transactions: Transactions }
-const IES_TABS = [{ value: 'catalog', label: 'Datasets' }, { value: 'requests', label: 'Requests' }, { value: 'grants', label: 'Grants' }, { value: 'transactions', label: 'Transactions' }]
-
-function IesScreen() {
-  const [linked, setTab] = useLinkedView()
-  return linked && linked in IES_VIEWS ? <IesPlatform tab={linked} onTab={setTab} onBack={() => setTab(null)} /> : <IesIntro onOpen={() => setTab('catalog')} />
-}
-
-function IesPlatform({ tab, onTab, onBack }: { tab: string; onTab: (tab: string) => void; onBack: () => void }) {
-  const View = IES_VIEWS[tab]
-  const count = (s: string) => d.accessRequests.filter((r) => r.status === s).length
-  return (
-    <>
-      <Hero label="Requests waiting for a decision" value={count('Pending')} show={whole} unit={`of ${d.accessRequests.length}`}
-        tools={<div className="m-tools"><button type="button" onClick={onBack}><ArrowLeft size={18} aria-hidden />About IES</button></div>}>
-        <Split unit="" parts={[{ label: 'Pending', color: C[1], value: count('Pending') }, { label: 'Approved', color: C[0], value: count('Approved') }, { label: 'Denied', color: '#C9D3D8', value: count('Denied') }]} />
-        <Segmented label="Records" value={tab} onChange={onTab} options={IES_TABS} />
-      </Hero>
-      <View key={tab} />
-    </>
-  )
-}
-
 /** Phone screen of each section, by section id. */
-export const SCREENS: Record<string, () => JSX.Element> = { atlas: AtlasScreen, 'all-india': IndiaScreen, price: PriceScreen, market: MarketScreen, bess: BessScreen, ies: IesScreen, billing: Billing }
+export const SCREENS: Record<string, () => JSX.Element> = { atlas: AtlasScreen, 'all-india': IndiaScreen, price: PriceScreen, market: MarketScreen, bess: Bess, ies: Ies, billing: Billing, epm: Epm }

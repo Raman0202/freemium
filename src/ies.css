@@ -1,4 +1,4 @@
-/* First page of the IES section, and the Billing Desk page: one screen, no scrolling. Type and gaps follow the height as well as the width (cqh, cqi). */
+/* The single pages, BESS, Billing Desk, IES and EPM: one screen, no scrolling. Type and gaps follow the height as well as the width (cqh, cqi). */
 .page > .ies, .m-page > .ies { flex: 1; min-height: 0; }
 .ies { overflow: hidden; container-type: size; border: 1px solid var(--panel-edge); border-radius: var(--r-xl); background: #fff; box-shadow: var(--lift); color: var(--gray-600); }
 .ies { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 7fr); gap: 16px 48px; padding: 20px clamp(16px, 2.6vw, 48px); }
@@ -6,8 +6,6 @@
 .ies-text { align-self: center; line-height: 1.45; } .ies-text > p { font-size: clamp(14px, min(1.25cqi, 2.6cqh), 20px); } .ies-text p b { font-weight: 600; color: var(--teal); }
 .ies-text h2 { margin: clamp(8px, 3cqh, 24px) 0 clamp(6px, 2cqh, 16px); font-size: clamp(23px, min(3.6cqi, 8cqh), 60px); font-weight: 800; line-height: 1.1; letter-spacing: -.04em; text-wrap: balance; color: #24494f; } .ies-text h2 em { font-style: normal; color: #e2703a; }
 .ies-text .ies-brand { display: flex; align-items: center; gap: 14px; font-size: 14px; line-height: 1.35; } .ies-brand .logo { height: 24px; } .ies-brand span { padding-left: 14px; border-left: 1px solid var(--panel-edge); } .ies-brand b { display: block; }
-.ies-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: clamp(10px, 3.4cqh, 28px); } .ies-actions .btn { height: 44px; padding: 0 20px; border-radius: 12px; font-size: 14px; } .ies-actions .btn-primary { background: linear-gradient(135deg, #f18e52, #dd6a34); color: #fff; }
-.ies-actions .btn-outline { color: #24494f; } .ies-actions .btn-outline:hover { background: var(--primary-soft); }
 .ies-safe { margin-top: clamp(12px, 4cqh, 36px); padding-top: clamp(10px, 3cqh, 24px); border-top: 1px solid var(--hairline); } .ies-safe h3 { margin-bottom: clamp(6px, 1.8cqh, 14px); font-size: clamp(15px, 1.3cqi, 20px); color: var(--headline); }
 .ies-safe ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(5px, 1.6cqh, 12px) 16px; font-size: clamp(13px, 1.02cqi, 16px); } .ies-safe li { display: flex; gap: 9px; } .ies-safe i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: #c9551f; color: #fff; }
 
@@ -18,21 +16,27 @@
 /* Taller than wide, and phones: the pair goes below the text */
 @media (max-width: 1023px) and (orientation: portrait), (max-width: 767px) and (min-height: 501px) { .ies { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); } }
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) { .m-app .m-page:has(> .ies) { padding-bottom: calc(80px + env(safe-area-inset-bottom)); } .ies { border: 0; border-radius: 0; box-shadow: none; padding-block: 14px; } }
-@media (max-width: 767px) { .ies-actions .btn { flex: 1 1 0; padding: 0 6px; font-size: 13px; white-space: nowrap; } .ies-safe ul { gap: 5px 10px; font-size: 12px; } .ies-safe i { width: 16px; height: 16px; } }
+@media (max-width: 767px) { .ies-safe ul { gap: 5px 10px; font-size: 12px; } .ies-safe i { width: 16px; height: 16px; } }
 /* A phone on its side is too short for all of it: the one place it scrolls */
 @media (max-height: 500px) { .ies { overflow-y: auto; } .ies-text { align-self: start; } }
 
-/* Billing Desk: what is verified, and the views inside the pair. The views are sized in em of their frame (84em or 26em wide). */
-.bill-checks b { display: block; color: var(--headline); }
-.screen:has(> .desk), .shot:has(> .desk) { container-type: inline-size; } .shot:has(> .desk) { width: 100%; overflow-x: auto; } .shot:has(> .desk-phone) { max-width: 420px; }
+/* Points with a name and a line of text, and the Billing Desk views inside the pair. The views are sized in em of their frame (84em or 26em wide). */
+.named-points b { display: block; color: var(--headline); }
+.screen:has(> .desk) { container-type: inline-size; }
 .desk { width: 84em; height: 41.1em; padding: 1.8em 2.2em; display: flex; flex-direction: column; gap: 1.3em; overflow: hidden; background: #fff; font-size: calc(100cqw / 84); line-height: 1.4; text-align: left; color: var(--gray-600); }
-.shot:has(> .desk) { flex: none; } .shot .desk { height: auto; margin: 0 auto; padding-block: 1em; font-size: max(10px, min(100cqw / 84, (88dvh - 90px) / 38)); } .platform .screen > .desk { margin: 0; }
+.platform .screen > .desk { margin: 0; }
 .desk p { flex: none; } .desk-title { display: flex; align-items: center; justify-content: space-between; gap: 1em; } .desk-title b { font: 600 1.7em/1.2 var(--font-display); color: var(--headline); } .desk .badge { padding: .15em .8em; font-size: 1em; line-height: 1.5; }
 .screen .desk dl, .desk dl { flex: none; margin: 0; display: flex; border: 1px solid var(--hairline); border-radius: 1em; } .desk dl div { flex: 1; padding: .8em 1.2em; } .desk dl div + div { border-left: 1px solid var(--hairline); } .desk dd { font-size: 1.7em; font-weight: 600; color: var(--value); } .desk dd small { font-size: .6em; font-weight: 400; color: var(--muted); }
 .desk table { min-width: 0; font-size: 1.1em; } .desk th, .desk td { height: 2.55em; padding: 0 .7em; font-size: inherit; }
-.desk-phone { width: 26em; height: 56.2em; padding: 3em 1.5em 1.5em; font-size: calc(100cqw / 26); } .platform .desk-phone { justify-content: space-between; } .shot .desk-phone { gap: 1em; font-size: max(10px, min(100cqw / 26, (88dvh - 90px) / 46)); }
+.desk-phone { width: 26em; height: 56.2em; padding: 3em 1.5em 1.5em; font-size: calc(100cqw / 26); } .platform .desk-phone { justify-content: space-between; }
 .desk-phone dl div { padding: .8em .9em; } .desk-phone dd { font-size: 1.35em; } .desk-phone dl div:first-child dt { font-weight: 600; color: var(--headline); }
 .desk-excess, .desk-source { padding: 1em 1.2em; border-radius: 1em; background: #fdecec; } .desk-source { background: var(--muted-bg); } .desk-excess span, .desk-source span { display: block; } .desk-excess b { font-size: 2em; } .desk-source b { color: var(--headline); }
-@media (max-width: 767px) { .ies-safe.bill-checks ul { gap: 8px 10px; } }
+@media (max-width: 767px) { .ies-safe.named-points ul { gap: 8px 10px; } }
 /* Short phones: only the names, so that the pair stays large enough to read as one */
-@media (max-width: 767px) and (max-height: 780px) { .bill-checks li span span { display: none; } }
+@media (max-width: 767px) and (max-height: 780px) { .named-points li span span { display: none; } }
+/* EPM on the phone */
+.epm section { display: flex; flex-direction: column; gap: .8em; } .platform .epm h3 { margin: 0; font: 600 1.15em/1.2 var(--font-display); color: var(--headline); }
+.epm-now span, .epm-now em { display: block; font-style: normal; } .epm-now b { font-size: 2.6em; line-height: 1.2; letter-spacing: -.03em; color: var(--headline); } .epm-now small { font-size: .45em; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.epm svg { width: 100%; height: auto; } .epm line { stroke: var(--hairline); stroke-width: .5; } .epm polyline { fill: none; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.epm ul { display: flex; gap: 1.4em; } .epm li { display: flex; align-items: center; gap: .5em; } .epm li::before { content: ''; width: 1.2em; height: .2em; background: currentColor; } .epm li span { color: var(--gray-600); }
+.desk-phone.epm dl div:first-child dt { font-weight: 400; color: var(--muted); } .desk-phone.epm dl div { padding-block: .6em; }

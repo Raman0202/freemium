@@ -269,37 +269,6 @@ export const bessProjects = ([
   return { project, state, mw, mwh, hours: mwh / mw, availability: live ? 96.5 + n() * 1.8 : null, rte: live ? 86 + n() * 1.6 : null, status }
 })
 
-/** Example result on the BESS start screen. Fixed figures: money in Rs crore, LCOS in Rs/MWh, hourly MW. */
-const sampleCharge = [2, 4, 8, 8, 2, 0, 0, 0, 4, 4, 40, 68, 76, 84, 36, 1, 0, 0, 0, 0, 0, 0, 1, 16]
-const sampleDischarge = [48, 28, 0, 0, 2, 4, 28, 32, 12, 0, 0, 0, 0, 0, 0, 2, 12, 24, 48, 52, 16, 4, 4, 2]
-export const bessSample = {
-  mwh: 400, npv: 57, irr: 11.6, lcos: 5850,
-  hours: sampleCharge.map((c, h) => ({ time: `${String(h).padStart(2, '0')}:00`, charge: -c, discharge: sampleDischarge[h] })),
-  mws: [100, 200],
-  sizes: [
-    { mwh: 200, cells: [{ npv: 27.2, irr: 11.4 }, { npv: -3.68, irr: 8.7 }] },
-    { mwh: 400, cells: [{ npv: 57, irr: 11.6 }, { npv: 54.4, irr: 11.4 }] },
-  ],
-}
-
-/* ---------- IES ---------- */
-export const datasets = [
-  ['Discom tariff orders', 'Tariff', 'SERC', 'Open', 'Published'], ['ToD tariff schedules', 'Tariff', 'DISCOM', 'Open', 'Published'], ['ARR filings', 'Regulatory', 'DISCOM', 'Open', 'Published'], ['Smart meter interval data', 'Metering', 'DISCOM', 'Consent', 'Published'],
-  ['Consumer billing history', 'Metering', 'DISCOM', 'Consent', 'Published'], ['Feeder load profile', 'Network', 'DISCOM', 'Grant', 'Published'], ['Outage events', 'Network', 'DISCOM', 'Grant', 'Published'], ['DER registry', 'Asset', 'DISCOM', 'Grant', 'Draft'],
-  ['EV charging stations', 'Asset', 'CPO', 'Open', 'Published'], ['Day-ahead market prices', 'Market', 'Power exchange', 'Open', 'Published'], ['State generation schedule', 'Market', 'SLDC', 'Grant', 'Draft'],
-].map(([dataset, category, provider, access, status], i) => ({ dataset, category, provider, access, version: `1.${i % 4}`, status }))
-const CONSUMERS = ['Energy analytics firm', 'Trading licensee', 'EV aggregator', 'Research institute', 'DER aggregator', 'Financial institution']
-export const accessRequests = Array.from({ length: 16 }, (_, i) => ({
-  id: `REQ-${2041 - i}`, dataset: datasets[(i * 3) % datasets.length].dataset, consumer: CONSUMERS[(i * 5) % 6], purpose: ['Load forecasting', 'Tariff analysis', 'Demand response', 'Credit assessment'][i % 4], days: [30, 90, 180, 365][i % 4],
-  status: ['Pending', 'Approved', 'Approved', 'Denied', 'Pending'][i % 5],
-}))
-export const grants = accessRequests.filter((r) => r.status === 'Approved').map((r, i) => ({ id: r.id.replace('REQ', 'GRT'), dataset: r.dataset, consumer: r.consumer, days: r.days, used: [184, 12, 967, 45, null, 310, 78][i % 7], status: i === 4 ? 'Revoked' : 'Active' }))
-export const transactions = Array.from({ length: 42 }, (_, i) => {
-  const n = noise('tx' + i)
-  const failed = i % 13 === 5
-  return { id: `TXN-${90412 - i}`, action: ['search', 'select', 'init', 'confirm', 'status'][i % 5], callback: ['on_search', 'on_select', 'on_init', 'on_confirm', 'on_status'][i % 5], consumer: CONSUMERS[(i * 5) % 6], latency: failed ? null : Math.round(310 + n() * 190), status: failed ? 'Failed' : 'Success' }
-})
-
 /* ---------- Billing Desk ---------- */
 type BillInput = { type: 'Generator' | 'DSM' | 'DISCOM' | 'SLDC'; charge: string; qty: number; unit: string; rate: number; rateUnit: string; /** Turns quantity x rate into ₹ lakh. */ toLakh: number; source: string; /** What the source says; null until the bill is checked. */ records: { qty: number; rate: number } | null }
 const perKWh = { unit: 'MU', rateUnit: '₹/kWh', toLakh: 10 } // 1 MU at ₹1/kWh is ₹10 lakh

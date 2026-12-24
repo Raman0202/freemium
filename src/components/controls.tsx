@@ -108,28 +108,6 @@ export function SearchField({ value, onChange, label }: { value: string; onChang
   return <label className="search"><Search size={14} aria-hidden /><input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Search" aria-label={label} /></label>
 }
 
-/** Number input with inline validation; only valid values reach the caller. */
-export function NumberField({ label, unit, value, min, max, step = 1, onChange }: { label: string; unit: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void }) {
-  const id = useId()
-  const [text, setText] = useState(String(value))
-  const [error, setError] = useState('')
-  const check = (t: string) => {
-    setText(t)
-    const n = Number(t)
-    const off = Math.abs(n / step - Math.round(n / step)) > 1e-9
-    const bad = t.trim() === '' || !(n >= min && n <= max) ? `Enter ${min} to ${max}` : off ? `Use steps of ${step}` : ''
-    setError(bad)
-    if (!bad) onChange(n)
-  }
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label} <span>({unit})</span></label>
-      <input id={id} type="text" inputMode="decimal" value={text} onChange={(e) => check(e.target.value)} aria-invalid={!!error} aria-describedby={`${id}e`} />
-      <p id={`${id}e`} className="field-error" role="status">{error}</p>
-    </div>
-  )
-}
-
 export type Kpi = { label: string; value: string; unit?: string; sub?: ReactNode; icon?: LucideIcon; tone?: 'good' | 'bad' | 'warning' }
 /** A value with its bar, and a line at `mark` where there is one. The bar runs from `from` (or 0) to `pct`. All are 0-100. */
 export const Meter = ({ pct, from = 0, mark, color, children }: { pct: number; from?: number; mark?: number; color?: string; children: ReactNode }) => (

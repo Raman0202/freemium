@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Mail, MapPinned, Megaphone, Network, ReceiptIndianRupee, Signal, Wifi, Zap } from 'lucide-react'
-import { Button, C, Chart, IndiaMap, Logo } from '../components/index.ts'
+import { Button, IndiaMap, Logo } from '../components/index.ts'
 import * as d from '../data/index.ts'
-import { optimiseDispatch } from '../lib/bess.ts'
 import { avg, blockTime, fmt } from '../lib/format.ts'
 import { useBlock, useMedia } from '../lib/hooks.ts'
 import { pathOf, SECTIONS, TABS } from '../nav.ts'
 import { PowerChart } from './AllIndia.tsx'
 import { DAY, MAP_REGIONS } from './Atlas.tsx'
+import { BessPair } from './Bess.tsx'
 import { BillingPair } from './Billing.tsx'
-import { IesPair } from './IesIntro.tsx'
+import { EpmPair } from './Epm.tsx'
+import { IesPair } from './Ies.tsx'
 import { RegionFlows } from './Market.tsx'
 import { PriceChart } from './Price.tsx'
 import { VidyutPreview } from './Vidyut.tsx'
@@ -90,9 +91,6 @@ function Hero({ onStart }: { onStart: () => void }) {
   )
 }
 
-const BATTERY = optimiseDispatch(d.prices.DAM.map((p) => p.forecast), 100, 2, 0.85)
-const DISPATCH = d.prices.DAM.map((p, i) => ({ time: p.time, charge: Math.min(0, BATTERY.steps[i].mw), discharge: Math.max(0, BATTERY.steps[i].mw) }))
-
 /** One step per section, in the order of SECTIONS. The text says what is shown, without figures or findings. */
 type Step = { title: string; text: string; view: ReactNode }
 function useSteps(): Step[] {
@@ -102,9 +100,10 @@ function useSteps(): Step[] {
     { title: 'Demand Supply Position', text: 'All India demand, generation and grid frequency for 96 time blocks, with the CERC frequency band of 49.90–50.05 Hz.', view: <PowerChart /> },
     { title: 'DAM Price Forecast', text: `Block-wise day-ahead market price forecast in ₹/kWh, with forecast range, previous day MCP and the price cap of ₹${d.PRICE_CAP}/kWh.`, view: <PriceChart market="DAM" rows={d.prices.DAM} /> },
     { title: 'Region to Region', text: 'Energy sold in MU by seller region and buyer region, including power exchange volume.', view: <RegionFlows /> },
-    { title: 'BESS Dispatch Schedule', text: 'Block-wise charge and discharge schedule in MW for a 100 MW / 200 MWh BESS at 85% round-trip efficiency, based on the DAM price forecast.', view: <Chart label="BESS charge and discharge by time block" data={DISPATCH} x="time" unit="MW" domain={[-100, 100]} ticks={[-100, -50, 0, 50, 100]} refY={{ y: 0, label: '' }} series={[{ key: 'charge', name: 'Charge', color: C[0], type: 'bar', stack: true }, { key: 'discharge', name: 'Discharge', color: C[1], type: 'bar', stack: true }]} /> },
+    { title: 'BESS Sizing and Returns', text: 'Battery size with the highest NPV, with IRR, payback, LCOS and yearly operations for each project.', view: <BessPair /> },
     { title: 'Bill Verification', text: 'Generator, DSM, DISCOM and SLDC bills checked against energy accounts, meter data and tariff orders to find any excess billed.', view: <BillingPair /> },
-    { title: 'IES Data Access', text: 'Dataset catalog, access requests, grants and transactions between data providers and data consumers.', view: <IesPair /> },
+    { title: 'IES Data Access', text: 'Power market datasets shared between data providers and data consumers on the India Energy Stack.', view: <IesPair /> },
+    { title: 'Portfolio on One Screen', text: 'Demand supply position, generation, outages, procurement cost and DSM for the current time block.', view: <EpmPair /> },
     { title: 'Ask Vidyut AI', text: 'Ask questions on power markets, banking, landed cost and regulations in plain language.', view: <VidyutPreview /> },
   ]
 }

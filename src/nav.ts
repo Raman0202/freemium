@@ -1,7 +1,7 @@
-import { BatteryCharging, Calculator, ChartLine, CloudSun, Database, Droplets, Factory, FileKey, FileSearch, Flame, Gauge, Globe, IndianRupee, Inbox, Landmark, Layers, Map, MapPinned, Network, ReceiptIndianRupee, Repeat, Store, Sun, TrendingUp, Users, Warehouse, Waves, Wind, Zap, type LucideIcon } from 'lucide-react'
+import { BatteryCharging, Calculator, ChartLine, CloudSun, Droplets, Factory, FileSearch, Flame, Gauge, Globe, IndianRupee, Landmark, Layers, LayoutDashboard, Map, MapPinned, Network, ReceiptIndianRupee, Store, Sun, TrendingUp, Users, Waves, Wind, Zap, type LucideIcon } from 'lucide-react'
 
 export type View = { id: string; label: string; icon: LucideIcon }
-export type Section = { id: string; label: string; short: string; /** Label shown before the first tab of each group; its colour is set in styles.css. */ group: string; icon: LucideIcon; /** Panels on the section's page that a link can open in full. */ views: View[] }
+export type Section = { id: string; label: string; short: string; /** Label shown before the first tab of each group; its colour is set in styles.css. */ group: string; icon: LucideIcon; /** Panels on the section's page that a link can open in full. Empty for a single page. */ views: View[] }
 
 export const SECTIONS: Section[] = [
   { id: 'atlas', label: 'Power Atlas', short: 'Atlas', group: 'Grid', icon: MapPinned, views: [
@@ -28,17 +28,10 @@ export const SECTIONS: Section[] = [
     { id: 'entities', label: 'Entities', icon: Factory },
     { id: 'region', label: 'Region to Region', icon: Map },
   ] },
-  { id: 'bess', label: 'BESS', short: 'BESS', group: 'Storage', icon: BatteryCharging, views: [
-    { id: 'dispatch', label: 'Dispatch', icon: BatteryCharging },
-    { id: 'projects', label: 'Projects', icon: Warehouse },
-  ] },
+  { id: 'bess', label: 'BESS', short: 'BESS', group: 'Storage', icon: BatteryCharging, views: [] },
   { id: 'billing', label: 'Billing Desk', short: 'Billing', group: 'Accounts', icon: ReceiptIndianRupee, views: [] },
-  { id: 'ies', label: 'IES', short: 'IES', group: 'Data Share', icon: Network, views: [
-    { id: 'catalog', label: 'Dataset Catalog', icon: Database },
-    { id: 'requests', label: 'Access Requests', icon: Inbox },
-    { id: 'grants', label: 'Grants', icon: FileKey },
-    { id: 'transactions', label: 'Transactions', icon: Repeat },
-  ] },
+  { id: 'ies', label: 'IES', short: 'IES', group: 'Data Share', icon: Network, views: [] },
+  { id: 'epm', label: 'EPM', short: 'EPM', group: 'Platform', icon: LayoutDashboard, views: [] },
   { id: 'vidyut', label: 'Vidyut AI', short: 'Vidyut', group: 'Assistant', icon: Zap, views: [
     { id: 'market', label: 'Power Market', icon: ChartLine },
     { id: 'banking', label: 'Banking', icon: Landmark },
@@ -49,3 +42,5 @@ export const SECTIONS: Section[] = [
 /** Sections in the desktop tab bar. Vidyut AI is opened by its floating button instead. */
 export const TABS = SECTIONS.filter((s) => s.id !== 'vidyut')
 export const pathOf = (s: Section, v?: View) => (v ? `#/${s.id}/${v.id}` : `#/${s.id}`)
+/** Links to list for a section: its panels, or the page itself when it is a single page. */
+export const linksOf = (s: Section) => (s.views.length ? s.views.map((v) => ({ ...v, path: pathOf(s, v) })) : [{ id: s.id, label: s.label, icon: s.icon, path: pathOf(s) }])
