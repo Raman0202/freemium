@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { Activity, ArrowDownWideNarrow, ArrowUpNarrowWide, Check, ChevronDown, ChevronRight, Flame, Gauge, IndianRupee, Lock, MapPinned, RotateCcw, Scale, ShoppingCart, TrendingDown, Users, Waves, Zap, type LucideIcon } from 'lucide-react'
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check, ChevronDown, ChevronRight, Flame, Gauge, IndianRupee, Lock, RotateCcw, Scale, ShoppingCart, TrendingDown, Users, Waves, Zap, type LucideIcon } from 'lucide-react'
 import type { Column } from '../components/DataTable.tsx'
 import { Badge, type Kpi } from '../components/controls.tsx'
 import { Dialog } from '../components/Dialog.tsx'
@@ -139,7 +139,7 @@ export const Hero = ({ label, value, show, snap, unit, line, tools, children }: 
   </section>
 )
 
-const KIND: Record<Finding['kind'], LucideIcon> = { demand: Gauge, balance: Activity, price: IndianRupee, low: TrendingDown, spread: Scale, coal: Flame, water: Waves, traders: Users, area: MapPinned, buyer: ShoppingCart }
+const KIND: Record<Finding['kind'], LucideIcon> = { demand: Gauge, price: IndianRupee, low: TrendingDown, spread: Scale, coal: Flame, water: Waves, traders: Users, buyer: ShoppingCart }
 /** What stands out right now, each finding a link to its figures. Closes the hero of a section. */
 export function Brief({ section }: { section: string }) {
   const block = useBlock()
@@ -168,7 +168,7 @@ export function useDetails(details: Detail[]) {
 
 /** One topic on a page. With `onOpen`, its heading opens the full view. */
 export const Card = ({ title, unit, onOpen, locked, children, flush }: { title: string; unit?: string; onOpen?: () => void; locked?: boolean; children?: ReactNode; /** Rows reach the card's edges. */ flush?: boolean }) => {
-  const head = <><span>{title}{unit && <small>{unit}</small>}</span>{locked && <Lock size={15} aria-label="Level 2" />}{onOpen && <ChevronRight size={18} aria-hidden />}</>
+  const head = <><span>{title}{unit && <small>{unit}</small>}</span>{locked && <Lock size={15} aria-label="Premium" />}{onOpen && <ChevronRight size={18} aria-hidden />}</>
   return (
     <section className={flush ? 'm-card flush' : 'm-card'} aria-label={title}>
       <h2>{onOpen ? <button type="button" onClick={onOpen}>{head}</button> : head}</h2>
@@ -266,7 +266,7 @@ const STEP = 12
  * Records as a list. Each row shows its name and the figure the list is sorted by, so choosing
  * another sort also chooses what to read. Tap a row for every value.
  */
-export function RecordList({ rows, columns, initialSort, onOpen, openLabel }: { rows: object[]; columns: Col[]; initialSort?: Sort; onOpen?: (r: never) => void; openLabel?: string }) {
+export function RecordList({ rows, columns, initialSort, onOpen, openLabel, direct }: { rows: object[]; columns: Col[]; initialSort?: Sort; onOpen?: (r: never) => void; openLabel?: string; direct?: boolean }) {
   const [name, ...rest] = columns
   const numbers = rest.filter(isNumber)
   const [sort, setSort] = useState<Sort | undefined>(initialSort)
@@ -294,7 +294,7 @@ export function RecordList({ rows, columns, initialSort, onOpen, openLabel }: { 
         </div>
       )}
       <ul>{sorted.slice(0, count).map((r, i) => (
-        <li key={i}><button type="button" onClick={() => setDetail(r)}>
+        <li key={i}><button type="button" onClick={() => (direct && onOpen ? onOpen(r as never) : setDetail(r))}>
           <span className="m-name"><b>{cellText(name, r[name.key])}</b>{notes.length > 0 && <small>{notes.map((c) => cellText(c, r[c.key])).join(', ')}</small>}</span>
           <span className="m-value">{shown && <b>{cellText(shown, r[shown.key])} {r[shown.key] != null && <small>{shown.unit}</small>}</b>}{badge && r[badge.key] != null && <Badge>{String(r[badge.key])}</Badge>}</span>
           {line(r)}

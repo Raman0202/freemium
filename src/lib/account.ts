@@ -1,4 +1,4 @@
-/** Level 1 is every section page. Level 2 is every full view opened from them. */
+/** Level 1, shown to users as "Basic", is every section page. Level 2, shown to users as "Premium", is every full view opened from them. */
 export type Level = 1 | 2
 export type Account = { name: string; email: string; level: Level }
 

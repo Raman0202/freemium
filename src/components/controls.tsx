@@ -1,4 +1,4 @@
-import { Fragment, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 import { Check, ChevronDown, Search, type LucideIcon } from 'lucide-react'
 import { usePhone } from '../lib/hooks.ts'
 import { PickSheet } from '../mobile/kit.tsx'
@@ -17,13 +17,14 @@ const STATUS_TONE: Record<string, Tone> = {
   Critical: 'destructive', Mismatch: 'destructive', Failed: 'destructive', Denied: 'destructive', Revoked: 'destructive',
   'Below norm': 'warning', 'Under construction': 'soft', Active: 'soft',
   Adequate: 'success', Verified: 'success', Available: 'success', Approved: 'success', Operational: 'success', Published: 'success', Success: 'success', Open: 'success',
+  Accepted: 'success', Rejected: 'destructive', 'Awaiting result': 'info',
   Consent: 'info', Grant: 'info',
 }
 /** Every status word maps to one colour here; unknown words are grey. */
 export const toneOf = (status: string): Tone => STATUS_TONE[status] ?? 'secondary'
 export const Badge = ({ children, tone }: { children: string; tone?: Tone }) => <span className={`badge badge-${tone ?? toneOf(children)}`}>{children}</span>
 
-export type Option<T extends string> = { value: T; label: string; icon?: LucideIcon; group?: string }
+export type Option<T extends string> = { value: T; label: string; icon?: LucideIcon }
 /** Segmented toggle with a sliding pill. `variant="bar"` is the full-width top bar. */
 export function Segmented<T extends string>({ options, value, onChange, label, variant = 'track' }: { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string; variant?: 'track' | 'bar' }) {
   const track = useRef<HTMLDivElement>(null)
@@ -46,15 +47,12 @@ export function Segmented<T extends string>({ options, value, onChange, label, v
   return (
     <div ref={track} className={`seg seg-${variant}`} role={nav ? 'navigation' : 'group'} aria-label={label}>
       <span className="seg-pill" style={{ transform: `translateX(${pill.x}px)`, width: pill.w }} aria-hidden />
-      {options.map(({ value: v, label: l, icon: Icon, group }) => {
+      {options.map(({ value: v, label: l, icon: Icon }) => {
         const on = v === value
         return (
-          <Fragment key={v}>
-            {group && <span className="seg-group" data-group={group}>{group}</span>}
-            <button type="button" data-on={on || undefined} {...(nav ? { 'aria-current': on ? 'page' : undefined } : { 'aria-pressed': on })} onClick={() => onChange(v)}>
-              {Icon && <Icon size={14} aria-hidden />}<span>{l}</span>
-            </button>
-          </Fragment>
+          <button key={v} type="button" data-on={on || undefined} {...(nav ? { 'aria-current': on ? 'page' : undefined } : { 'aria-pressed': on })} onClick={() => onChange(v)}>
+            {Icon && <Icon size={14} aria-hidden />}<span>{l}</span>
+          </button>
         )
       })}
     </div>

@@ -13,7 +13,7 @@ function Time() {
 }
 
 /** Tabs from left to right, with Vidyut AI in the middle. The other pages open from the title. */
-const TABS = ['atlas', 'all-india', 'vidyut', 'price', 'market'].map((id) => SECTIONS.find((s) => s.id === id)!)
+const TABS = ['atlas', 'market', 'vidyut', 'price', 'bess'].map((id) => SECTIONS.find((s) => s.id === id)!)
 
 /** Phone frame: app bar, one scrolling page, and tabs in reach of the thumb. */
 export function PhoneShell({ section, alerts, initials, onOpen, children }: { section: Section; alerts: number; initials: string; onOpen: Open; children: ReactNode }) {

@@ -1,9 +1,9 @@
-import { type CSSProperties, type JSX, type ReactNode } from 'react'
-import { Check, Lock, Maximize2 } from 'lucide-react'
-import { useAccount, useHash, useLinkedView } from '../lib/hooks.ts'
-import { SECTIONS } from '../nav.ts'
+import { useState, type CSSProperties, type JSX, type ReactNode } from 'react'
+import { Check, Lock, Mail, Maximize2 } from 'lucide-react'
+import { useAccount, useFullPage, useHash, useLinkedView } from '../lib/hooks.ts'
+import { SECTIONS, type Section } from '../nav.ts'
 import { Button, IconButton, KpiStrip, type Kpi } from './controls.tsx'
-import { Dialog, DialogTools } from './Dialog.tsx'
+import { Dialog, DialogTools, InDialogHeader } from './Dialog.tsx'
 import { Panel } from './layout.tsx'
 
 export type OverviewPanel = {
@@ -21,6 +21,25 @@ export type OverviewPanel = {
   /** Further link ids that open this panel's full view. */
   alias?: string[]
 }
+/** Its children blurred and unusable, under a card that says what they are and how to get them. */
+const Locked = ({ label, title, text, points, action, children }: { label: string; title: string; text: ReactNode; points: string[]; action: ReactNode; children: ReactNode }) => (
+  <div className="locked">
+    <div inert><DialogTools value={null}>{children}</DialogTools></div>
+    <section aria-label={label}>
+      <i aria-hidden><Lock size={20} /></i>
+      <h3>{title}</h3>
+      <p>{text}</p>
+      <ul>{points.map((p) => <li key={p}><Check size={14} strokeWidth={2.5} aria-hidden />{p}</li>)}</ul>
+      {action}
+    </section>
+  </div>
+)
+const SALES = 'info@gna.energy'
+/** An enterprise product's page: locked on every level, with the way to sales. */
+export const Enterprise = ({ section, children }: { section: Section; children: ReactNode }) => (
+  <Locked label="Enterprise product" title={section.label} text="Enterprise product, not part of Basic or Premium." points={section.enterprise!}
+    action={<><a className="btn btn-primary" href={`mailto:${SALES}?subject=${encodeURIComponent(`GNAi enterprise enquiry: ${section.label}`)}`}><Mail size={16} aria-hidden />Contact Sales</a><small>{SALES}</small></>}>{children}</Locked>
+)
 /**
  * A full view, open on Level 2. On Level 1 it is blurred and unusable, under the way to unlock it.
  * `view` is its link id, to come back to. The numbers are still in the page: with live data, the server must not send them.
@@ -30,41 +49,47 @@ export function LevelTwo({ title, view, children }: { title: string; view: strin
   const [, id] = useHash().split('/')
   if (level === 2) return children
   return (
-    <div className="locked">
-      <div inert><DialogTools value={null}>{children}</DialogTools></div>
-      <section aria-label="Level 2">
-        <i aria-hidden><Lock size={20} /></i>
-        <h3>{title}</h3>
-        <p>This is Level 2 data.</p>
-        <ul>{[...(SECTIONS.find((s) => s.id === id)?.deeper ?? []), 'Download as CSV'].map((p) => <li key={p}><Check size={14} strokeWidth={2.5} aria-hidden />{p}</li>)}</ul>
-        {/* Takes the place of the dialog's own history entry, so Back returns to the page. */}
-        <Button variant="primary" onClick={() => location.replace(`#/unlock/${id}/${view}`)}>Unlock Level 2</Button>
-      </section>
-    </div>
+    <Locked label="Premium" title={title} text="This is Premium data." points={[...(SECTIONS.find((s) => s.id === id)?.deeper ?? []), 'Download as CSV']}
+      /* Takes the place of the dialog's own history entry, so Back returns to the page. */
+      action={<Button variant="primary" onClick={() => location.replace(`#/unlock/${id}/${view}`)}>Unlock Premium</Button>}>{children}</Locked>
   )
+}
+
+/** A full view: on Level 2 a page in place of its section, with its title in the menu row; otherwise a dialog. */
+export function FullView({ title, view, wide, tabs, onClose, children }: { title: string; /** Its link id. */ view: string; wide?: boolean; /** On the page, takes the place of the title. The view's own controls then get a row under it. */ tabs?: ReactNode; onClose: () => void; children: ReactNode }) {
+  const [row, setRow] = useState<HTMLElement | null>(null)
+  const page = useFullPage()
+  if (page && tabs) return <div className="full large"><InDialogHeader>{tabs}</InDialogHeader><div ref={setRow} className="filters full-row" /><DialogTools value={row}>{children}</DialogTools></div>
+  if (page) return <div className="full large"><InDialogHeader><h2 className="full-title">{title}</h2></InDialogHeader>{children}</div>
+  return <Dialog large wide={wide} title={title} onClose={onClose}><LevelTwo title={title} view={view}>{children}</LevelTwo></Dialog>
 }
 
 /**
  * One page per section: key figures, then every panel at once in a grid that fills the screen.
  * `areas` names panels by id. Too small for the grid, it becomes a swipe deck.
  */
-export function Overview({ filters, kpis, panels, columns, areas }: { filters?: ReactNode; kpis: Kpi[]; panels: OverviewPanel[]; columns: string; areas: string[] }) {
-  const [open, setOpen] = useLinkedView()
+export function Overview({ filters, kpis, panels, columns, areas, full: shared }: { filters?: ReactNode; /** Key figures, or a strip of the page's own. */ kpis: Kpi[] | JSX.Element; panels: OverviewPanel[]; columns: string; areas: string[]; /** One full view for every panel, with its pages in tabs. `titleOf` names a page by its link id. */ full?: { titleOf: (id: string) => string | undefined; View: (p: { open: string }) => JSX.Element; tabs: (open: string) => ReactNode } }) {
+  const page = useFullPage()
+  const [open, setOpen] = useLinkedView(page)
   const { level } = useAccount()
   const detail = panels.find((p) => open && (p.id === open || p.alias?.includes(open)))
+  const sharedTitle = open && shared?.titleOf(open)
+  const full = open && shared && sharedTitle ? <FullView key={page ? 'page' : open} title={sharedTitle} view={open} tabs={shared.tabs(open)} onClose={() => setOpen(null)}><shared.View open={open} /></FullView>
+    : open && detail?.View && <FullView key={open} wide={detail.wide} title={detail.title} view={open} onClose={() => setOpen(null)}><detail.View open={open} /></FullView>
+  if (page && full) return full
   const grid = { '--cols': columns.replace(/(\S+fr)/g, 'minmax(0,$1)'), '--rows': `repeat(${areas.length}, minmax(0, 1fr))`, '--areas': areas.map((a) => `"${a}"`).join(' ') } as CSSProperties
   return (
     <>
       {filters && <div className="filters">{filters}</div>}
-      <KpiStrip items={kpis} />
+      {Array.isArray(kpis) ? <KpiStrip items={kpis} /> : kpis}
       <div className="overview" style={grid}>
         {panels.map((p) => (
           <div key={p.id} className="cell" style={{ gridArea: p.id }}>
-            <Panel title={p.title} unit={p.unit} note={p.note} flush={p.flush} actions={p.View && <IconButton label={`View details${level === 1 ? ' (Level 2)' : ''}: ${p.title}`} icon={level === 1 ? Lock : Maximize2} onClick={() => setOpen(p.id)} />}>{p.node}</Panel>
+            <Panel title={p.title} unit={p.unit} note={p.note} flush={p.flush} actions={(p.View || shared) && <IconButton label={`View details${level === 1 ? ' (Premium)' : ''}: ${p.title}`} icon={level === 1 ? Lock : Maximize2} onClick={() => setOpen(p.id)} />}>{p.node}</Panel>
           </div>
         ))}
       </div>
-      {open && detail?.View && <Dialog key={open} large wide={detail.wide} title={detail.title} onClose={() => setOpen(null)}><LevelTwo title={detail.title} view={open}><detail.View open={open} /></LevelTwo></Dialog>}
+      {full}
     </>
   )
 }

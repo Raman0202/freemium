@@ -8,7 +8,7 @@ test('finds the cheapest and costliest two hours', () => {
   assert.deepEqual(bestWindow(v, -1), { at: 70, mean: 9 })
 })
 test('every block of the day gives readable findings', () => {
-  for (const s of ['atlas', 'all-india', 'price', 'market']) for (let b = 0; b < 96; b++) {
+  for (const s of ['atlas', 'price', 'market']) for (let b = 0; b < 96; b++) {
     const found = brief(s, b)
     assert.ok(found.length >= 2, `${s} ${b}`)
     for (const f of found) assert.doesNotMatch(f.head + f.note, /—|NaN|undefined|Infinity/)

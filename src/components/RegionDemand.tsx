@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { MAP_VIEWBOX, STATE_PATHS } from '../data/india-map.ts'
 import { binOf, quantileEdges } from '../lib/bins.ts'
 import { fmt, sum } from '../lib/format.ts'
-import { DataCard, type DataRow } from './DataCard.tsx'
+import { Breakdown, type Part } from './Breakdown.tsx'
 import { outline, RAMP, type MapRegion } from './IndiaMap.tsx'
 
 /** Where each region's button sits, in % of the map. Held by the edge nearest the region, so that it does not cover it when the map is small. */
@@ -15,8 +15,8 @@ const MOST = 5
 const NO_DATA = '#dde2ec'
 
 /** The largest states of a region. The rest are added up in the last row, so that the rows make the total. */
-function largest(states: string[], values: Record<string, number | null>): DataRow[] {
-  const rows = states.filter((s) => values[s] != null).map((s) => [s, values[s]!] as DataRow).sort((a, b) => b[1] - a[1])
+function largest(states: string[], values: Record<string, number | null>): Part[] {
+  const rows = states.filter((s) => values[s] != null).map((s) => [s, values[s]!] as Part).sort((a, b) => b[1] - a[1])
   if (rows.length <= MOST) return rows
   const rest = rows.slice(MOST - 1)
   return [...rows.slice(0, MOST - 1), [`${rest.length} others`, sum(rest.map((r) => r[1]))]]
@@ -32,7 +32,7 @@ export function RegionDemand({ values, total, regions }: { values: Record<string
   const range = (i: number) => (i === 0 ? `Below ${fmt(edges[0])}` : i === edges.length ? `Above ${fmt(edges[i - 1])}` : `${fmt(edges[i - 1])} to ${fmt(edges[i])}`)
   return (
     <div className="region-demand">
-      <p className="region-hint">Select a region to highlight the state-specific demand<b>Showing: {region.name} Region</b></p>
+      <p className="region-hint">Select a region to see demand in its states</p>
       <div className="region-map-box"><div>
         <svg viewBox={MAP_VIEWBOX} role="img" aria-label={`Map of India: demand by state, with the ${region.name} region outlined`}>
           {Object.keys(STATE_PATHS).map((s) => {
@@ -43,7 +43,7 @@ export function RegionDemand({ values, total, regions }: { values: Record<string
         </svg>
         {regions.map((r) => <button key={r.id} type="button" style={SPOT[r.id]} aria-pressed={r.id === id} onClick={() => setId(r.id)}><b>{r.name}</b>{fmt(of(r))} MW</button>)}
       </div></div>
-      <DataCard name={`${region.name} Region total`} value={fmt(of(region))} unit="MW" note={`${fmt((of(region) / total) * 100, 1)}% of All India demand`} rows={largest(region.states, values)} />
+      <Breakdown name={`${region.name} Region`} note={`${fmt(of(region))} MW, ${fmt((of(region) / total) * 100, 1)}% of All India demand`} unit="MW" parts={largest(region.states, values)} />
       <ul className="region-key" aria-label="State demand, MW">
         <li aria-hidden><b>State demand, MW</b></li>
         {RAMP.map((c, i) => <li key={c}><i style={{ background: c }} />{range(i)}</li>).toReversed()}

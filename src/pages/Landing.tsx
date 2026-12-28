@@ -1,18 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Info, Mail, MapPinned, Megaphone, Menu, Network, ReceiptIndianRupee, Signal, Wifi, Zap } from 'lucide-react'
-import { Button, DataCard, Dialog, IconButton, IndiaMap, Logo, RegionDemand, type DataCardProps, type DataRow } from '../components/index.ts'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Info, Mail, MapPinned, Megaphone, Menu, Network, Pause, Play, ReceiptIndianRupee, Signal, Wifi, Zap, Lock } from 'lucide-react'
+import { Breakdown, Button, Dialog, IconButton, IndiaMap, Logo, RegionDemand, type Part } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { avg, blockTime, fmt, sum } from '../lib/format.ts'
 import { useAccount, useBlock, useMedia } from '../lib/hooks.ts'
-import { pathOf, SECTIONS, TABS } from '../nav.ts'
-import { PowerChart } from './AllIndia.tsx'
-import { DAY, MAP_REGIONS } from './Atlas.tsx'
-import { BessPair } from './Bess.tsx'
+import { ENTERPRISE, GROUPS, pathOf, SECTIONS, TABS } from '../nav.ts'
+import { PowerChart } from './Supply.tsx'
+import { DAY, MAP_REGIONS, SOURCES } from './Atlas.tsx'
 import { BillingPair } from './Billing.tsx'
-import { EpmPair } from './Epm.tsx'
 import { IesPair } from './Ies.tsx'
 import { RegionFlows } from './Market.tsx'
-import { PriceChart } from './Price.tsx'
+import { MARKET_COLOR, PriceChart } from './Price.tsx'
 import { VidyutPreview } from './Vidyut.tsx'
 
 type Screen = 'price' | 'demand' | 'vidyut'
@@ -55,7 +53,7 @@ function Phone({ screen }: { screen: Screen }) {
         <header><Logo /><Bell aria-hidden /></header>
         {kpis.length > 0 && <Figures items={kpis.slice(0, 2)} />}
         <section><h2>{title}</h2>{view}</section>
-        <nav aria-label="Sections, mobile">{SECTIONS.slice(0, 4).map((s) => <a key={s.id} href={pathOf(s)} data-on={s.id === section || undefined}><s.icon aria-hidden />{s.short}</a>)}<span><Ellipsis aria-hidden />More</span></nav>
+        <nav aria-label="Sections, mobile">{SECTIONS.slice(0, 3).map((s) => <a key={s.id} href={pathOf(s)} data-on={s.id === section || undefined}><s.icon aria-hidden />{s.short}</a>)}<span><Ellipsis aria-hidden />More</span></nav>
       </div>
     </section>
   )
@@ -69,9 +67,10 @@ function Hero({ onStart }: { onStart: () => void }) {
     <div className="hero-main">
       <div className="hero-text">
         <h1>Indian Power <span>Market Intelligence Suite</span></h1>
-        <p>Demand supply position, price forecast, market volumes and BESS, with bill verification, IES data sharing and Vidyut AI, all in one suite.</p>
+        <p className="hero-lead">Powered by <span>Vidyut AI</span> and Advanced BI Analytics</p>
+        <p>Track demand and supply, forecast DAM and RTM prices, monitor market volumes, size BESS projects and verify power bills, all in one suite.</p>
         <div className="hero-actions">
-          <Button variant="primary" onClick={onStart}>Let’s explore<ArrowRight size={18} aria-hidden /></Button>
+          <Button variant="primary" onClick={onStart}>Explore analytics<ArrowRight size={18} aria-hidden /></Button>
           <a className="btn btn-outline" href="#/atlas">Open GNAi</a>
         </div>
         <div className="hero-preview">
@@ -91,36 +90,52 @@ function Hero({ onStart }: { onStart: () => void }) {
   )
 }
 
-/** One panel per section, in the order of SECTIONS: what it shows, and its headline figures beside the view. */
-type Step = { title: string; text: string; view: ReactNode; data?: DataCardProps }
-const rounded = (v: number) => Math.round(v * 100) / 100
-const SOLD = d.REGIONS.map((r): DataRow => [d.REGION_NAME[r], sum(d.regionFlows.filter((f) => f.from === r).map((f) => f.value))]).sort((a, b) => b[1] - a[1])
-const VIA_EXCHANGE = sum(d.regionFlows.filter((f) => f.to === 'Exchange').map((f) => f.value))
-const EXCESS = (['Generator', 'DISCOM', 'DSM', 'SLDC'] as const).map((t): DataRow => [`${t} bills`, rounded(sum(d.bills.filter((b) => b.type === t).map((b) => b.excess ?? 0)))])
-const MISMATCHED = d.bills.filter((b) => b.status === 'Mismatch').length
-const SOURCES = [['Coal and lignite', 'thermal'], ['Solar', 'solar'], ['Hydro', 'hydro'], ['Wind', 'wind'], ['Nuclear', 'nuclear'], ['Gas', 'gas']] as const
+/** Groups with a place of their own on this page. The enterprise products are in the chain, with the last group. */
+const PLACES = GROUPS.filter((g) => g.name !== ENTERPRISE)
+/** The last group's products are introduced by small cards in a moving chain. Price Forecast is the exception: it has a panel, beside the market's. */
+const PAIRS = PLACES.slice(0, -1).map((g) => (g.name === 'Market View' ? { ...g, sections: [SECTIONS.find((s) => s.id === 'price')!, ...g.sections] } : g)), LAST = PLACES[PLACES.length - 1]
+const OTHERS: [id: string, text: string][] = [
+  ['epm', 'Your power portfolio on one screen'], ['bess', 'BESS sizing with NPV, IRR and payback'], ['billing', 'Power bills checked for any excess billed'], ['ies', 'Data sharing on the India Energy Stack'],
+  ['vidyut', 'Answers on power markets and regulations'],
+]
 
-function useSteps(): Step[] {
+/** The panels of each section, by its id: the headline figure, the view, and what the figure is made of. */
+type Step = { title: string; text: string; figure: [value: string, unit: string, note: string]; view: ReactNode; parts?: ReactNode }
+const SOLD = d.REGIONS.map((r): Part => [d.REGION_NAME[r], sum(d.regionFlows.filter((f) => f.from === r).map((f) => f.value))]).sort((a, b) => b[1] - a[1])
+const VIA_EXCHANGE = sum(d.regionFlows.filter((f) => f.to === 'Exchange').map((f) => f.value))
+
+/** Lowest to highest price of each market, on a scale from zero to the price cap. The line in each bar is the average. */
+function PriceRanges() {
+  const at = (v: number) => `${(v / d.PRICE_CAP) * 100}%`
+  return (
+    <section className="ranges" aria-label="Price range">
+      <p><b>Price range</b>Lowest to highest, on a scale up to the ₹{d.PRICE_CAP} cap</p>
+      <ul>{([['DAM', DAM], ['RTM', RTM]] as const).map(([market, prices]) => {
+        const low = Math.min(...prices), high = Math.max(...prices), mean = avg(prices)
+        return (
+          <li key={market}>
+            <b>{market}</b>
+            <div><span style={{ left: at(low), width: at(high - low), background: MARKET_COLOR[market] }}><span className="sr">Lowest </span>{fmt(low, 2)}<span className="sr">, highest </span><span>{fmt(high, 2)}</span></span><i aria-hidden style={{ left: at(mean) }} /></div>
+            <em>₹{fmt(mean, 2)} average</em>
+          </li>
+        )
+      })}</ul>
+    </section>
+  )
+}
+
+function useSteps(): Record<string, Step[]> {
   const block = useBlock(), now = DAY[block]
-  return [
-    { title: 'State-wise Demand', text: 'State-wise demand in MW for the current time block, with the total for each region.', view: <RegionDemand values={now.states} total={now.demand} regions={MAP_REGIONS} /> },
-    { title: 'Demand Supply Position', text: 'All India demand, generation and grid frequency for 96 time blocks, with the CERC frequency band of 49.90–50.05 Hz.', view: <PowerChart />,
-      data: { name: 'All India generation', value: fmt(now.totalGeneration), unit: 'MW', note: `Block ${block + 1}, demand ${fmt(now.demand)} MW`, rows: SOURCES.map(([label, key]): DataRow => [label, now.generation[key]]).sort((a, b) => b[1] - a[1]) } },
-    { title: 'DAM Price Forecast', text: `Block-wise day-ahead market price forecast in ₹/kWh, with forecast range, previous day MCP and the price cap of ₹${d.PRICE_CAP}/kWh.`, view: <PriceChart market="DAM" rows={d.prices.DAM} />,
-      data: { name: 'Average DAM price', value: `₹${fmt(avg(DAM), 2)}`, unit: '/kWh', note: `Bars run up to the price cap of ₹${d.PRICE_CAP}`, digits: 2, full: d.PRICE_CAP, rows: [['DAM highest', Math.max(...DAM)], ['DAM lowest', Math.min(...DAM)], ['RTM average', avg(RTM)], ['RTM highest', Math.max(...RTM)], ['RTM lowest', Math.min(...RTM)]] } },
-    { title: 'Region to Region', text: 'Energy sold in MU by seller region and buyer region, including power exchange volume.', view: <RegionFlows />,
-      data: { name: 'Energy sold', value: fmt(sum(SOLD.map((r) => r[1]))), unit: 'MU', note: `${fmt(VIA_EXCHANGE, 1)} MU through power exchanges`, rows: SOLD } },
-    // The BESS, IES and EPM figures are the ones in their screenshots.
-    { title: 'BESS Sizing and Returns', text: 'Battery size with the highest NPV, with IRR, payback, LCOS and yearly operations for each project.', view: <BessPair />,
-      data: { name: 'Highest project NPV', value: '₹38.51', unit: 'Cr', note: '240 MWh, 60 MW with 11.9% IRR', digits: 2, rows: [['Arbitrage, 240 MWh', 38.51], ['Arbitrage, 80 MWh', 12.84], ['Capacity, 40 MWh', 10.34], ['Solar, 40 MWh', 0.44]] } },
-    { title: 'Bill Verification', text: 'Generator, DSM, DISCOM and SLDC bills checked against energy accounts, meter data and tariff orders to find any excess billed.', view: <BillingPair />,
-      data: { name: 'Excess billed', value: `₹${fmt(sum(EXCESS.map((r) => r[1])), 1)}`, unit: 'lakh', note: `Found in ${MISMATCHED} of ${d.bills.length} bills`, digits: 1, rows: EXCESS } },
-    { title: 'IES Data Access', text: 'Power market datasets shared between data providers and data consumers on the India Energy Stack.', view: <IesPair />,
-      data: { name: 'Data products', value: '25', note: '3 public and 22 private', rows: [['Approved grants', 21], ['Access requests', 12], ['Live on network', 3]] } },
-    { title: 'Portfolio on One Screen', text: 'Demand supply position, generation, outages, procurement cost and DSM for the current time block.', view: <EpmPair />,
-      data: { name: 'Demand now', value: '4,098', unit: 'MW', note: '5.4% above previous day', rows: [['Declared capacity', 6194], ['Peak demand', 5146], ['Scheduled', 4769], ['Average demand', 4189], ['Minimum demand', 3601]] } },
-    { title: 'Ask Vidyut AI', text: 'Ask questions on power markets, banking, landed cost and regulations in plain language.', view: <VidyutPreview /> },
-  ]
+  return {
+    atlas: [{ title: 'State-wise Demand', text: 'Demand of every state in the current time block, with the total for each region.', figure: [fmt(now.demand), 'MW', `All India demand, block ${block + 1}`],
+      view: <RegionDemand values={now.states} total={now.demand} regions={MAP_REGIONS} /> },
+    { title: 'Demand Supply Position', text: 'Demand, generation and grid frequency for 96 time blocks, with the CERC band of 49.90–50.05 Hz.', figure: [fmt(now.totalGeneration), 'MW', `All India generation, block ${block + 1}`],
+      view: <PowerChart />, parts: <Breakdown name="Generation by source" note={`Block ${block + 1}`} unit="MW" parts={SOURCES.map(([key, label, , color]): Part => [label, now.generation[key], color]).sort((a, b) => b[1] - a[1])} /> }],
+    price: [{ title: 'DAM Price Forecast', text: 'Day-ahead market price for 96 time blocks, with the forecast range and previous day MCP.', figure: [`₹${fmt(avg(DAM), 2)}`, '/kWh', 'Average DAM price'],
+      view: <PriceChart market="DAM" rows={d.prices.DAM} />, parts: <PriceRanges /> }],
+    market: [{ title: 'Region to Region', text: 'Energy sold by seller region and buyer region, including power exchange volume.', figure: [fmt(sum(SOLD.map((r) => r[1]))), 'MU', 'Energy sold'],
+      view: <RegionFlows />, parts: <Breakdown name="Energy sold by region" note={`${fmt(VIA_EXCHANGE, 1)} MU through power exchanges`} unit="MU" parts={SOLD} /> }],
+  }
 }
 
 const SITE = 'https://gna.energy'
@@ -153,62 +168,65 @@ function CompanyFooter() {
   )
 }
 
+/** The GNA products as linked cards that go round without end. A copy follows the list, so that the loop has no gap. */
+function Chain() {
+  const [paused, setPaused] = useState(false)
+  const cards = OTHERS.map(([id, text]) => {
+    const s = SECTIONS.find((x) => x.id === id)!
+    return <li key={id}><a href={pathOf(s)}><i aria-hidden><s.icon size={20} /></i><b>{s.label}{s.enterprise && <Lock className="chain-lock" size={12} aria-label="Enterprise product" />}</b><span>{text}</span></a></li>
+  })
+  return (
+    <section id={`go-${LAST.name}`} className="group" aria-labelledby="group-last" data-group={LAST.name}>
+      <header><h2 id="group-last">{LAST.name}</h2><IconButton className="chain-pause" label={paused ? 'Play' : 'Pause'} icon={paused ? Play : Pause} onClick={() => setPaused(!paused)} /></header>
+      <div className="chain" data-paused={paused || undefined}><ul>{cards}</ul><ul aria-hidden inert>{cards}</ul></div>
+    </section>
+  )
+}
+
 export function Landing() {
   const steps = useSteps()
   const { account } = useAccount()
-  const refs = useRef<(HTMLElement | null)[]>([])
-  const [active, setActive] = useState(0)
   const [menu, setMenu] = useState(false)
-  const picked = useRef<number | null>(null) // scrolls once the menu has closed
+  const picked = useRef<string | null>(null) // scrolls once the menu has closed
   useEffect(() => { document.title = 'GNAi: Indian Power Market Intelligence Suite' }, [])
-  useEffect(() => {
-    // The step crossing the middle of the screen is the active one.
-    const seen = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && setActive(refs.current.indexOf(e.target as HTMLElement))), { rootMargin: '-50% 0px -50% 0px' })
-    refs.current.forEach((el) => el && seen.observe(el))
-    return () => seen.disconnect()
-  }, [])
-  const go = (i: number) => refs.current[i]?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  /** Scrolls to a group, by its name, or to a section's own panel, by its id. */
+  const go = (to: string) => document.getElementById(`go-${to}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   return (
     <div className="land">
       <header className="land-top">
         <Logo /><span className="sr">GNAi</span>
-        <nav aria-label="Main"><a href="#/" aria-current="page">Home</a>{SECTIONS.map((s, i) => <button key={s.id} type="button" onClick={() => go(i)}>{s.label}</button>)}</nav>
+        <nav aria-label="Main"><a href="#/" aria-current="page">Home</a>{PLACES.map((g) => <button key={g.name} type="button" onClick={() => go(g.name)}>{g.name}</button>)}</nav>
         {account ? <a className="btn btn-primary" href="#/atlas">Open GNAi</a> : <a className="btn btn-primary" href="#/login">Login</a>}
         <IconButton className="land-menu" label="Menu" icon={Menu} aria-haspopup="dialog" onClick={() => setMenu(true)} />
       </header>
-      <div className="land-hero"><Hero onStart={() => go(0)} /></div>
+      <div className="land-hero"><Hero onStart={() => go(GROUPS[0].name)} /></div>
       {menu && (
         <Dialog title="Menu" onClose={() => { setMenu(false); if (picked.current !== null) go(picked.current); picked.current = null }}>
-          <div className="more">{SECTIONS.map((s, i) => <button key={s.id} type="button" onClick={() => { picked.current = i; history.back() }}><i aria-hidden><s.icon size={20} /></i><span>{s.label}</span></button>)}</div>
+          <div className="more">{GROUPS.map((g) => <Fragment key={g.name}><h3 data-group={g.name}>{g.name}</h3>{g.sections.map((s) => <button key={s.id} type="button" onClick={() => { picked.current = steps[s.id] ? s.id : LAST.name; history.back() }}><i aria-hidden><s.icon size={20} /></i><span>{s.label}</span></button>)}</Fragment>)}</div>
         </Dialog>
       )}
 
       <main className="journey">
-        <nav aria-label="Journey">
-          <ol style={{ '--at': active } as CSSProperties}>{SECTIONS.map((s, i) => <li key={s.id} data-done={i < active || undefined}><button type="button" aria-current={i === active ? 'step' : undefined} onClick={() => go(i)}><i aria-hidden><s.icon size={18} /></i><span>{s.label}<small>{steps[i].title}</small></span></button></li>)}</ol>
-        </nav>
-        <div>
-          {steps.map((step, i) => {
-            const s = SECTIONS[i]
-            return (
-              <section key={s.id} ref={(el) => { refs.current[i] = el }} className="step" aria-labelledby={`step-${s.id}`}>
-                <header>
-                  <p className="step-name"><i aria-hidden><s.icon size={16} /></i>{s.label}</p>
-                  <h2 id={`step-${s.id}`}>{step.title}</h2>
-                  <p>{step.text}</p>
-                </header>
-                <div className="step-body">
-                  {step.data && <DataCard {...step.data} />}
-                  <div className="step-view">{step.view}</div>
-                </div>
-                <footer>
-                  {s.id !== 'vidyut' && <p><Info size={16} aria-hidden />Preview with sample data</p>}
-                  <a className="btn btn-primary" href={pathOf(s)}>Open {s.label}<ArrowRight size={18} aria-hidden /></a>
-                </footer>
-              </section>
-            )
-          })}
-        </div>
+        {PAIRS.map((g) => (
+          <section key={g.name} id={`go-${g.name}`} className="group" aria-labelledby={`group-${g.sections[0].id}`} data-group={g.name}>
+            <header><h2 id={`group-${g.sections[0].id}`}>{g.name}</h2><p><Info size={16} aria-hidden />Preview with sample data</p></header>
+            <div className="pair">{g.sections.flatMap((s) => steps[s.id].map((step, i) => {
+              const id = i ? `${s.id}-${i}` : s.id
+              return (
+                <section key={id} id={`go-${id}`} className="step" aria-labelledby={`step-${id}`}>
+                  <header>
+                    <p className="step-name"><i aria-hidden><s.icon size={18} /></i>{s.label}</p>
+                    <a className="btn btn-primary" href={pathOf(s)}>Open {s.label}<ArrowRight size={16} aria-hidden /></a>
+                    <div><h3 id={`step-${id}`}>{step.title}</h3><p>{step.text}</p></div>
+                    <p className="step-figure"><strong>{step.figure[0]}</strong> {step.figure[1]}<span>{step.figure[2]}</span></p>
+                  </header>
+                  <div className="step-body"><div className="step-view">{step.view}</div>{step.parts}</div>
+                </section>
+              )
+            }))}</div>
+          </section>
+        ))}
+        <Chain />
       </main>
 
       <CompanyFooter />

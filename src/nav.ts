@@ -1,46 +1,66 @@
-import { BatteryCharging, Calculator, ChartLine, CloudSun, Droplets, Factory, FileSearch, Flame, Gauge, Globe, IndianRupee, Landmark, Layers, LayoutDashboard, Map, MapPinned, Network, ReceiptIndianRupee, Store, Sun, TrendingUp, Users, Waves, Wind, Zap, type LucideIcon } from 'lucide-react'
+import { Activity, BatteryCharging, Building2, Calculator, ChartLine, Clock3, CloudSun, Droplets, Factory, FileSearch, Flame, Gauge, Gavel, Handshake, IndianRupee, Landmark, LayoutDashboard, Link2, Map, MapPinned, Network, ReceiptIndianRupee, Route, ShoppingCart, Store, Sun, Table2, TrendingUp, TriangleAlert, Upload, Users, Waves, Wind, Zap, type LucideIcon } from 'lucide-react'
 
 export type View = { id: string; label: string; icon: LucideIcon }
-export type Section = { id: string; label: string; short: string; /** Label shown before the first tab of each group; its colour is set in styles.css. */ group: string; icon: LucideIcon; /** Panels on the section's page that a link can open in full. Empty for a single page. */ views: View[]; /** What the full views add with Level 2. */ deeper?: string[] }
+export type Section = { id: string; label: string; short: string; /** Heading the section is listed under in every menu; its colour is set in styles.css. */ group: string; icon: LucideIcon; /** Panels on the section's page that a link can open in full. Empty for a single page. */ views: View[]; /** What the full views add with Level 2. */ deeper?: string[]; /** Sold on its own and locked on every level, with the way to sales. What it offers. */ enterprise?: string[] }
+
+export const ENTERPRISE = 'Enterprise Products'
+
+/** What the map of India can show. Each has a full view, except demand. */
+export const MAP_LAYERS: View[] = [
+  { id: 'demand', label: 'Demand', icon: Gauge },
+  { id: 'coal', label: 'Coal Stock', icon: Flame },
+  { id: 'solar', label: 'Solar', icon: Sun },
+  { id: 'wind', label: 'Wind', icon: Wind },
+  { id: 'hydro', label: 'Hydro', icon: Droplets },
+  { id: 'bess', label: 'BESS', icon: BatteryCharging },
+]
 
 export const SECTIONS: Section[] = [
-  { id: 'atlas', label: 'Power Atlas', short: 'Atlas', group: 'Grid', icon: MapPinned, deeper: ['Coal, solar, wind, hydro and BESS for every state'], views: [
-    { id: 'demand', label: 'Demand', icon: Gauge },
-    { id: 'coal', label: 'Coal Stock', icon: Flame },
-    { id: 'solar', label: 'Solar', icon: Sun },
-    { id: 'wind', label: 'Wind', icon: Wind },
-    { id: 'hydro', label: 'Hydro', icon: Droplets },
-    { id: 'bess', label: 'BESS', icon: BatteryCharging },
-  ] },
-  { id: 'all-india', label: 'All India', short: 'All India', group: 'Grid', icon: Globe, deeper: ['State-wise demand and renewables', 'Every reservoir and coal plant'], views: [
-    { id: 'demand', label: 'Demand Supply Position', icon: Gauge },
-    { id: 're', label: 'Renewable Generation', icon: CloudSun },
+  { id: 'atlas', label: 'All India Demand Supply', short: 'All India', group: 'Demand Supply', icon: MapPinned, deeper: ['Demand, coal, solar, wind, hydro and BESS for every state', 'Every reservoir and coal plant'], views: [
+    ...MAP_LAYERS.filter((l) => l.id !== 'demand'),
+    { id: 'power', label: 'Demand Supply Position', icon: Activity },
+    { id: 'regions', label: 'Region wise Position', icon: Map },
+    { id: 'generation', label: 'Region Wise Generation', icon: Zap },
+    { id: 'sources', label: 'Renewable Generation', icon: CloudSun },
     { id: 'reservoir', label: 'Reservoir Level', icon: Waves },
-    { id: 'coal', label: 'Coal Availability', icon: Flame },
+    { id: 'plants', label: 'Coal Availability', icon: Factory },
+    { id: 'prices', label: 'Market Price', icon: IndianRupee },
   ] },
-  { id: 'price', label: 'Price Forecast', short: 'Price', group: 'Markets', icon: IndianRupee, deeper: ['DAM and RTM forecast for all 96 blocks', 'Low to high range of each block'], views: [
+  { id: 'market', label: 'Market Monitoring', short: 'Market', group: 'Market View', icon: Store, deeper: ['Every open access seller, buyer and route', 'Every auction, trader and utility', 'Each auction deal followed to its delivery'], views: [
+    { id: 'summary', label: 'Open Access Summary', icon: LayoutDashboard },
+    { id: 'sellers', label: 'Open Access Sellers', icon: Upload },
+    { id: 'buyers', label: 'Open Access Buyers', icon: ShoppingCart },
+    { id: 'flow', label: 'Power Flow', icon: Map },
+    { id: 'blocks', label: 'Open Access Time Blocks', icon: Clock3 },
+    { id: 'schedules', label: 'Open Access Schedules', icon: Table2 },
+    { id: 'exchange', label: 'Power Exchange', icon: ChartLine },
+    { id: 'auctions', label: 'Reverse Auctions', icon: Gavel },
+    { id: 'traders', label: 'Traders', icon: Users },
+    { id: 'utilities', label: 'Utilities', icon: Building2 },
+    { id: 'journey', label: 'Deal Journey', icon: Link2 },
+    { id: 'deals', label: 'Deals', icon: Handshake },
+    { id: 'exceptions', label: 'Deal Exceptions', icon: TriangleAlert },
+    { id: 'routes', label: 'Deal Routes', icon: Route },
+  ] },
+  { id: 'price', label: 'Price Forecast', short: 'Price', group: 'GNA Products', icon: IndianRupee, deeper: ['DAM and RTM forecast for all 96 blocks', 'Low to high range of each block'], views: [
     { id: 'dam', label: 'DAM Forecast', icon: ChartLine },
     { id: 'rtm', label: 'RTM Forecast', icon: TrendingUp },
   ] },
-  { id: 'market', label: 'Market Monitoring', short: 'Market', group: 'Markets', icon: Store, deeper: ['Every product, trader, entity and bid area', 'Prices, volumes and margins'], views: [
-    { id: 'products', label: 'All Products and Markets', icon: Layers },
-    { id: 'traders', label: 'Traders', icon: Users },
-    { id: 'entities', label: 'Entities', icon: Factory },
-    { id: 'region', label: 'Region to Region', icon: Map },
-  ] },
-  { id: 'bess', label: 'VidyutSanchay', short: 'Sanchay', group: 'Other Products', icon: BatteryCharging, views: [] },
-  { id: 'billing', label: 'Billing Desk', short: 'Billing', group: 'Other Products', icon: ReceiptIndianRupee, views: [] },
-  { id: 'ies', label: 'IES', short: 'IES', group: 'Other Products', icon: Network, views: [] },
-  { id: 'epm', label: 'EPM', short: 'EPM', group: 'Other Products', icon: LayoutDashboard, views: [] },
-  { id: 'vidyut', label: 'Vidyut AI', short: 'Vidyut', group: 'Assistant', icon: Zap, views: [
+  { id: 'bess', label: 'VidyutSanchay', short: 'Sanchay', group: 'GNA Products', icon: BatteryCharging, views: [] },
+  { id: 'vidyut', label: 'Vidyut AI', short: 'Vidyut', group: 'GNA Products', icon: Zap, views: [
     { id: 'market', label: 'Power Market', icon: ChartLine },
     { id: 'banking', label: 'Banking', icon: Landmark },
     { id: 'landed-cost', label: 'Landed Cost Calculator', icon: Calculator },
     { id: 'documents', label: 'Document Intelligence', icon: FileSearch },
   ] },
+  { id: 'epm', label: 'EPM', short: 'EPM', group: ENTERPRISE, icon: LayoutDashboard, views: [], enterprise: ['Demand, generation and outages, live', 'Power procurement cost', 'Deviation (DSM) and its charges'] },
+  { id: 'billing', label: 'Billing Desk', short: 'Billing', group: ENTERPRISE, icon: ReceiptIndianRupee, views: [], enterprise: ['Every power bill verified before you pay', 'Any excess billed, found'] },
+  { id: 'ies', label: 'IES', short: 'IES', group: ENTERPRISE, icon: Network, views: [], enterprise: ['Power market datasets, shared and received', 'Built on the India Energy Stack'] },
 ]
-/** Sections in the desktop tab bar. Vidyut AI is opened by its floating button instead. */
-export const TABS = SECTIONS.filter((s) => s.id !== 'vidyut')
+/** The sections under their headings, in the order of SECTIONS. */
+export const GROUPS = [...new Set(SECTIONS.map((s) => s.group))].map((name) => ({ name, sections: SECTIONS.filter((s) => s.group === name) }))
+/** Sections in the desktop tab bar. Vidyut AI is opened by its floating button instead, and the enterprise products are beside the search. */
+export const TABS = SECTIONS.filter((s) => s.id !== 'vidyut' && !s.enterprise)
 export const pathOf = (s: Section, v?: View) => (v ? `#/${s.id}/${v.id}` : `#/${s.id}`)
 /** Links to list for a section: its panels, or the page itself when it is a single page. */
 export const linksOf = (s: Section) => (s.views.length ? s.views.map((v) => ({ ...v, path: pathOf(s, v) })) : [{ id: s.id, label: s.label, icon: s.icon, path: pathOf(s) }])

@@ -5,7 +5,7 @@ import * as d from '../data/index.ts'
 import { avg, blockTime, fmt, fmtSigned } from '../lib/format.ts'
 
 type Row = (typeof d.prices)['DAM'][number]
-const MARKET_COLOR: Record<d.Market, string> = { DAM: C[1], RTM: C[2] }
+export const MARKET_COLOR: Record<d.Market, string> = { DAM: C[1], RTM: C[2] }
 const MARKET_NAME: Record<d.Market, string> = { DAM: 'Day-ahead market (DAM)', RTM: 'Real-time market (RTM)' }
 const tint = (color: string) => ({ '--c': color }) as CSSProperties
 
@@ -13,7 +13,7 @@ const tint = (color: string) => ({ '--c': color }) as CSSProperties
 const onBlocks = <R extends object>(rows: R[]) => rows.map((r, i) => ({ ...r, block: i + 1, title: `Block ${i + 1}, ${blockTime(i)}–${blockTime(i + 1)}` }))
 export const PriceChart = ({ market, rows }: { market: d.Market; rows: Row[] }) => (
   <Chart label={`${market} price forecast`} xName="Time block (15 min each)" yName="Price" data={onBlocks(rows).map((r) => ({ ...r, band: [r.low, r.high] }))} x="block" unit="₹/kWh" digits={2} domain={[0, d.PRICE_CAP]} ticks={[0, 2, 4, 6, 8, 10]} refY={{ y: d.PRICE_CAP, label: 'Price cap ₹10' }}
-    series={[{ key: 'band', name: 'Forecast range', color: MARKET_COLOR[market], type: 'band' }, { key: 'forecast', name: 'Forecast', color: MARKET_COLOR[market] }, { key: 'previous', name: 'Previous day MCP', color: C[4], dashed: true }]} />
+    series={[{ key: 'band', name: 'Forecast range', color: MARKET_COLOR[market], type: 'band' }, { key: 'forecast', name: 'Forecast', color: MARKET_COLOR[market] }, { key: 'previous', name: 'Previous day MCP', color: C[0], dashed: true }]} />
 )
 
 const MarketSection = ({ market }: { market: d.Market }) => (

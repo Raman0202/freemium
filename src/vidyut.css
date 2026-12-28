@@ -1,6 +1,13 @@
 /* Vidyut AI: the chat page, and the round button that opens it */
-.v-fab { position: fixed; z-index: 5; right: 20px; bottom: 20px; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(135deg, #f18e52, #dd6a34); box-shadow: 0 0 0 3px #fff, 0 10px 24px rgb(226 112 58 / .4); color: #fff; animation: v-float 4s ease-in-out infinite; transition: scale var(--fast) var(--ease); }
-.v-fab:is(:hover, :focus-visible) { animation-play-state: paused; scale: 1.06; } .v-fab:active { scale: .96; }
+.v-fab { --grow: 600ms; position: fixed; z-index: 5; right: 20px; bottom: 20px; display: flex; justify-content: flex-end; width: 44px; height: 44px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 3px #fff, 0 8px 20px rgb(34 50 58 / .3); transition: width var(--grow) var(--ease), height var(--grow) var(--ease), right var(--grow) var(--ease), scale var(--fast) var(--ease); }
+.v-fab:not(.bar) { animation: v-float 4s ease-in-out infinite; } .v-fab:not(.bar):is(:hover, :focus-within) { animation-play-state: paused; scale: 1.06; } .v-fab:not(.bar):active { scale: .96; }
+.v-fab button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #22323a; color: #f18e52; transition: width var(--grow) var(--ease), height var(--grow) var(--ease), margin var(--grow) var(--ease); }
+/* On All India Demand Supply it is a glowing bar for a question. On every other page it closes back to the round button. */
+.v-fab.bar { width: clamp(200px, 14vw, 250px); height: 40px; box-shadow: 0 2px 8px rgb(36 73 79 / .1); } .v-fab.bar button { width: 30px; height: 30px; margin: 5px; } .v-fab.bar svg { width: 16px; }
+.v-fab input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--value); font: 500 14px var(--font-sans); opacity: 0; transition: opacity var(--dur) var(--ease), padding var(--grow) var(--ease); } .v-fab.bar input { padding: 0 4px 0 16px; opacity: 1; }
+.v-fab input::placeholder { opacity: 1; color: #b4501d; animation: v-text-glow 2.4s ease-in-out infinite alternate; } @keyframes v-text-glow { from { text-shadow: none; } to { text-shadow: 0 0 6px rgb(241 142 82 / .35); } }
+.v-fab::before { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1px #f18e52, 0 0 8px rgb(241 142 82 / .25); opacity: 0; pointer-events: none; transition: opacity var(--dur) var(--ease); }
+.v-fab.bar::before { opacity: 1; animation: v-glow 2.4s ease-in-out infinite alternate; } .v-fab.bar:focus-within::before { animation: none; } @keyframes v-glow { from { opacity: .7; } }
 /* Floats up and down, with a small wobble near the top. Off under reduced motion, as in styles.css. */
 @keyframes v-float { 0%, 100% { transform: none; } 40% { transform: translateY(-7px); } 48% { transform: translateY(-7px) rotate(-9deg); } 56% { transform: translateY(-7px) rotate(8deg); } 64% { transform: translateY(-6px) rotate(-5deg); } 72% { transform: translateY(-5px) rotate(2deg); } }
 /* It floats over the panels. Pages that scroll get room at the end, so their last row can clear it. */

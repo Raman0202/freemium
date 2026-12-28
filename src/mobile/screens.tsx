@@ -1,15 +1,16 @@
 import { useMemo, useState, type JSX } from 'react'
-import { C, FlowChart, IndiaMap, Segmented } from '../components/index.ts'
+import { C, IndiaMap, Segmented } from '../components/index.ts'
 import * as d from '../data/index.ts'
-import { avg, blockTime, fmt, fmtSigned, sum } from '../lib/format.ts'
-import { SECTIONS } from '../nav.ts'
-import { CoalStock, POWER, Power, RE_BY_SOURCE, RE_SHARE, Renewable, ReservoirLevels, Stocks } from '../pages/AllIndia.tsx'
-import { DAY, INSTALLED, LAYERS, LayerDetail, MAP_REGIONS, MARKETS, Move, SOURCES, StateDialog, rowOf, valuesOf, type Layer } from '../pages/Atlas.tsx'
+import { clearing, licensees, PERIOD } from '../data/market.ts'
+import { avg, blockTime, fmt, fmtSigned } from '../lib/format.ts'
+import { MAP_LAYERS, SECTIONS } from '../nav.ts'
+import { CoalStock, RE_BY_SOURCE, RE_SHARE, ReservoirLevels } from '../pages/Supply.tsx'
+import { DAY, INSTALLED, LAYERS, LayerDetail, MAP_REGIONS, MARKETS, Move, SOURCES, StateDialog, VIEWS, rowOf, valuesOf, type Layer } from '../pages/Atlas.tsx'
 import { Bess } from '../pages/Bess.tsx'
 import { Billing } from '../pages/Billing.tsx'
 import { Epm } from '../pages/Epm.tsx'
 import { Ies } from '../pages/Ies.tsx'
-import { Entities, EX_COLOR, Products, RANKED, REGION_NET, RegionMarket, Traders, weighted } from '../pages/Market.tsx'
+import { AUCTION_FACTS, AuctionPanel, EXCHANGE_FACTS, FLOW_FACTS, FlowPanel, MarketFull, METRICS, PriceCurves, TRADER_FACTS } from '../pages/Market.tsx'
 import { CapabilityFlow, Forecast } from '../pages/Price.tsx'
 import { BarRows, BlockLine, Brief, Card, DayChart, Hero, Split, StatGrid, useDetails, useScrub } from './kit.tsx'
 import { useGlide } from './motion.ts'
@@ -20,9 +21,12 @@ const whole = (v: number) => fmt(v)
 const two = (v: number) => fmt(v, 2)
 const minAt = (v: number[]) => { const m = Math.min(...v); return { value: m, at: v.indexOf(m) } }
 
-/* ---------- Power Atlas ---------- */
-const LAYER_IDS = Object.keys(LAYERS) as Layer[]
-const ATLAS_DETAILS = LAYER_IDS.map((l) => ({ id: l, title: `${LAYERS[l].name} (${LAYERS[l].unit})`, View: () => <LayerDetail layer={l} /> }))
+/* ---------- All India Demand Supply ---------- */
+const LAYER_IDS = (Object.keys(LAYERS) as Layer[]).filter((l) => l !== 'demand')
+const ATLAS_DETAILS = [
+  ...LAYER_IDS.map((l) => ({ id: l as string, title: `${LAYERS[l].name} (${LAYERS[l].unit})`, View: () => <LayerDetail layer={l} /> })),
+  ...Object.entries(VIEWS).map(([id, v]) => ({ id, ...v })),
+]
 
 function AtlasScreen() {
   const scrub = useScrub(), block = scrub.at, now = DAY[block], before = DAY[Math.max(0, block - 1)]
@@ -49,71 +53,22 @@ function AtlasScreen() {
         </dl>
         <Brief section="atlas" />
       </section>
-      <Card title={mapName} unit={unit} {...to(layer)}>
-        <div className="m-chips" role="group" aria-label="Map layer">{SECTIONS[0].views.map((v) => <button key={v.id} type="button" aria-pressed={v.id === layer} onClick={() => setLayer(v.id as Layer)}><v.icon size={16} aria-hidden />{v.label}</button>)}</div>
+      <Card title={mapName} unit={unit} {...(layer === 'demand' ? {} : to(layer))}>
+        <div className="m-chips" role="group" aria-label="Map layer">{MAP_LAYERS.map((v) => <button key={v.id} type="button" aria-pressed={v.id === layer} onClick={() => setLayer(v.id as Layer)}><v.icon size={16} aria-hidden />{v.label}</button>)}</div>
         <div className="m-map"><IndiaMap values={values} name={mapName} unit={unit} digits={digits} regions={layer === 'demand' ? MAP_REGIONS : undefined} onSelect={(s) => setState(rowOf(s))} /></div>
         <p className="m-hint">Tap a state for its demand, capacity and weather.</p>
       </Card>
-      <Card title={`Generation ${when}`}><Split unit="MW" parts={SOURCES.map(([k, label, , color]) => ({ label, color, value: now.generation[k] }))} /></Card>
+      <Card title={`Generation ${when}`} {...to('power')}><Split unit="MW" parts={SOURCES.map(([k, label, , color]) => ({ label, color, value: now.generation[k] }))} /></Card>
       <Card title={`Market prices ${when}`} flush>
         <ul className="m-rows">{MARKETS.map(([m, label]) => (
           <li key={m}><span><b>{label}</b><small>{m}, {fmt(now.volumes[m])} MW cleared</small></span><span className="end"><b>{fmt(now.prices[m], 2)} <small>₹/kWh</small></b><Move by={now.prices[m] - before.prices[m]} /></span></li>
         ))}</ul>
       </Card>
+      <Card title="Renewable generation" unit={`${fmt(RE_SHARE, 1)}% of total`} {...to('sources')}><Split unit="MU" digits={1} parts={RE_BY_SOURCE} /></Card>
+      <Card title="Reservoir storage" unit="% of capacity" {...to('reservoir')}><ReservoirLevels /></Card>
+      <Card title="Coal stock" unit="% of normative" {...to('plants')}><CoalStock /></Card>
       <Card title="Installed capacity"><Split unit="MW" parts={INSTALLED.map((i) => ({ label: i.label, color: i.color, value: i.mw }))} /></Card>
-      {state && <StateDialog viewAll row={state} onClose={() => setState(null)} />}
-      {view}
-    </>
-  )
-}
-
-/* ---------- All India ---------- */
-const INDIA_DETAILS = [
-  { id: 'demand', title: 'Demand Supply Position', View: Power },
-  { id: 're', title: 'Renewable Generation', View: Renewable },
-  { id: 'reservoir', alias: ['coal'], title: 'Reservoir and Coal', View: Stocks },
-]
-const DEMAND = POWER.map((p) => p.actual), GENERATION = POWER.map((p) => p.generation), GAP = POWER.map((p) => p.generation - p.actual)
-/** Round MW values around the day's demand, so its shape fills the chart. */
-const DEMAND_TICKS = (() => {
-  const step = 20000, low = Math.floor(Math.min(...DEMAND) / step) * step
-  return Array.from({ length: Math.ceil((Math.max(...DEMAND) - low) / step) + 1 }, (_, i) => low + i * step)
-})()
-const GAP_MAX = Math.ceil(Math.max(...GAP.map(Math.abs)) / 1000) * 1000
-const OFF_BAND = d.frequencyCurve.filter((f) => f < 49.9 || f > 50.05).length
-
-function IndiaScreen() {
-  const scrub = useScrub()
-  const { to, view } = useDetails(INDIA_DETAILS)
-  const peak = maxAt(DEMAND)
-  return (
-    <>
-      <Hero label="Demand" value={DEMAND[scrub.at]} show={whole} snap={scrub.pinned} unit="MW" line={<BlockLine scrub={scrub} />}>
-        <DayChart label="Demand and generation" unit="MW" ticks={DEMAND_TICKS} scrub={scrub} extremes height={230}
-          traces={[{ name: 'Demand', color: C[1], values: DEMAND }, { name: 'Generation', color: C[0], values: GENERATION, quiet: true }]} />
-        <Brief section="all-india" />
-      </Hero>
-      <Card title="Supply balance" unit="MW">
-        <DayChart label="Generation minus demand" unit="MW" ticks={[-GAP_MAX, 0, GAP_MAX]} scrub={scrub} height={160} traces={[{ name: GAP[scrub.at] < 0 ? 'Shortfall' : 'Surplus', color: C[0], below: C[1], values: GAP, bars: true }]} />
-        <p className="m-hint">Generation minus demand. Frequency rises with a surplus and falls with a shortfall.</p>
-      </Card>
-      <Card title="Grid frequency" unit="Hz">
-        <DayChart label="Grid frequency" unit="Hz" digits={2} ticks={[49.9, 50, 50.05]} domain={[49.88, 50.09]} target={[49.9, 50.05]} scrub={scrub} height={190} traces={[{ name: 'Frequency', color: C[0], values: d.frequencyCurve }]} />
-        <p className="m-hint">Green: CERC band, 49.90 to 50.05 Hz. Outside it for {OFF_BAND} of 96 blocks, in red.</p>
-      </Card>
-      <Card title="Demand and supply" {...to('demand')}>
-        <StatGrid items={[
-          { label: 'Energy demand', value: fmt(sum(DEMAND) / 4000), unit: 'MU' }, { label: 'Generation', value: fmt(sum(d.fuels.map((f) => f.gen))), unit: 'MU' },
-          { label: 'Peak demand', value: fmt(peak.value), unit: 'MW', sub: `Block ${peak.at + 1}, ${blockTime(peak.at)}` }, { label: 'Average frequency', value: fmt(avg(d.frequencyCurve), 2), unit: 'Hz' },
-        ]} />
-      </Card>
-      <Card title="Renewable generation" unit={`${fmt(RE_SHARE, 1)}% of total`} {...to('re')}><Split unit="MU" digits={1} parts={RE_BY_SOURCE} /></Card>
-      <Card title="Reservoir storage" unit="% of capacity" {...to('reservoir')}>
-        <ReservoirLevels />
-      </Card>
-      <Card title="Coal stock" unit="% of normative" {...to('coal')}>
-        <CoalStock />
-      </Card>
+      {state && <StateDialog row={state} onClose={() => setState(null)} />}
       {view}
     </>
   )
@@ -160,42 +115,24 @@ function PriceScreen() {
 }
 
 /* ---------- Market ---------- */
-const MARKET_DETAILS = [
-  { id: 'products', title: 'All Products and Markets', View: Products }, { id: 'traders', title: 'Traders', View: Traders },
-  { id: 'entities', title: 'Entities', View: Entities }, { id: 'region', title: 'Region to Region', View: RegionMarket },
-]
-const CLEARED = sum(d.products.map((p) => p.cleared))
-const BY_MARKET = [...Map.groupBy(d.products, (p) => p.market)].map(([label, rs]) => ({ label, value: sum(rs.map((r) => r.cleared)), price: weighted(rs) })).sort((a, b) => b.value - a.value)
-const PRICES = d.bidAreas.toSorted((a, b) => b.price - a.price)
+const MARKET_DETAILS = SECTIONS.find((s) => s.id === 'market')!.views.map((v) => ({ id: v.id, title: 'Market Monitoring', View: MarketFull }))
 
 function MarketScreen() {
   const { to, view } = useDetails(MARKET_DETAILS)
-  const [side, setSide] = useState<'buy' | 'sell'>('buy')
-  const sign = side === 'buy' ? -1 : 1
-  const top = d.entities.filter((e) => e.net * sign > 0).sort((a, b) => (b.net - a.net) * sign).slice(0, 5)
   return (
     <>
-      <Hero label="Cleared volume" value={CLEARED} show={(v) => fmt(v, 1)} unit="MU" line={<p className="m-block"><span>At {fmt(weighted(d.products), 2)} ₹/kWh, weighted average</span></p>}>
-        <Split unit="MU" digits={1} parts={d.EXCHANGES.map((e) => ({ label: e, color: EX_COLOR[e], value: sum(d.products.filter((p) => p.exchange === e).map((p) => p.cleared)) }))} />
+      <Hero label="DAM clearing price" value={clearing.DAM.price} show={whole} unit="₹/MWh" line={<p className="m-block"><span>{PERIOD}, {fmt(clearing.DAM.volume)} MU cleared</span></p>}>
+        <StatGrid items={METRICS.slice(1).flatMap((x) => x.figures.map((f) => ({ ...f, label: `${x.tag}: ${f.label}` })))} />
         <Brief section="market" />
       </Hero>
-      <Card title="Markets" unit="MU" {...to('products')}><BarRows rows={BY_MARKET.map((m) => ({ label: m.label, value: m.value, text: fmt(m.value, 1), note: `${fmt(m.price, 2)} ₹/kWh average` }))} /></Card>
-      <Card title="Top traders" unit={`of ${RANKED.length}`} {...to('traders')}><BarRows rows={RANKED.slice(0, 5).map((t) => ({ label: t.trader, value: t.share, text: `${fmt(t.share, 1)}%`, note: `${fmt(t.volume, 1)} MU` }))} /></Card>
-      <Card title="Largest positions" unit="MU" {...to('entities')}>
-        <Segmented label="Position" value={side} onChange={setSide} options={[{ value: 'buy', label: 'Net buyers' }, { value: 'sell', label: 'Net sellers' }]} />
-        <BarRows rows={top.map((e) => ({ label: e.entity, note: `${e.type}, ${e.state}`, value: Math.abs(e.net), text: fmt(Math.abs(e.net), 1), color: side === 'buy' ? EX_COLOR.PXIL : undefined }))} />
-      </Card>
-      <Card title="Region to region" unit="MU" {...to('region')}>
-        <div className="m-flow"><FlowChart unit="MU" left="Seller region" right="Buyer region" nodes={[...d.REGIONS, 'Exchange']} neutral="Exchange" flows={d.regionFlows} /></div>
-        <StatGrid items={[
-          { label: 'Highest net sale', value: fmtSigned(REGION_NET[0].net), unit: 'MU', sub: REGION_NET[0].label }, { label: 'Highest net purchase', value: fmt(Math.abs(REGION_NET.at(-1)!.net), 1), unit: 'MU', sub: REGION_NET.at(-1)!.label },
-          { label: 'Highest ACP', value: fmt(PRICES[0].price, 2), unit: '₹/kWh', sub: `Bid area ${PRICES[0].area}` }, { label: 'Lowest ACP', value: fmt(PRICES.at(-1)!.price, 2), unit: '₹/kWh', sub: `Bid area ${PRICES.at(-1)!.area}` },
-        ]} />
-      </Card>
+      <Card title="Power Exchange" {...to('exchange')}><div className="m-flow"><PriceCurves /></div><StatGrid items={EXCHANGE_FACTS} /></Card>
+      <Card title="Power Flow" {...to('flow')}><FlowPanel /><StatGrid items={FLOW_FACTS} /></Card>
+      <Card title="Reverse Auctions" {...to('auctions')}><AuctionPanel /><StatGrid items={AUCTION_FACTS} /></Card>
+      <Card title="Top traders" {...to('traders')}><BarRows rows={licensees.slice(0, 5).map((t) => ({ label: t.trader, value: t.share, text: `${fmt(t.share, 1)}%`, note: `${fmt(t.volume)} MU` }))} /><StatGrid items={TRADER_FACTS} /></Card>
       {view}
     </>
   )
 }
 
 /** Phone screen of each section, by section id. */
-export const SCREENS: Record<string, () => JSX.Element> = { atlas: AtlasScreen, 'all-india': IndiaScreen, price: PriceScreen, market: MarketScreen, bess: Bess, ies: Ies, billing: Billing, epm: Epm }
+export const SCREENS: Record<string, () => JSX.Element> = { atlas: AtlasScreen, price: PriceScreen, market: MarketScreen, bess: Bess, ies: Ies, billing: Billing, epm: Epm }

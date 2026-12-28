@@ -62,8 +62,7 @@
   .m-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; } .m-chips button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 2px; border-radius: 14px; font-size: clamp(12px, 3.5vw, 14px); white-space: nowrap; background: var(--muted-bg); color: var(--gray-600); font-weight: 500; } .m-chips [aria-pressed=true] { background: #fff; box-shadow: inset 0 0 0 1.5px var(--teal); color: var(--teal); font-weight: 600; }
   .m-map .map { container-type: normal; flex: none; display: flex; flex-direction: column; gap: 10px; } .m-map .map svg { flex: none; width: 100%; height: 340px; margin: 0; } .m-flow { height: 300px; display: flex; margin-bottom: 18px; } .m-flow text { font-size: 12px; }
   :is(.m-map, .m-stack) .map-legend { position: static; display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0; background: none; box-shadow: none; border: 0; font-size: 12px; } :is(.m-map, .m-stack) .map-unit { width: 100%; } .m-map + .m-hint { margin-top: 12px; }
-  .m-map .map text { font-size: 36px; } .m-map .map tspan { font-size: 30px; } .m-map .map-key { position: static; width: auto; padding: 0; background: none; box-shadow: none; }
-  .m-app .m-map .map-key .key-scale { display: flex; flex-flow: row wrap; gap: 4px 14px; margin-top: 6px; }
+  .m-map .map text { font-size: 36px; } .m-map .map tspan { font-size: 30px; }
 
   /* Records */
   .m-list { font-size: 14px; } .m-list li { border-top: 1px solid var(--hairline); } .m-list li button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; width: 100%; min-height: 60px; padding: 10px 0; border-radius: 10px; transition: transform .25s cubic-bezier(.22, 1, .36, 1), background .2s; text-align: left; font-variant-numeric: tabular-nums; } .m-list li button:active { background: var(--muted-bg); transform: scale(.98); }

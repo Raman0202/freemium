@@ -27,16 +27,24 @@ export function useAccount() {
   return { account, level: account?.level ?? 1, save }
 }
 
-/** Id of the full view to show, opened by the link #/section/id or by the setter. */
-export function useLinkedView() {
+/** Level 2 opens a full view as a page of its own, at #/section/id. Phones and Level 1 open it in a dialog over the section. */
+export function useFullPage() {
+  const phone = usePhone(), { level } = useAccount()
+  return !phone && level === 2
+}
+
+/** Id of the full view to show, opened by the link #/section/id or by the setter. With `page`, the address keeps the id for as long as the view is open. */
+export function useLinkedView(page = false) {
   const [, section, linked] = useHash().split('/')
+  const [own] = useState(section)
   const [open, setOpen] = useState<string | null>(null)
   useEffect(() => {
-    if (!linked || section === 'login' || section === 'unlock') return // leaving for the login page: the rest of its address is where to come back to
+    if (page || !linked || section !== own) return // leaving this page: the rest of the address is for the next one
     history.replaceState(null, '', `#/${section}`) // the link did its job; Back should not reopen it
     setOpen(linked)
-  }, [section, linked])
-  return [open, setOpen] as const
+  }, [page, own, section, linked])
+  const go = useCallback((id: string | null) => { location.hash = id ? `#/${own}/${id}` : `#/${own}` }, [own])
+  return page ? [section === own && linked ? linked : null, go] as const : [open, setOpen] as const
 }
 
 const everySecond = (cb: () => void) => { const t = setInterval(cb, 1000); return () => clearInterval(t) }

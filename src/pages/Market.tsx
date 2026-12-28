@@ -1,148 +1,160 @@
-import { useState } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, Building2, ChartPie, Coins, Gavel, IndianRupee, MapPin, Scale, TrendingDown, TrendingUp, Trophy, Users, Zap } from 'lucide-react'
-import { BuyersSellers, C, FlowChart, MarketTable, Overview, PageBody, Panel, Segmented, ShareMap, TablePanel } from '../components/index.ts'
+import { lazy, Suspense, useState } from 'react'
+import { ArrowLeftRight, ArrowUpToLine, CalendarClock, ChartPie, Clock3, Coins, Gavel, IndianRupee, Link2, Route, Scale, ShoppingCart, Trophy, Zap } from 'lucide-react'
+import { Badge, C, Chart, Facts, FlowChart, FlowMap, InDialogHeader, Legend, MetricStrip, Overview, PLATFORM_COLOR, PlatformTag, RouteList, Segmented, Select, type Metric } from '../components/index.ts'
 import * as d from '../data/index.ts'
+import * as m from '../data/market.ts'
 import { fmt, fmtSigned, sum } from '../lib/format.ts'
+import { usePhone } from '../lib/hooks.ts'
+import { SECTIONS } from '../nav.ts'
+import { MAP_REGIONS } from './Atlas.tsx'
+import { MARKET_COLOR } from './Price.tsx'
 
-export const EX_COLOR = { IEX: C[0], PXIL: C[1], HPX: C[2] }
-type Ex = (typeof d.EXCHANGES)[number]
-export const weighted = (rows: { cleared: number; price: number }[]) => sum(rows.map((r) => r.cleared * r.price)) / sum(rows.map((r) => r.cleared))
-export const RANKED = d.traders.toSorted((a, b) => b.volume - a.volume)
-export const REGION_NET = d.REGIONS.map((r) => {
-  const areas = d.bidAreas.filter((x) => x.region === r), buy = sum(areas.map((x) => x.buy)), sell = sum(areas.map((x) => x.sell))
-  return { label: d.REGION_NAME[r], net: sell - buy }
-}).sort((a, b) => b.net - a.net)
-
-/** Volume by market, or by each product. `only` shows a single exchange. */
-function MarketVolumes({ by, only }: { by: 'market' | 'product'; only?: Ex }) {
-  const shown = only ? [only] : [...d.EXCHANGES]
-  const rows = [...Map.groupBy(d.products, (r) => r[by])].map(([key, rs]) => {
-    const codes = [...new Set(rs.map((r) => r.product))]
-    return { label: key, code: by === 'product' ? rs[0].market : codes.length > 1 ? `${codes.length} products` : codes[0], values: shown.map((e) => sum(rs.filter((r) => r.exchange === e).map((r) => r.cleared))) }
-  })
-  return <MarketTable first="Cleared volume, MU" rows={rows} exchanges={shown.map((e) => ({ name: e, color: EX_COLOR[e] }))} />
-}
-const TraderShares = () => <ShareMap name="% of traded volume" top={5} items={RANKED.map((t) => ({ label: t.trader, value: t.share }))} />
-function EntitySides({ rows }: { rows: typeof d.entities }) {
-  const side = (sign: 1 | -1) => rows.filter((e) => e.net * sign > 0).map((e) => ({ label: e.entity, note: e.state, value: e.net * sign })).sort((a, b) => b.value - a.value).slice(0, 5)
-  return <BuyersSellers unit="MU" buyers={side(-1)} sellers={side(1)} />
-}
+/** Energy sold from region to region, on the home page. */
 export const RegionFlows = () => <FlowChart unit="MU" left="Seller region" right="Buyer region" nodes={[...d.REGIONS, 'Exchange']} neutral="Exchange" flows={d.regionFlows} />
 
-export function Products() {
-  const [ex, setEx] = useState<Ex | 'All'>('All')
-  const rows = ex === 'All' ? d.products : d.products.filter((p) => p.exchange === ex)
-  const cleared = sum(rows.map((r) => r.cleared))
-  const top = rows.reduce((a, b) => (b.cleared > a.cleared ? b : a))
+export const SOURCE = 'GNAi Power Markets'
+const rupee = (v: number, digits = 0) => `₹${fmt(v, digits)}`
+const mw = (v: number) => fmt(v, Number.isInteger(v) ? 0 : 1)
+const priceOf = (a: m.Auction) => (a.price === null ? null : a.price === a.priceTo ? fmt(a.price, 2) : `${fmt(a.price, 2)}–${fmt(a.priceTo, 2)}`)
+const when = (date: string) => `${+date.slice(8, 10)} ${new Date(date.slice(0, 10)).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}, ${date.slice(11)}`
+
+/* ---------- Key figures ---------- */
+export const CURVE_COLOR = { ...MARKET_COLOR, GDAM: C[3] }
+const auctionRow = (a: m.Auction) => ({ tag: a.platform, label: a.buyer, note: a.no, value: mw(a.allocated!), unit: 'MW', sub: a.price === null ? a.status : `₹${priceOf(a)}/kWh` })
+const allocated = (rows: m.Auction[]) => sum(rows.map((a) => a.allocated ?? 0))
+export const METRICS: Omit<Metric, 'onMore'>[] = [
+  ...(['DAM', 'RTM', 'GDAM'] as const).map((k) => ({
+    tag: k as string, color: CURVE_COLOR[k], figures: [{ label: 'Price (MCP)', value: rupee(m.clearing[k].price), unit: '/MWh' }, { label: 'Volume', value: fmt(m.clearing[k].volume), unit: 'MU' }], title: `${k} clearing price`, period: m.PERIOD, head: ['Exchange', 'MCP and cleared volume'] as [string, string],
+    rows: m.clearing[k].exchanges.map((e) => ({ tag: e.exchange, label: '', value: e.price === null ? 'No clearing' : rupee(e.price), unit: e.price === null ? undefined : '/MWh', sub: e.price === null ? undefined : `${fmt(e.volume, e.volume < 10 ? 2 : 0)} MU` })), more: 'View Power Exchange',
+  })),
+  ...([['ra', 'RA', C[0]], ['deep', 'DEEP', C[4]]] as const).map(([k, tag, color]) => {
+    const { rows, period } = m.newResults[k]
+    return { tag, color, figures: [{ label: 'New results', value: fmt(rows.length) }, { label: 'Allocated', value: fmt(allocated(rows)), unit: 'MW' }], title: `New ${tag} results`, period, head: ['Auction', 'Allocated'] as [string, string], rows: rows.slice(0, 8).map(auctionRow), more: 'View all auction results' }
+  }),
+]
+const VIEW_OF = ['exchange', 'exchange', 'exchange', 'auctions', 'auctions']
+
+/* ---------- Power exchange ---------- */
+export const ZONES = [{ from: '06:00', to: '09:45', name: 'Morning', color: '#D64545' }, { from: '10:00', to: '17:45', name: 'Solar', color: '#B7791F' }, { from: '18:00', to: '21:45', name: 'Evening', color: '#C8642B' }]
+export const PriceCurves = () => (
+  <Chart label="Average DAM, RTM and GDAM price by time of day" data={m.exchangeBlocks} x="time" unit="₹/MWh" domain={[0, 12000]} ticks={[0, 4000, 8000, 12000]} zones={ZONES} refY={{ y: m.exchange.ceiling, label: `Ceiling ${rupee(m.exchange.ceiling)}` }}
+    series={[{ key: 'DAM', name: 'DAM', color: MARKET_COLOR.DAM }, { key: 'RTM', name: 'RTM', color: MARKET_COLOR.RTM }, { key: 'GDAM', name: 'GDAM', color: CURVE_COLOR.GDAM }]} />
+)
+export const EXCHANGE_FACTS = [
+  { icon: ArrowUpToLine, label: 'DAM ceiling blocks', value: fmt(m.exchange.ceilingBlocks), unit: `of ${m.exchange.blocks}`, help: `DAM blocks that cleared at the ${rupee(m.exchange.ceiling)}/MWh ceiling` },
+  { icon: Clock3, label: 'Cheapest 4 hours', value: m.exchange.cheapest, help: `DAM averages ${rupee(m.exchange.cheapestPrice)}/MWh` },
+  { icon: ShoppingCart, label: 'DAM buy bids', value: `${fmt(m.exchange.buyBids / m.exchange.sellBids, 2)}×`, unit: 'sell bids', help: `${fmt(m.exchange.buyBids)} MU of buy bids, ${fmt(m.exchange.sellBids)} MU of sell bids` },
+]
+/* ---------- Power flow ---------- */
+const HUBS = m.regionTrade.map((r) => ({ id: r.region, gross: r.sold + r.bought, net: r.bought - r.sold, exchange: r.exchange }))
+export const TOP_BUYER = HUBS.reduce((a, b) => (b.net > a.net ? b : a))
+const crossing = `${fmt((m.flow.interRegional / m.flow.bilateral) * 100, 1)}%`
+export const FlowPanel = () => (
+  <div className="flow-panel">
+    <FlowMap hubs={HUBS} routes={m.corridors} regions={MAP_REGIONS} />
+    <div>
+      <p><span>Bilateral flow</span><b>{fmt(m.flow.bilateral)}</b> MU<small>{crossing} crosses regions</small></p>
+      <h3>Largest routes<small>MU</small></h3>
+      <RouteList routes={m.corridors.slice(0, 5)} regions={MAP_REGIONS} />
+    </div>
+  </div>
+)
+export const FLOW_FACTS = [
+  { icon: ArrowLeftRight, label: 'Between regions', value: fmt(m.flow.interRegional), unit: 'MU', help: 'Bilateral energy scheduled between different grid regions' },
+  { icon: Scale, label: 'Exchange trades', value: fmt(m.flow.exchangeLegs), unit: 'MU', help: 'Sold to and bought from IEX, PXIL and HPX by open access parties' },
+  { icon: Trophy, label: 'Largest net buyer', value: TOP_BUYER.id, unit: `${fmtSigned(TOP_BUYER.net, 0)} MU`, help: 'Bought minus sold, exchange trades included' },
+  { icon: Route, label: 'State routes', value: fmt(m.flow.stateRoutes), help: 'Seller state to buyer state routes with bilateral schedules' },
+]
+/* ---------- Reverse auctions ---------- */
+export const ALLOCATED = allocated(m.auctionResults), REQUIRED = sum(m.auctionResults.map((a) => a.required))
+export const BY_PLATFORM = m.PLATFORMS.map((name) => { const rows = m.auctionResults.filter((a) => a.platform === name); return { name, allocated: allocated(rows), auctions: m.auctions.filter((a) => a.platform === name).length, fill: (allocated(rows) / sum(rows.map((a) => a.required))) * 100, price: m.auctionPrice[name] } })
+export const AuctionPanel = () => (
+  <div className="auctions">
+    <ul>{BY_PLATFORM.map((p) => (
+      <li key={p.name} title={`${p.name}: ${fmt(p.fill, 1)}% of the MW asked for was allocated`}><PlatformTag name={p.name} /><b>{fmt(p.fill)}%</b><div aria-hidden><i style={{ width: `${p.fill}%`, background: PLATFORM_COLOR[p.name] }} /></div><small>₹{fmt(p.price, 2)}/kWh</small></li>
+    ))}</ul>
+    <div className="chart">
+      <table className="market-table">
+        <thead><tr><th>Latest results</th><th>Allocated, MW</th><th>₹/kWh</th><th>Status</th></tr></thead>
+        <tbody>{m.auctionResults.slice(0, 5).map((a) => (
+          <tr key={a.platform + a.no}><th scope="row"><PlatformTag name={a.platform} />{a.buyer}<em>{when(a.date)}</em></th><td><b>{mw(a.allocated!)}</b> of {fmt(a.required)}</td><td>{priceOf(a) ?? '—'}</td><td><Badge>{a.status}</Badge></td></tr>
+        ))}</tbody>
+      </table>
+    </div>
+  </div>
+)
+export const AUCTION_FACTS = [
+  { icon: Gavel, label: 'Since 23 Nov', value: fmt(m.auctions.length), unit: 'auctions', help: m.AUCTION_PERIOD },
+  { icon: Zap, label: 'Allocated', value: fmt(ALLOCATED), unit: 'MW' },
+  { icon: ChartPie, label: 'Fill rate', value: `${fmt((ALLOCATED / REQUIRED) * 100, 1)}%`, help: `Allocated out of ${fmt(REQUIRED)} MW asked for in auctions with a result` },
+  { icon: IndianRupee, label: 'Average price', value: rupee(m.auctionPrice.All, 2), unit: '/kWh', help: 'Accepted price weighted by allocated MW' },
+  { icon: CalendarClock, label: 'Upcoming', value: fmt(m.auctionNotices.length), unit: 'notices', help: 'Exchange auctions with no decision yet' },
+]
+/* ---------- Traders ---------- */
+export const PRODUCT_COLOR: Record<string, string> = { 'Long Term': C[0], DAM: MARKET_COLOR.DAM, RTM: MARKET_COLOR.RTM, 'Short Term': '#73A1A8', 'Intra State': '#C2557A', TAM: '#8B6FC0', OTC: '#8A6A4F', Other: '#CBD5E1' }
+const TOP8 = m.licensees.slice(0, 8)
+export const TraderPanel = () => (
+  <div className="traders">
+    <div className="chart">
+      <table className="market-table">
+        <thead><tr><th>Trader</th><th>Volume by product</th><th>Share</th><th>MU</th><th>Sale, ₹/kWh</th><th>Margin, ₹/kWh</th></tr></thead>
+        <tbody>{TOP8.map((t) => (
+          <tr key={t.trader}>
+            <th scope="row">{t.trader}</th>
+            <td><div className="mixbar" role="img" aria-label={t.mix.map(([p, v]) => `${p} ${fmt(v)} MU`).join(', ')}>{t.mix.map(([p, v]) => <i key={p} title={`${p}: ${fmt(v)} MU`} style={{ width: `${(v / TOP8[0].volume) * 100}%`, background: PRODUCT_COLOR[p] }} />)}</div></td>
+            <td>{fmt(t.share, 1)}%</td><td><b>{fmt(t.volume)}</b></td><td>{fmt(t.price, 2)}</td><td>{fmt(t.margin, 3)}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+    <Legend series={Object.entries(PRODUCT_COLOR).filter(([p]) => TOP8.some((t) => t.mix.some((x) => x[0] === p))).map(([name, color]) => ({ name, color, type: 'bar' }))} />
+  </div>
+)
+export const TRADER_FACTS = [
+  { icon: Zap, label: 'Volume, 12 months', value: fmt(m.traderTotals.volume), unit: 'MU', help: m.TRADER_PERIOD },
+  { icon: IndianRupee, label: 'Average sale price', value: rupee(m.traderTotals.price, 2), unit: '/kWh', help: 'Weighted by volume, filed on 57% of it' },
+  { icon: ChartPie, label: 'Exchange share', value: `${fmt(m.traderTotals.exchangeShare, 1)}%`, help: 'Volume traded on the power exchanges' },
+  { icon: Coins, label: 'Margin earned', value: rupee(m.traderTotals.marginEarned), unit: 'crore', help: `Average ₹${fmt(m.traderTotals.margin, 3)}/kWh, filed on 72% of the volume` },
+]
+/* ---------- Full view: three tabs, each with its pages ---------- */
+const TABS = [
+  { value: 'access', label: 'Open Access', icon: ArrowLeftRight, pages: [['summary', 'Summary'], ['sellers', 'Sellers'], ['buyers', 'Buyers'], ['flow', 'Power Flow'], ['blocks', 'Time Blocks'], ['schedules', 'Schedules']] },
+  { value: 'markets', label: 'Markets', icon: Zap, pages: [['exchange', 'Power Exchange'], ['auctions', 'Reverse Auctions'], ['traders', 'Traders'], ['utilities', 'Utilities']] },
+  { value: 'tracker', label: 'Deal Tracker', icon: Link2, pages: [['journey', 'Journey'], ['deals', 'Deals'], ['exceptions', 'Exceptions'], ['routes', 'Routes']] },
+]
+const tabOf = (id: string) => TABS.find((t) => t.pages.some(([p]) => p === id))!
+const show = (id: string) => { location.hash = `#/market/${id}` }
+const View = lazy(() => import('./MarketFull.tsx'))
+/** One page of the full view, under a switch between the pages of its tab. Phones choose from all pages at once. */
+export function MarketFull({ open }: { open: string }) {
+  const phone = usePhone()
+  const [picked, setPicked] = useState(open)
+  const id = phone ? picked : open
   return (
-    <PageBody
-      filtersInHeader
-      filters={<Segmented label="Power exchange" value={ex} onChange={setEx} options={[{ value: 'All', label: 'All markets' }, ...d.EXCHANGES.map((e) => ({ value: e, label: e }))]} />}
-      kpis={[
-        { icon: Zap, label: 'Cleared volume', value: fmt(cleared, 1), unit: 'MU' },
-        { icon: IndianRupee, label: 'Weighted average price', value: fmt(weighted(rows), 2), unit: '₹/kWh' },
-        { icon: Gavel, label: 'Purchase bids', value: fmt(sum(rows.map((r) => r.buy)), 1), unit: 'MU' },
-        { icon: Trophy, label: 'Highest volume product', value: top.product, sub: `${fmt(top.cleared, 1)} MU on ${top.exchange}` },
-      ]}
-      panes={[
-        { id: 'chart', label: 'Volume', node: <Panel title="Product-wise cleared volume"><MarketVolumes by="product" only={ex === 'All' ? undefined : ex} /></Panel> },
-        { id: 'table', label: 'Products', node: (
-          <TablePanel title="Products" rows={rows} initialSort={{ key: 'cleared', dir: -1 }} columns={[
-            { key: 'product', label: 'Product' }, { key: 'market', label: 'Market' }, { key: 'exchange', label: 'Exchange', kind: 'mono' }, { key: 'buy', label: 'Purchase bid', unit: 'MU', kind: 'num', digits: 2 }, { key: 'sell', label: 'Sell bid', unit: 'MU', kind: 'num', digits: 2 }, { key: 'cleared', label: 'Cleared volume', unit: 'MU', kind: 'num', digits: 2 }, { key: 'price', label: 'Price', unit: '₹/kWh', kind: 'num', digits: 2 },
-          ]} />
-        ) },
-      ]}
-    />
+    <>
+      {phone ? <div className="filters"><Select label="Page" value={id} onChange={setPicked} options={TABS.flatMap((t) => t.pages.map(([value, label]) => ({ value, label: `${t.label}: ${label}` })))} /></div>
+        : <InDialogHeader><Segmented label="Pages" value={id} onChange={show} options={tabOf(id).pages.map(([value, label]) => ({ value, label }))} /></InDialogHeader>}
+      <Suspense fallback={<p className="empty">Loading…</p>}><View key={id} id={id} /></Suspense>
+    </>
   )
 }
-
-export function Traders() {
-  const total = sum(RANKED.map((t) => t.volume))
-  return (
-    <PageBody
-      kpis={[
-        { icon: Zap, label: 'Traded volume', value: fmt(total), unit: 'MU' },
-        { icon: Users, label: 'Trading licensees', value: fmt(RANKED.length) },
-        { icon: ChartPie, label: 'Share of top 5', value: fmt(sum(RANKED.slice(0, 5).map((t) => t.share)), 1), unit: '%' },
-        { icon: Coins, label: 'Average trading margin', value: fmt(sum(RANKED.map((t) => t.margin * t.volume)) / total, 2), unit: 'paise/kWh' },
-      ]}
-      panes={[
-        { id: 'share', label: 'Market share', node: <Panel title="Market share"><TraderShares /></Panel> },
-        { id: 'table', label: 'Licensees', node: (
-          <TablePanel title="Trading licensees" rows={d.traders} initialSort={{ key: 'volume', dir: -1 }} columns={[
-            { key: 'trader', label: 'Trader' }, { key: 'category', label: 'Licence' }, { key: 'volume', label: 'Volume', unit: 'MU', kind: 'num', digits: 1 }, { key: 'share', label: 'Share', unit: '%', kind: 'num', digits: 1 }, { key: 'price', label: 'Sale price', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'margin', label: 'Margin', unit: 'paise/kWh', kind: 'num', digits: 2 }, { key: 'change', label: 'Change', unit: '% vs previous day', kind: 'signed' },
-          ]} />
-        ) },
-      ]}
-    />
-  )
-}
-
-export function Entities() {
-  const [side, setSide] = useState<'all' | 'buy' | 'sell'>('all')
-  const rows = d.entities.filter((e) => side === 'all' || (side === 'buy' ? e.net < 0 : e.net > 0))
-  return (
-    <PageBody
-      filtersInHeader
-      filters={<Segmented label="Position" value={side} onChange={setSide} options={[{ value: 'all', label: 'All entities' }, { value: 'buy', label: 'Net buyers' }, { value: 'sell', label: 'Net sellers' }]} />}
-      kpis={[
-        { icon: Building2, label: 'Entities', value: fmt(rows.length) },
-        { icon: ArrowDownToLine, label: 'Purchase', value: fmt(sum(rows.map((r) => r.buy ?? 0)), 1), unit: 'MU' },
-        { icon: ArrowUpFromLine, label: 'Sale', value: fmt(sum(rows.map((r) => r.sell ?? 0)), 1), unit: 'MU' },
-        { icon: Scale, label: 'Net position', value: fmtSigned(sum(rows.map((r) => r.net))), unit: 'MU', sub: 'Sale minus purchase' },
-      ]}
-      panes={[
-        { id: 'chart', label: 'Net position', node: <Panel title="Top net buyers and net sellers"><EntitySides rows={rows} /></Panel> },
-        { id: 'table', label: 'Entities', node: (
-          <TablePanel title="Entities" rows={rows} initialSort={{ key: 'buy', dir: -1 }} columns={[
-            { key: 'entity', label: 'Entity' }, { key: 'type', label: 'Type' }, { key: 'state', label: 'State' }, { key: 'buy', label: 'Purchase', unit: 'MU', kind: 'num', digits: 1 }, { key: 'sell', label: 'Sale', unit: 'MU', kind: 'num', digits: 1 }, { key: 'net', label: 'Net', unit: 'MU', kind: 'signed' }, { key: 'price', label: 'Average price', unit: '₹/kWh', kind: 'num', digits: 2 },
-          ]} />
-        ) },
-      ]}
-    />
-  )
-}
-
-export function RegionMarket() {
-  const rows = d.bidAreas
-  const p = rows.toSorted((a, b) => b.price - a.price)
-  return (
-    <PageBody
-      kpis={[
-        { icon: MapPin, label: 'Bid areas', value: fmt(rows.length) },
-        { icon: TrendingUp, label: 'Highest ACP', value: fmt(p[0].price, 2), unit: '₹/kWh', sub: p[0].area },
-        { icon: TrendingDown, label: 'Lowest ACP', value: fmt(p.at(-1)!.price, 2), unit: '₹/kWh', sub: p.at(-1)!.area },
-        { icon: Trophy, label: 'Highest net sale', value: REGION_NET[0].label, sub: `${fmtSigned(REGION_NET[0].net)} MU` },
-      ]}
-      panes={[
-        { id: 'chart', label: 'Flows', node: <Panel title="Region to Region" unit="MU"><RegionFlows /></Panel> },
-        { id: 'table', label: 'Bid areas', node: (
-          <TablePanel title="Bid areas" rows={rows} initialSort={{ key: 'area', dir: 1 }} columns={[
-            { key: 'area', label: 'Bid area' }, { key: 'regionName', label: 'Region' }, { key: 'buy', label: 'Purchase', unit: 'MU', kind: 'num', digits: 1 }, { key: 'sell', label: 'Sale', unit: 'MU', kind: 'num', digits: 1 }, { key: 'net', label: 'Net', unit: 'MU', kind: 'signed' }, { key: 'price', label: 'Area clearing price (ACP)', unit: '₹/kWh', kind: 'num', digits: 2 },
-          ]} />
-        ) },
-      ]}
-    />
-  )
+const FULL = {
+  titleOf: (id: string) => SECTIONS.find((s) => s.id === 'market')!.views.find((v) => v.id === id)?.label,
+  View: MarketFull,
+  tabs: (open: string) => <Segmented variant="bar" label="Tabs" value={tabOf(open).value} onChange={(t) => show(TABS.find((x) => x.value === t)!.pages[0][0])} options={TABS} />,
 }
 
 export function MarketMonitoring() {
-  const top = d.bidAreas.reduce((a, b) => (b.price > a.price ? b : a))
   return (
     <Overview
-      kpis={[
-        { icon: Zap, label: 'Cleared volume', value: fmt(sum(d.products.map((r) => r.cleared)), 1), unit: 'MU' },
-        { icon: IndianRupee, label: 'Weighted average price', value: fmt(weighted(d.products), 2), unit: '₹/kWh' },
-        { icon: Users, label: 'Volume traded by licensees', value: fmt(sum(RANKED.map((t) => t.volume))), unit: 'MU', sub: `${RANKED.length} traders` },
-        { icon: Building2, label: 'Entities', value: fmt(d.entities.length), sub: 'buyers and sellers' },
-        { icon: TrendingUp, label: 'Highest ACP', value: fmt(top.price, 2), unit: '₹/kWh', sub: top.area },
-      ]}
-      columns="1fr 1fr" areas={['products traders', 'entities region']}
+      kpis={<MetricStrip period={m.PERIOD} items={METRICS.map((x, i) => ({ ...x, onMore: () => { location.hash = `#/market/${VIEW_OF[i]}` } }))} />}
+      full={FULL}
+      columns="1fr 1fr" areas={['exchange flow', 'auctions traders']}
       panels={[
-        { id: 'products', title: 'All Products and Markets', node: <MarketVolumes by="market" />, View: Products },
-        { id: 'traders', title: 'Traders', node: <TraderShares />, View: Traders },
-        { id: 'entities', title: 'Entities', node: <EntitySides rows={d.entities} />, View: Entities },
-        { id: 'region', title: 'Region to Region', unit: 'MU', node: <RegionFlows />, View: RegionMarket },
+        { id: 'exchange', title: 'Power Exchange', node: <><PriceCurves /><Facts items={EXCHANGE_FACTS} /></> },
+        { id: 'flow', title: 'Power Flow', node: <><FlowPanel /><Facts items={FLOW_FACTS} /></> },
+        { id: 'auctions', title: 'Reverse Auctions', node: <><AuctionPanel /><Facts items={AUCTION_FACTS} /></> },
+        { id: 'traders', title: 'Traders', node: <><TraderPanel /><Facts items={TRADER_FACTS} /></> },
       ]}
     />
   )

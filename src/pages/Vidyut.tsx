@@ -27,6 +27,9 @@ const CHATS: Chat[] = [
 ]
 const REPLY = 'This is a design preview. Vidyut AI is not connected yet, so there is no answer to show.'
 
+/** Question typed in the bar on another page. The chat page opens with it. */
+let asked = ''
+
 function Greeting({ name }: { name: string }) {
   const hour = Number(new Date(useNow()).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }))
   return <h2>Good {hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, <span>{name}</span></h2>
@@ -37,8 +40,8 @@ export function Vidyut({ account }: { account: { initials: string; name: string 
   const [topic, setTopic] = useLinkedView()
   const [side, setSide] = useState(!phone)
   const [dark, setDark] = useState(false)
-  const [chats, setChats] = useState(CHATS)
-  const [at, setAt] = useState<number | 'scheduled' | null>(null)
+  const [chats, setChats] = useState(() => (asked ? [{ id: CHATS.length + 1, when: 'Today', questions: [asked] }, ...CHATS] : CHATS))
+  const [at, setAt] = useState<number | 'scheduled' | null>(() => (asked ? CHATS.length + 1 : null))
   const [find, setFind] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [file, setFile] = useState('')
@@ -49,6 +52,7 @@ export function Vidyut({ account }: { account: { initials: string; name: string 
   const chat = chats.find((c) => c.id === at)
   const shown = chats.filter((c) => c.questions[0].toLowerCase().includes((find ?? '').trim().toLowerCase()))
 
+  useEffect(() => { asked = '' }, [])
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [chat])
 
   const clearFile = () => { setFile(''); if (picker.current) picker.current.value = '' }
@@ -129,8 +133,22 @@ export function Vidyut({ account }: { account: { initials: string; name: string 
   )
 }
 
-/** Round button in the bottom right corner that opens Vidyut AI from any page. */
-export const VidyutButton = () => <a className="v-fab" href="#/vidyut" aria-label="Open Vidyut AI" title="Vidyut AI"><Zap size={24} aria-hidden /></a>
+/** Round button in the bottom right corner that opens Vidyut AI from any page. As a `bar` it widens to take a question. */
+export function VidyutButton({ bar }: { bar: boolean }) {
+  const [text, setText] = useState('')
+  const ask = (e: FormEvent) => {
+    e.preventDefault()
+    asked = bar ? text.trim() : ''
+    location.hash = '#/vidyut'
+  }
+  const label = bar && text.trim() ? 'Ask VidyutAI' : 'Open Vidyut AI'
+  return (
+    <form className={bar ? 'v-fab bar' : 'v-fab'} onSubmit={ask}>
+      <input value={text} inert={!bar} placeholder="Ask VidyutAI" aria-label="Ask VidyutAI" autoComplete="off" onChange={(e) => setText(e.target.value)} />
+      <button type="submit" aria-label={label} title={label}><Zap size={20} aria-hidden /></button>
+    </form>
+  )
+}
 
 /** Vidyut AI on the landing page: its topics as links. */
 export const VidyutPreview = () => (

@@ -292,7 +292,7 @@ export const bills = BILLS.map((b, i) => {
 })
 export type Bill = (typeof bills)[number]
 
-/* ---------- Power Atlas: one row per state and UT on the map ---------- */
+/* ---------- All India Demand Supply: one row per state and UT on the map ---------- */
 const EXTRA_REGION: Record<string, Region> = { Ladakh: 'NR', 'Dadra and Nagar Haveli and Daman and Diu': 'WR' }
 const total = <R extends { state: string }>(rows: R[], state: string, v: (r: R) => number | null) => sum(rows.filter((r) => r.state === state).map((r) => v(r) ?? 0)) || null
 const coalStates = coalBy('state')
@@ -305,7 +305,7 @@ export const atlas = Object.keys(STATE_PATHS).map((state) => {
 })
 export type AtlasRow = (typeof atlas)[number]
 
-/* ---------- Power Atlas: everything for one 15-minute block (0-95) ---------- */
+/* ---------- All India Demand Supply: everything for one 15-minute block (0-95) ---------- */
 /** Average MW cleared over a day, from the daily volumes in MU. */
 const clearedMW = (match: (product: string, market: string) => boolean) => (sum(PRODUCTS.filter(([p, m]) => match(p, m)).map((p) => p[2])) * 1000) / 24
 export function blockSnapshot(b: number) {

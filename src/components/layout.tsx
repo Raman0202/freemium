@@ -20,7 +20,7 @@ export type Pane = { id: string; label: string; node: ReactNode }
  * When the screen is too small for that, panes become a toggle, so the page never scrolls.
  * Phones get PhoneBody instead: one scrolling column.
  */
-export function PageBody({ filters, filtersInHeader, filtersBelow, kpis, kpiRows, panes, columns = '5fr 7fr' }: { filters?: ReactNode; /** Put the filters beside the dialog title where there is room. */ filtersInHeader?: boolean; /** Put the filters under the key figures. */ filtersBelow?: boolean; kpis: Kpi[]; /** 2 puts each figure's note under its value. */ kpiRows?: 1 | 2; panes: Pane[]; columns?: string }) {
+export function PageBody({ filters, filtersInHeader, filtersBelow, kpis, kpiRows, top, panes, columns = '5fr 7fr' }: { filters?: ReactNode; /** Put the filters beside the dialog title where there is room. */ filtersInHeader?: boolean; /** Put the filters under the key figures. */ filtersBelow?: boolean; kpis: Kpi[]; /** 2 puts each figure's note under its value. */ kpiRows?: 1 | 2; /** Under the key figures, over the panes. */ top?: ReactNode; panes: Pane[]; columns?: string }) {
   const compact = useCompact()
   const phone = usePhone()
   const [active, setActive] = useState(panes[0].id)
@@ -29,7 +29,7 @@ export function PageBody({ filters, filtersInHeader, filtersBelow, kpis, kpiRows
   const tools = useContext(DialogTools)
   const inHeader = filtersInHeader && !compact
   if (phone) return <PhoneBody filters={filters} filtersBelow={filtersBelow} kpis={kpis} panes={panes} />
-  const figures = <KpiStrip items={kpis} twoRows={kpiRows === 2} />
+  const figures = kpis.length > 0 && <KpiStrip items={kpis} twoRows={kpiRows === 2} />
   return (
     <>
       {inHeader && tools && createPortal(filters, tools)}
@@ -41,6 +41,7 @@ export function PageBody({ filters, filtersInHeader, filtersBelow, kpis, kpiRows
         </div>
       )}
       {!filtersBelow && figures}
+      {top}
       <div className="panes" style={{ gridTemplateColumns: compact || panes.length === 1 ? 'minmax(0,1fr)' : columns.replace(/(\S+fr)/g, 'minmax(0,$1)') }}>
         {compact ? <div key={current.id} className="pane">{current.node}</div> : panes.map((p) => <div key={p.id} className="pane">{p.node}</div>)}
       </div>
