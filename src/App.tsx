@@ -1,13 +1,14 @@
-import { Fragment, useEffect, useState, type JSX, type KeyboardEvent } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useState, type JSX } from 'react'
 import { CalendarDays, Clock3, Bell, House, Lock, Search, X } from 'lucide-react'
-import { Badge, Button, Dialog, DialogTools, Enterprise, IconButton, Logo, Segmented } from './components/index.ts'
+import { Badge, Button, Dialog, DialogTools, IconButton, Logo, Segmented } from './components/index.ts'
 import { coalPlants, prices } from './data/index.ts'
 import { initialsOf } from './lib/account.ts'
 import { blockAt, blockTime, fmt } from './lib/format.ts'
 import { useAccount, useFullPage, useHash, useNow, usePhone } from './lib/hooks.ts'
+import { aimAt, type Target } from './lib/target.ts'
 import { SCREENS } from './mobile/screens.tsx'
 import { PhoneShell } from './mobile/Shell.tsx'
-import { ENTERPRISE, GROUPS, linksOf, pathOf, SECTIONS, TABS } from './nav.ts'
+import { ENTERPRISE, GROUPS, pathOf, SECTIONS, TABS } from './nav.ts'
 import { Access } from './pages/Access.tsx'
 import { PowerAtlas } from './pages/Atlas.tsx'
 import { Bess } from './pages/Bess.tsx'
@@ -18,6 +19,9 @@ import { Landing } from './pages/Landing.tsx'
 import { MarketMonitoring } from './pages/Market.tsx'
 import { PriceForecast } from './pages/Price.tsx'
 import { Vidyut, VidyutButton } from './pages/Vidyut.tsx'
+
+const loadSearch = () => import('./components/SearchPalette.tsx')
+const SearchPalette = lazy(loadSearch)
 
 const PAGES: Record<string, () => JSX.Element> = { atlas: PowerAtlas, price: PriceForecast, market: MarketMonitoring, bess: Bess, ies: Ies, billing: Billing, epm: Epm }
 
@@ -31,7 +35,6 @@ function VidyutPage() {
   const name = useAccount().account?.name ?? 'Guest'
   return <Vidyut account={{ name, initials: initialsOf(name) }} />
 }
-const DESTINATIONS = SECTIONS.flatMap((s) => linksOf(s).map((v) => ({ section: s.label, ...v })))
 
 const sectionOf = (hash: string) => SECTIONS.find((s) => s.id === hash.split('/')[1]) ?? SECTIONS[0]
 /** Whether the address asks for one of the section's full views. */
@@ -61,12 +64,14 @@ function Shell() {
   const [tools, setTools] = useState<HTMLElement | null>(null)
   const Page = section.id === 'vidyut' ? VidyutPage : (phone ? SCREENS : PAGES)[section.id]
 
-  const page = section.enterprise ? <Enterprise section={section}><Page /></Enterprise> : <Page />
+  const page = <Page />
 
   useEffect(() => { document.title = `${section.label} · GNAi` }, [section])
   useEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen((o) => o ?? 'search') }
+      // A plain / too, unless something is being typed or a dialog is open.
+      else if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]') && !(e.target as Element).closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); setOpen((o) => o ?? 'search') }
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
@@ -74,7 +79,7 @@ function Shell() {
 
   const goSection = (id: string) => { location.hash = `#/${id}` }
   // Replaces the dialog's own history entry, so Back returns to the previous page and not to the dialog.
-  const goFromDialog = (path: string) => { location.replace(path); setOpen(null) }
+  const goFromDialog = (path: string, target?: Target) => { location.replace(path); setOpen(null); setTimeout(() => aimAt(target ?? null)) }
 
   return (
     <>
@@ -82,18 +87,18 @@ function Shell() {
       <header className="top">
         <a className="brand" href="#/" aria-label="GNAi home"><Logo /></a>
         <nav className="ent" aria-label={ENTERPRISE}>{SECTIONS.filter((s) => s.enterprise).map((s) => <a key={s.id} href={pathOf(s)} aria-current={s === section ? 'page' : undefined} title={`${s.label}: enterprise product, contact sales`}><i><s.icon size={14} aria-hidden /><Lock size={8} strokeWidth={3} aria-label="Locked" /></i>{s.label}</a>)}</nav>
-        <button type="button" className="search-open" onClick={() => setOpen('search')}><Search size={18} aria-hidden /><span>Search demand, price forecast, traders, coal stock…</span><kbd>Ctrl K</kbd></button>
+        <button type="button" className="search-open" onPointerEnter={() => void loadSearch()} onClick={() => setOpen('search')}><Search size={18} aria-hidden /><span>Search pages, plants, traders, auctions…</span><kbd>Ctrl K</kbd></button>
         <IconButton className="bell" label={`Alerts, ${ALERTS.length}`} icon={Bell} onClick={() => setOpen('alerts')}>{ALERTS.length > 0 && <em>{ALERTS.length}</em>}</IconButton>
         {account ? <button type="button" className="avatar" aria-label="Account" title="Account" onClick={() => setOpen('account')}>{initials}</button> : <a className="btn btn-primary login" href={`#/login/${section.id}`}>Login</a>}
       </header>
-      <div className="nav-row">{full ? <><a className="full-tab" href={pathOf(section)} aria-label={`Close, back to ${section.label}`} title="Close full view"><section.icon size={15} aria-hidden /><span>{section.label}</span><i aria-hidden><X size={14} strokeWidth={2.5} /></i></a><div ref={setTools} className="full-tools" /></> : <Segmented variant="bar" label="Sections" value={section.id} onChange={goSection} options={TABS.map((s) => ({ value: s.id, label: s.label, icon: s.icon }))} />}<Clock /></div>
+      <div className="nav-row"><div className="nav-clip"><div key={String(full)} className="nav-bar">{full ? <><a className="full-tab" href={pathOf(section)} aria-label={`Close, back to ${section.label}`} title="Close full view"><section.icon size={15} aria-hidden /><span>{section.label}</span><i aria-hidden><X size={14} strokeWidth={2.5} /></i></a><div ref={setTools} className="full-tools" /></> : <Segmented variant="bar" label="Sections" value={section.id} onChange={goSection} options={TABS.map((s) => ({ value: s.id, label: s.label, icon: s.icon }))} />}</div></div><Clock /></div>
 
       <main key={section.id} className="page" aria-label={section.label}>
         <DialogTools value={full ? tools : null}>{page}</DialogTools>
       </main>
       </div>}
 
-      {open === 'search' && <SearchPalette onClose={() => setOpen(null)} onGo={goFromDialog} />}
+      {open === 'search' && <Suspense fallback={null}><SearchPalette onClose={() => setOpen(null)} onGo={goFromDialog} /></Suspense>}
       {open === 'alerts' && (
         <Dialog title="Alerts" onClose={() => setOpen(null)}>
           <ul className="alerts">{ALERTS.map((a) => <li key={a.text}><button type="button" onClick={() => goFromDialog(a.path)}><span>{a.text}</span><Badge tone={a.status === 'DAM' ? 'warning' : undefined}>{a.status}</Badge></button></li>)}</ul>
@@ -128,34 +133,5 @@ function Clock() {
       <div className="clock-time"><dt><Clock3 size={15} strokeWidth={2} aria-hidden /><span className="sr">Current time</span></dt><dd>{new Date(now).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' })} <small>IST</small></dd></div>
       <div className="clock-block" style={{ backgroundSize: `${((now % 900_000) / 900_000) * 100}% 2px` }}><dt>Block {block + 1}</dt><dd>{blockTime(block)}–{blockTime(block + 1)}</dd></div>
     </dl>
-  )
-}
-
-function SearchPalette({ onClose, onGo }: { onClose: () => void; onGo: (path: string) => void }) {
-  const [q, setQ] = useState('')
-  const [i, setI] = useState(0)
-  const [scope, setScope] = useState('All')
-  const hits = DESTINATIONS.filter((x) => (scope === 'All' || x.section === scope) && `${x.section} ${x.id} ${x.label}`.toLowerCase().includes(q.trim().toLowerCase()))
-  const at = Math.min(i, hits.length - 1)
-  const keys = (e: KeyboardEvent) => {
-    if (e.key === 'Enter' && hits[at]) { e.preventDefault(); onGo(hits[at].path) }
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
-    if (step && hits.length) {
-      e.preventDefault()
-      const next = (at + step + hits.length) % hits.length
-      setI(next)
-      document.getElementById(`hit${next}`)?.scrollIntoView({ block: 'nearest' })
-    }
-  }
-  return (
-    <Dialog bare title="Search" onClose={onClose}>
-      <div className="palette-input"><Search size={18} aria-hidden /><input autoFocus value={q} placeholder="Search pages" onChange={(e) => { setQ(e.target.value); setI(0) }} onKeyDown={keys} role="combobox" aria-expanded aria-controls="hits" aria-activedescendant={hits[at] ? `hit${at}` : undefined} aria-label="Search pages" /></div>
-      <div className="scopes" role="group" aria-label="Filter by section">{['All', ...SECTIONS.map((s) => s.label)].map((s) => <button key={s} type="button" aria-pressed={s === scope} onClick={() => { setScope(s); setI(0) }}>{s}</button>)}</div>
-      <ul id="hits" role="listbox" aria-label="Pages" className="hits">
-        {hits.map((h, n) => <Fragment key={h.path}>{h.section !== hits[n - 1]?.section && <li role="presentation" className="hits-label">{h.section}</li>}<li id={`hit${n}`} role="option" aria-selected={n === at} onClick={() => onGo(h.path)} onPointerMove={() => n !== at && setI(n)}><i aria-hidden><h.icon size={16} /></i><span>{h.label}</span></li></Fragment>)}
-        {!hits.length && <li className="empty">No results found.</li>}
-      </ul>
-      <footer><kbd>↑</kbd><kbd>↓</kbd> Move <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</footer>
-    </Dialog>
   )
 }

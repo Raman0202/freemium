@@ -1,6 +1,7 @@
 export * from './controls.tsx'
 export * from './layout.tsx'
 export * from './DataTable.tsx'
+export * from './Filters.tsx'
 export * from './Dialog.tsx'
 export * from './charts.tsx'
 export * from './FlowChart.tsx'

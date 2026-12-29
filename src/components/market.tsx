@@ -1,55 +1,48 @@
-import { useId, useRef, type CSSProperties } from 'react'
-import { ArrowRight, CalendarDays, ChevronDown, X, type LucideIcon } from 'lucide-react'
-import { ResponsiveContainer, Treemap } from 'recharts'
+import { useId, useRef, useState, type CSSProperties } from 'react'
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, X, type LucideIcon } from 'lucide-react'
 import { MAP_VIEWBOX, STATE_PATHS } from '../data/india-map.ts'
 import { fmt, fmtSigned } from '../lib/format.ts'
 import { C, Legend } from './charts.tsx'
 import { Button, IconButton } from './controls.tsx'
 import { boundsOf, type MapRegion } from './IndiaMap.tsx'
 
-type Tile = { x: number; y: number; width: number; height: number; depth: number; index: number; label: string; value: number; top: number }
-function ShareTile({ x, y, width, height, depth, index, label, value, top }: Partial<Tile>) {
-  if (depth !== 1 || width! < 4 || height! < 4) return null
-  return (
-    <foreignObject x={x! + 1} y={y! + 1} width={width! - 2} height={height! - 2}>
-      <div className={index! < top! ? 'tile lead' : 'tile'} title={`${label}: ${fmt(value!, 1)}%`}>
-        {width! > 34 && height! > 20 && <b>{fmt(value!, 1)}%</b>}
-        {width! > 52 && height! > 52 && <span>{label}</span>}
-      </div>
-    </foreignObject>
-  )
-}
-/** Every share as an area of one rectangle, with the `top` largest picked out. `items` must be sorted, largest first. */
-export function ShareMap({ items, name, top }: { items: { label: string; value: number }[]; name: string; top: number }) {
-  return (
-    <div className="chart">
-      <div className="chart-top"><span>{name}</span><Legend series={[{ name: `Top ${top}`, color: C[0], type: 'bar' }, { name: 'Others', color: '#A6C6CA', type: 'bar' }]} /></div>
-      <div className="chart-plot" role="img" aria-label={`${name}. ${items.map((i) => `${i.label} ${fmt(i.value, 1)}`).join(', ')}`}>
-        <ResponsiveContainer width="100%" height="100%"><Treemap data={items} dataKey="value" nameKey="label" isAnimationActive={false} content={<ShareTile top={top} />} /></ResponsiveContainer>
-      </div>
-    </div>
-  )
-}
-
 export type RegionNet = { id: string; label: string; buy: number; sell: number; net: number; /** Label position in the map's own units. */ at: [number, number] }
-/** India by region: teal sells, orange buys, and a stronger colour is a bigger net position. */
+/** India by region: teal sells, orange buys, and a stronger colour is a bigger net position. Pointing at a region, on the map or in the list, brings it out in both. */
 export function RegionMap({ regions, regionOf, unit, onOpen }: { regions: RegionNet[]; regionOf: (state: string) => string | undefined; unit: string; onOpen?: (region: string) => void }) {
-  const max = Math.max(...regions.map((r) => Math.abs(r.net))) || 1
-  const color = (r?: RegionNet) => (r ? `color-mix(in srgb, ${r.net < 0 ? C[1] : C[0]} ${20 + (Math.abs(r.net) / max) * 80}%, #fff)` : '#EEF1F5')
+  const [on, setOn] = useState<string | null>(null)
+  const max = Math.max(...regions.map((r) => Math.abs(r.net))) || 1, most = Math.max(...regions.flatMap((r) => [r.buy, r.sell])) || 1
+  const side = (r: RegionNet) => (r.net < 0 ? C[1] : C[0])
+  const color = (r: RegionNet) => `color-mix(in srgb, ${side(r)} ${28 + (Math.abs(r.net) / max) * 72}%, #fff)`
+  const states = Object.entries(STATE_PATHS), rest = states.filter(([s]) => !regions.some((r) => r.id === regionOf(s)))
+  const point = (id: string) => ({ 'data-off': on !== null && on !== id ? '' : undefined, onPointerEnter: () => setOn(id), onPointerLeave: () => setOn(null) })
   return (
     <div className="chart">
       <div className="chart-top"><span>Sold minus bought ({unit})</span><Legend series={[{ name: 'Sells more', color: C[0], type: 'bar' }, { name: 'Buys more', color: C[1], type: 'bar' }]} /></div>
       <div className={onOpen ? 'region-map opens' : 'region-map'}>
         <svg viewBox={MAP_VIEWBOX} aria-hidden>
-          {Object.entries(STATE_PATHS).map(([s, path]) => <path key={s} d={path} fill={color(regions.find((r) => r.id === regionOf(s)))} onClick={onOpen && (() => { const r = regionOf(s); if (r) onOpen(r) })} />)}
-          {regions.map((r) => <text key={r.id} x={r.at[0]} y={r.at[1]}>{fmtSigned(r.net, 0)}</text>)}
+          <g className="land">
+            {rest.map(([s, path]) => <path key={s} d={path} fill="#EEF1F5" />)}
+            {regions.map((r) => {
+              const d = states.filter(([s]) => regionOf(s) === r.id).map(([, path]) => path)
+              return <g key={r.id} {...point(r.id)} onClick={onOpen && (() => onOpen(r.id))}>{d.map((p, i) => <path key={i} className="edge" d={p} />)}{d.map((p, i) => <path key={i} d={p} fill={color(r)} />)}</g>
+            })}
+          </g>
+          {regions.map((r) => {
+            const text = fmtSigned(r.net, 0), w = text.length * 31 + 44
+            return <g key={r.id} className="tag" data-off={point(r.id)['data-off']} transform={`translate(${r.at[0]} ${r.at[1] - 16})`}><rect x={-w / 2} y={-40} width={w} height={80} rx={26} /><text y={19} style={{ fill: `color-mix(in srgb, ${side(r)} 72%, #000)` }}>{text}</text></g>
+          })}
         </svg>
-        <ul>{regions.map((r) => (
-          <li key={r.id} style={{ '--c': color(r) } as CSSProperties}>
-            <b>{onOpen ? <button type="button" onClick={() => onOpen(r.id)}>{r.label}</button> : r.label}</b><strong>{r.net < 0 ? 'Buys' : 'Sells'} {fmt(Math.abs(r.net), 1)} more</strong>
-            <small>Bought {fmt(r.buy)}, sold {fmt(r.sell)}</small>
-          </li>
-        ))}</ul>
+        <ul>{regions.map((r) => {
+          const Icon = r.net < 0 ? ArrowDownLeft : ArrowUpRight
+          return (
+            <li key={r.id} {...point(r.id)} style={{ '--c': side(r) } as CSSProperties}>
+              <i aria-hidden><Icon size={18} /></i>
+              <b>{onOpen ? <button type="button" onClick={() => onOpen(r.id)}>{r.label}</button> : r.label}<small>{r.net < 0 ? 'Buys more' : 'Sells more'}</small></b>
+              <strong>{fmt(Math.abs(r.net), Math.abs(r.net) < 100 ? 1 : 0)} <small>{unit}</small></strong>
+              <dl>{([['Bought', r.buy, C[1]], ['Sold', r.sell, C[0]]] as const).map(([k, v, c]) => <div key={k}><dt>{k}</dt><dd><u style={{ width: `${(v / most) * 100}%`, background: c }} /></dd><dd>{fmt(v)}</dd></div>)}</dl>
+            </li>
+          )
+        })}</ul>
       </div>
     </div>
   )

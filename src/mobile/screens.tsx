@@ -1,10 +1,12 @@
-import { useMemo, useState, type JSX } from 'react'
+import { useMemo, useState, type CSSProperties, type JSX } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { C, IndiaMap, Segmented } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { clearing, licensees, PERIOD } from '../data/market.ts'
 import { avg, blockTime, fmt, fmtSigned } from '../lib/format.ts'
 import { MAP_LAYERS, SECTIONS } from '../nav.ts'
 import { CoalStock, RE_BY_SOURCE, RE_SHARE, ReservoirLevels } from '../pages/Supply.tsx'
+import { useTarget } from '../lib/target.ts'
 import { DAY, INSTALLED, LAYERS, LayerDetail, MAP_REGIONS, MARKETS, Move, SOURCES, StateDialog, VIEWS, rowOf, valuesOf, type Layer } from '../pages/Atlas.tsx'
 import { Bess } from '../pages/Bess.tsx'
 import { Billing } from '../pages/Billing.tsx'
@@ -36,6 +38,7 @@ function AtlasScreen() {
   const when = scrub.pinned ? `at ${blockTime(block)}` : 'now'
   const [layer, setLayer] = useState<Layer>('demand')
   const [state, setState] = useState<d.AtlasRow | null>(null)
+  useTarget('#/atlas', (t) => setState(rowOf(t.id)))
   const { to, view } = useDetails(ATLAS_DETAILS)
   const values = useMemo(() => (layer === 'demand' ? now.states : valuesOf(layer)), [layer, now])
   const { name, unit, digits } = LAYERS[layer]
@@ -122,7 +125,10 @@ function MarketScreen() {
   return (
     <>
       <Hero label="DAM clearing price" value={clearing.DAM.price} show={whole} unit="₹/MWh" line={<p className="m-block"><span>{PERIOD}, {fmt(clearing.DAM.volume)} MU cleared</span></p>}>
-        <StatGrid items={METRICS.slice(1).flatMap((x) => x.figures.map((f) => ({ ...f, label: `${x.tag}: ${f.label}` })))} />
+        <div className="m-tiles">{METRICS.slice(1).map(({ tag, color, figures: [a, b] }) => {
+          const auction = tag === 'RA' || tag === 'DEEP', [main, note] = auction ? [b, `${a.value} new results`] : [a, `${b.value} ${b.unit} cleared`]
+          return <button key={tag} type="button" style={{ '--c': auction ? C[4] : color } as CSSProperties} onClick={to(auction ? 'auctions' : 'exchange').onOpen}><span>{tag} <small>{auction ? 'allocated' : 'price'}</small><ChevronRight size={16} aria-hidden /></span><b>{main.value} <small>{main.unit}</small></b><small>{note}</small></button>
+        })}</div>
         <Brief section="market" />
       </Hero>
       <Card title="Power Exchange" {...to('exchange')}><div className="m-flow"><PriceCurves /></div><StatGrid items={EXCHANGE_FACTS} /></Card>

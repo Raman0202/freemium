@@ -6,6 +6,7 @@ import * as d from '../data/index.ts'
 import { HZ_BAND } from '../lib/frequency.ts'
 import { avg, blockTime, fmt, fmtSigned, sum } from '../lib/format.ts'
 import { useBlock, useCompact, useMedia, usePhone } from '../lib/hooks.ts'
+import { useTarget } from '../lib/target.ts'
 import { DayStack, Dial, Tanks } from '../mobile/kit.tsx'
 
 const REGION_OPTIONS = [{ value: 'All' as const, label: 'All India' }, ...d.REGIONS.map((r) => ({ value: r, label: r }))]
@@ -119,11 +120,12 @@ export function RegionWise() {
 type Level = 'region' | 'state' | 'unit'
 type Group = { name: string; region: d.Region }
 /** Toggle from regions to states to single units (reservoirs or plants), with a region and a state to narrow by. */
-function useLevels<U extends { region: d.Region; state: string }, G extends Group>(name: string, unit: string, units: U[], byState: G[]) {
+function useLevels<U extends { region: d.Region; state: string }, G extends Group>(name: string, unit: string, units: U[], byState: G[], /** Where a search result for one unit leads. */ path: string) {
   const [level, setLevel] = useState<Level>('region')
   const [region, setRegion] = useState<RegionFilter>('All')
   const [state, setState] = useState('All')
   const states = inRegion(byState, region)
+  useTarget(path, (t) => { setLevel('unit'); setRegion('All'); setState(t.id) })
   return {
     level, states,
     /** What the figures cover: the state or region picked, or All India. */
@@ -195,7 +197,7 @@ const STORAGE_COLUMNS = [
 ] satisfies Column<TankRow & { cap: number }>[]
 
 function Reservoir() {
-  const { level, place, states, scope, drill, filters } = useLevels('Reservoir level', 'Reservoir', d.reservoirs, reservoirsByState)
+  const { level, place, states, scope, drill, filters } = useLevels('Reservoir level', 'Reservoir', d.reservoirs, reservoirsByState, '#/atlas/reservoir')
   const phone = usePhone(), compact = useCompact()
   const live = sum(scope.map((r) => r.live)), cap = sum(scope.map((r) => r.cap))
   const normal = sum(scope.map((r) => r.normal * r.cap)) / cap
@@ -296,7 +298,7 @@ export const coalByRegion = d.coalBy('region').map((r) => ({ ...r, name: d.REGIO
 const byState = d.coalBy('state')
 
 function Coal() {
-  const { level, place, states, scope, drill, filters } = useLevels('Coal availability level', 'Plant', d.coalPlants, byState)
+  const { level, place, states, scope, drill, filters } = useLevels('Coal availability level', 'Plant', d.coalPlants, byState, '#/atlas/plants')
   const phone = usePhone(), compact = useCompact()
   const [stock, norm, req] = (['stock', 'norm', 'req'] as const).map((k) => sum(scope.map((p) => p[k])))
   const critical = scope.filter((p) => p.status === 'Critical').length
@@ -378,8 +380,8 @@ const MIX_STEP = 500 * Math.ceil(Math.max(...d.REGIONS.map((r) => sum(d.fuelsOf(
 
 export type Tile = { id: string; label: string; /** Shown when pointed at. */ help?: string; /** MU without it. */ unit?: string; icon: LucideIcon; color: string; value: string; share: number; facts: [label: string, value: string, unit: string][] }
 /** One soft tile for each source, or for each part of a market page. With `onPick` they are buttons that narrow the page to one; the same tile again shows all. */
-export const SourceTiles = ({ items, pick, onPick }: { items: Tile[]; pick?: string | null; onPick?: (id: string | null) => void }) => (
-  <div className="sw-tiles" style={{ '--n': items.length } as CSSProperties}>{items.map(({ id, label, help, unit: of = 'MU', icon: Icon, color, value, share, facts }) => {
+export const SourceTiles = ({ items, pick, onPick, slim }: { items: Tile[]; /** About half as high. */ slim?: boolean; pick?: string | null; onPick?: (id: string | null) => void }) => (
+  <div className={slim ? 'sw-tiles slim' : 'sw-tiles'} style={{ '--n': items.length } as CSSProperties}>{items.map(({ id, label, help, unit: of = 'MU', icon: Icon, color, value, share, facts }) => {
     const body = <>
       <span className="sw-head"><i aria-hidden><Icon size={16} /></i><span>{label}</span><b>{fmt(share, 1)}%</b></span>
       <span className="sw-value"><b>{value}</b> {of}</span>

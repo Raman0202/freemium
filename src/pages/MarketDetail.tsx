@@ -1,6 +1,6 @@
-import { useState, type JSX, type ReactNode } from 'react'
-import { ArrowRight } from 'lucide-react'
-import { BarList, Button, C, Chart, Dialog, InDialogHeader, KpiStrip, Panel, PlatformTag, Segmented, TablePanel, type BarItem, type Column, type Kpi } from '../components/index.ts'
+import { useState, type CSSProperties, type JSX, type ReactNode } from 'react'
+import { ArrowRight, Building2, CalendarCheck, CalendarDays, CircleCheck, FileText, Gavel, Hash, Link2, TriangleAlert, Zap, type LucideIcon } from 'lucide-react'
+import { BarList, Button, C, Chart, Dialog, InDialogHeader, KpiStrip, Legend, Panel, PlatformTag, Segmented, TablePanel, type BarItem, type Column, type Kpi } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import * as x from '../data/market-details.ts'
 import * as f from '../data/market-full.ts'
@@ -9,24 +9,24 @@ import { fmt, fmtSigned, sum } from '../lib/format.ts'
 import { usePhone } from '../lib/hooks.ts'
 import { StatGrid } from '../mobile/kit.tsx'
 import { PRODUCT_COLOR, SOURCE, ZONES } from './Market.tsx'
-import { ACCESS_COLOR, ACCESS_SOURCE, day, DEAL_COLUMNS, MarketTag, pct, RegionTag, SHAPE_LOOK, STEP_LOOK, useOpen, WINDOW_LOOK, type Kind, type Open } from './MarketFull.tsx'
+import { ACCESS_COLOR, ACCESS_SOURCE, AUCTION_BUYERS, day, DEAL_COLUMNS, MarketTag, pct, RegionTag, SHAPE_LOOK, STEP_LOOK, useOpen, WINDOW_LOOK, type Kind, type Open } from './MarketFull.tsx'
 import { REGION_COLOR, SourceTiles, type Tile } from './Supply.tsx'
 
 const TRADER_SOURCE = `${SOURCE}, ${m.TRADER_PERIOD}`
 const digits = (v: number) => (v < 10 ? 2 : v < 100 ? 1 : 0)
-type Tab = { id: string; label: string; /** A number after the label. */ n?: number; node: ReactNode; /** One table, over the whole height. */ table?: boolean }
+type Tab = { id: string; label: string; /** A number after the label. */ n?: number; node: ReactNode; /** Tiles over the cards of `node`. */ top?: ReactNode; /** One table, over the whole height. */ table?: boolean }
 /** Key figures over tabs. A tab with nothing in it is left out. */
-function Sheet({ kpis, tags, tabs }: { kpis: Kpi[]; tags?: ReactNode; tabs: Tab[] }) {
+function Sheet({ kpis, tags, tabs, links = [] }: { kpis: Kpi[]; tags?: ReactNode; tabs: Tab[]; /** Other panels, as buttons beside the tabs. */ links?: Link[] }) {
   const shown = tabs.filter((t) => t.n !== 0), [at, setAt] = useState(shown[0].id), tab = shown.find((t) => t.id === at)!
   const tools = <InDialogHeader>{tags}</InDialogHeader>
-  const pick = shown.length > 1 && <div className="detail-tabs"><Segmented label="Details" value={at} onChange={setAt} options={shown.map((t) => ({ value: t.id, label: t.n ? `${t.label} (${fmt(t.n)})` : t.label }))} /></div>
-  if (usePhone()) return <div className="m-stack">{tools}<StatGrid items={kpis} />{pick}{tab.node}</div>
+  const pick = shown.length > 1 && <Segmented label="Details" value={at} onChange={setAt} options={shown.map((t) => ({ value: t.id, label: t.n ? `${t.label} (${fmt(t.n)})` : t.label }))} />
+  if (usePhone()) return <div className="m-stack">{tools}<StatGrid items={kpis} />{pick && <div className="detail-tabs">{pick}</div>}<Links to={links} />{tab.top}{tab.node}</div>
   return (
     <>
       {tools}
       <KpiStrip items={kpis} twoRows />
-      {pick}
-      <div className={tab.table ? 'detail detail-table' : 'detail'}>{tab.node}</div>
+      {(pick || links.length > 0) && <div className="detail-tabs">{pick}<Links to={links} /></div>}
+      <div key={tab.id} className={tab.table ? 'detail detail-table' : 'detail'}>{tab.top}{tab.table ? tab.node : <div className="detail-cards">{tab.node}</div>}</div>
     </>
   )
 }
@@ -63,7 +63,7 @@ const other = (side: x.Side): x.Side => (side === 'seller' ? 'buyer' : 'seller')
 /** Energy and average load in the four parts of the day. */
 const DayTiles = ({ load, days = 10 }: { load: number[]; /** Days the load is the average of. */ days?: number }) => {
   const parts = { Night: [[0, 24], [88, 96]], Morning: [[24, 40]], Solar: [[40, 72]], Evening: [[72, 88]] }, all = sum(load) || 1
-  return <SourceTiles items={f.windows.map((w): Tile => {
+  return <SourceTiles slim items={f.windows.map((w): Tile => {
     const in_ = parts[w.name as keyof typeof parts].flatMap(([a, b]) => load.slice(a, b)), energy = (sum(in_) / 4000) * days
     return { id: w.name, label: w.name, icon: WINDOW_LOOK[w.name][0], color: WINDOW_LOOK[w.name][1], value: fmt(energy, digits(energy)), share: pct(sum(in_), all), facts: [['Hours', w.hours, ''], ['Average', fmt(sum(in_) / in_.length, digits(sum(in_) / in_.length)), 'MW']] }
   })} />
@@ -82,7 +82,7 @@ function PartyTable({ title, rows, kind }: { title: string; rows: x.Trade[]; kin
 }
 const DealTable = ({ rows, hide }: { rows: f.Deal[]; hide?: 'seller' | 'buyer' }) => {
   const open = useOpen()
-  return <TablePanel title="Reverse auction deals" source={`${SOURCE}, results ${f.DEAL_PERIOD}`} rows={rows} initialSort={{ key: 'date', dir: -1 }} onOpen={(r) => open('deal', String(x.dealIndex.get(r)))} direct openLabel="Open deal" columns={[...DEAL_COLUMNS.filter((c) => c.key !== hide && c.key !== 'product'), { key: 'delivery', label: 'Delivery status', kind: 'badge' }]} />
+  return <TablePanel title="Reverse auction deals" source={`${SOURCE}, results ${f.DEAL_PERIOD}`} rows={rows} initialSort={{ key: 'date', dir: -1 }} onOpen={(r) => open('deal', String(r.id))} direct openLabel="Open deal" columns={[...DEAL_COLUMNS.filter((c) => c.key !== hide && c.key !== 'product'), { key: 'delivery', label: 'Delivery status', kind: 'badge' }]} />
 }
 
 /* ---------- Open access ---------- */
@@ -90,7 +90,7 @@ function PartySheet({ side, id }: { side: x.Side; id: string }) {
   const open = useOpen(), p = x.party(side, id)
   if (!p) return <Missing />
   const to = other(side), verb = side === 'seller' ? 'Sold' : 'Bought', average = (p.energy * 1000) / 240
-  const bilateral = p.rows.filter((t) => !isExchange(t)), deals = f.deals.filter((q) => q[side] === id), color = side === 'seller' ? C[0] : C[1]
+  const bilateral = p.rows.filter((t) => !isExchange(t)), deals = f.deals.filter((q) => (side === 'seller' ? q.seller : q.wbes) === id), color = side === 'seller' ? C[0] : C[1]
   const people = x.split(p.rows, (t) => t[to].name).length, applicants = x.split(bilateral, (t) => t.applicant).length
   return (
     <Sheet
@@ -100,8 +100,7 @@ function PartySheet({ side, id }: { side: x.Side; id: string }) {
         { label: 'Highest block', value: fmt(p.peak, digits(p.peak)), unit: 'MW', sub: p.peakAt }, { label: 'Average load', value: fmt(average, digits(average)), unit: 'MW' }, { label: 'Load factor', value: p.peak ? fmt(Math.min(100, pct(average, p.peak))) : '—', unit: p.peak ? '%' : undefined },
       ]}
       tabs={[
-        { id: 'over', label: 'Overview', node: <>
-          <DayTiles load={p.load} />
+        { id: 'over', label: 'Overview', top: <DayTiles load={p.load} />, node: <>
           <DayChart lines={[{ name: verb, color, load: p.load }]} /><DaysChart lines={[{ name: verb, color, days: p.days }]} />
           <Shares title="Markets" items={byMarket(p.rows)} total={p.energy} /><Shares title="Hours of the schedules" items={byHours(p.rows)} total={p.energy} />
           <Shares title={side === 'seller' ? 'Sells to' : 'Buys from'} items={byRegion(p.rows, to, open)} total={p.energy} top={7} />
@@ -193,7 +192,8 @@ function ApplicantSheet({ id }: { id: string }) {
 }
 
 /** Buttons to the panels of those named here. */
-const Links = ({ to }: { to: [kind: Kind, id: string, label: string][] }) => { const open = useOpen(); return to.length ? <div className="detail-links">{to.map(([kind, id, label]) => <Button key={kind + id} onClick={() => open(kind, id)}>{label}<ArrowRight size={13} aria-hidden /></Button>)}</div> : null }
+type Link = [kind: Kind, id: string, label: string]
+const Links = ({ to }: { to: Link[] }) => { const open = useOpen(); return to.length ? <div className="detail-links">{to.map(([kind, id, label]) => <Button key={kind + id} onClick={() => open(kind, id)}><span title={label}>{label}</span><ArrowRight size={13} aria-hidden /></Button>)}</div> : null }
 const partyLinks = (seller: string, buyer: string): [Kind, string, string][] => [...(x.party('seller', seller) ? [['seller', seller, `Seller: ${seller}`] as [Kind, string, string]] : []), ...(x.party('buyer', buyer) ? [['buyer', buyer, `Buyer: ${buyer}`] as [Kind, string, string]] : [])]
 
 function ScheduleSheet({ id }: { id: string }) {
@@ -201,10 +201,9 @@ function ScheduleSheet({ id }: { id: string }) {
   return (
     <Sheet
       tags={<MarketTag id={s.market} />}
+      links={[...partyLinks(s.seller, s.buyer), ...(s.trader && x.applicantNames.has(s.trader) ? [['applicant', s.trader, `Trader: ${s.trader}`] as [Kind, string, string]] : [])]}
       kpis={[{ label: 'Energy', value: fmt(s.energy, 2), unit: 'MU', sub: day(s.date, true) }, { label: 'Highest block', value: fmt(s.peak), unit: 'MW', sub: TITLES[load.indexOf(Math.max(...load))] }, { label: 'Average load', value: fmt(sum(active) / active.length), unit: 'MW' }, { label: 'Hours', value: s.hours, sub: `${active.length} of 96 blocks` }, { label: 'Trader', value: s.trader ?? '—' }]}
-      tabs={[{ id: 'over', label: 'Overview', node: <>
-        <Links to={[...partyLinks(s.seller, s.buyer), ...(s.trader && x.applicantNames.has(s.trader) ? [['applicant', s.trader, `Trader: ${s.trader}`] as [Kind, string, string]] : [])]} />
-        <DayTiles load={load} days={1} />
+      tabs={[{ id: 'over', label: 'Overview', top: <DayTiles load={load} days={1} />, node: <>
         <DayChart title="Load in each block" lines={[{ name: 'Load', color: ACCESS_COLOR[s.market], load }]} />
         <Shares title={`All trade of this pair, ${m.PERIOD}`} items={byMarket(pair)} total={total} />
       </> }]}
@@ -214,37 +213,64 @@ function ScheduleSheet({ id }: { id: string }) {
 
 /* ---------- Auctions and deals ---------- */
 const AUCTION_SOURCE = `${SOURCE}, ${m.AUCTION_PERIOD}`
-function BidTable({ bids, price }: { bids: x.Bid[]; /** Highest price that won, ₹/kWh. */ price: number | null }) {
+const AUCTION_COLUMNS: Column<(typeof m.auctions)[number]>[] = [
+  { key: 'date', label: 'Auction date', kind: 'mono' }, { key: 'platform', label: 'Platform', kind: 'mono', render: (a) => <PlatformTag name={a.platform} /> }, { key: 'product', label: 'Product' }, { key: 'delivery', label: 'Delivery' }, { key: 'required', label: 'Required', unit: 'MW', kind: 'num' }, { key: 'allocated', label: 'Allocated', unit: 'MW', kind: 'num', digits: 1 }, { key: 'price', label: 'Lowest price', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'status', label: 'Status', kind: 'badge' },
+]
+/** Whether each offer won. Only DEEP names the winners; elsewhere an offer is within the highest price that won. Null without a result. */
+const wonBy = (bids: x.Bid[], price: number | null) => {
   const deep = bids.some((b) => b.awarded !== null)
-  const rows = bids.map((b) => ({ ...b, result: (deep ? b.awarded! > 0 : price !== null && b.price <= price + 1e-6) ? 'Within price' : 'Over price' })).map((b) => ({ ...b, result: deep ? (b.awarded ? 'Awarded' : 'Not awarded') : b.result }))
+  return { names: deep ? ['Awarded', 'Not awarded'] : ['Within price', 'Over price'], won: (b: x.Bid) => (deep ? !!b.awarded : price === null ? null : b.price <= price + 1e-6) }
+}
+/** The cheapest offers, those that won in a stronger colour. */
+function Offers({ bids, price, total }: { bids: x.Bid[]; price: number | null; total: number }) {
+  const { names, won } = wonBy(bids, price), top = bids.slice(0, 6), max = Math.max(...top.map((b) => b.mw)) || 1
+  return (
+    <Panel title={bids.length > top.length ? `Cheapest ${top.length} of ${bids.length} offers` : 'Offers'} actions={won(bids[0]) !== null && <Legend series={[{ name: names[0], color: C[0], type: 'bar' }, { name: names[1], color: '#A6C6CA', type: 'bar' }]} />}>
+      <ol className="offers">{top.map((b, i) => (
+        <li key={i} className={won(b) === false ? 'lost' : undefined}>
+          <i>{b.rank}</i><span><b>₹{fmt(b.price, 2)}</b> /kWh</span><div><i style={{ width: `${(b.mw / max) * 100}%` }} /></div><span><b>{fmt(b.mw, 1)}</b> MW</span><small>{fmt(pct(b.mw, total), 1)}%</small>
+        </li>
+      ))}</ol>
+    </Panel>
+  )
+}
+function BidTable({ bids, price }: { bids: x.Bid[]; /** Highest price that won, ₹/kWh. */ price: number | null }) {
+  const deep = bids.some((b) => b.awarded !== null), { names, won } = wonBy(bids, price)
+  const rows = bids.map((b) => ({ ...b, result: names[won(b) ? 0 : 1] }))
   return <TablePanel title="Offers, cheapest first" search={false} source={AUCTION_SOURCE} rows={rows} initialSort={{ key: 'price', dir: 1 }} columns={[
     { key: 'rank', label: 'Offer', kind: 'mono' }, { key: 'price', label: 'Price', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'mw', label: 'Offered', unit: 'MW', kind: 'num', digits: 1, bar: { max: Math.max(...bids.map((b) => b.mw)) } }, ...(deep ? [{ key: 'awarded' as const, label: 'Awarded', unit: 'MW', kind: 'num' as const, digits: 1 }] : []), ...(deep || price !== null ? [{ key: 'result' as const, label: 'Result', kind: 'mono' as const }] : []),
   ]} />
 }
 function AuctionSheet({ id }: { id: string }) {
   const a = m.auctions.find((q) => q.no === id)!, bids = x.bidsOf(id), deals = x.dealsIn(id), offered = sum(bids.map((b) => b.mw))
-  const others = m.auctions.filter((q) => q.buyer === a.buyer)
+  const open = useOpen(), others = m.auctions.filter((q) => q.buyer === a.buyer && q.no !== a.no), wonAt = a.allocated ? a.priceTo ?? a.price : null
+  const facts: [label: string, value: string, icon: LucideIcon, color: string][] = [
+    ['Auction number', a.no, Hash, C[4]], ['Buyer', a.buyer, Building2, C[0]], ['Auction date', `${day(a.date.slice(0, 10), true)}, ${a.date.slice(11)}`, CalendarDays, C[1]], ['Product', a.product, Zap, C[2]], ['Delivery', a.delivery, CalendarCheck, '#8B6FC0'],
+  ]
   return (
     <Sheet
       tags={<PlatformTag name={a.platform} />}
+      links={[['auctionBuyer', a.buyer, `All auctions of ${a.buyer}`]]}
       kpis={[
         { label: 'Required', value: fmt(a.required), unit: 'MW' }, ...(a.allocated === null ? [] : [{ label: 'Allocated', value: fmt(a.allocated, 1), unit: 'MW', sub: `${fmt(pct(a.allocated, a.required))}% filled` }]),
         ...(a.price ? [{ label: 'Price', value: a.priceTo && a.priceTo !== a.price ? `${fmt(a.price, 2)}–${fmt(a.priceTo, 2)}` : fmt(a.price, 2), unit: '₹/kWh' }] : []), ...(offered ? [{ label: 'Offered', value: fmt(offered, 1), unit: 'MW', sub: `${bids.length} offers` }] : []), { label: 'Status', value: a.status },
       ]}
       tabs={[
-        { id: 'over', label: 'Overview', node: <>
-          <Links to={[['auctionBuyer', a.buyer, `All auctions of ${a.buyer}`]]} />
-          <Panel title="Auction" className="wide"><Pairs rows={[['Auction number', a.no], ['Buyer', a.buyer], ['Date', `${day(a.date.slice(0, 10), true)}, ${a.date.slice(11)}`], ['Product', a.product], ['Delivery', a.delivery], ['Auctions of this buyer', fmt(others.length)]]} /></Panel>
-          {bids.length > 0 && <Shares title="Offers" unit="MW" top={8} total={offered} items={bids.map((b) => ({ label: `${b.rank}, ₹${fmt(b.price, 2)}/kWh`, value: b.mw }))} />}
-        </> },
-        { id: 'bids', label: 'Offers', n: bids.length, table: true, node: <BidTable bids={bids} price={a.allocated ? a.priceTo ?? a.price : null} /> },
+        { id: 'over', label: 'Overview', node: <div className="auction-view">
+          <div className="auction-top">
+            <Panel title="Auction"><dl className="auction-facts">{facts.map(([label, value, Icon, color]) => <div key={label} style={{ '--c': color } as CSSProperties}><i aria-hidden><Icon size={16} /></i><dt>{label}</dt><dd>{value}</dd></div>)}</dl></Panel>
+            {bids.length > 0 && <Offers bids={bids} price={wonAt} total={offered} />}
+          </div>
+          {others.length > 0 && <TablePanel title={`Other auctions of ${a.buyer}`} search={false} source={AUCTION_SOURCE} rows={others} initialSort={{ key: 'date', dir: -1 }} onOpen={(q) => open('auction', q.no)} direct openLabel="Open auction" columns={AUCTION_COLUMNS} />}
+        </div> },
+        { id: 'bids', label: 'Offers', n: bids.length, table: true, node: <BidTable bids={bids} price={wonAt} /> },
         { id: 'deals', label: 'Deals', n: deals.length, table: true, node: <DealTable rows={deals} hide="buyer" /> },
       ]}
     />
   )
 }
 function AuctionBuyerSheet({ id }: { id: string }) {
-  const open = useOpen(), rows = m.auctions.filter((a) => a.buyer === id), known = f.auctionBuyers.find((b) => b.buyer === id)
+  const open = useOpen(), rows = m.auctions.filter((a) => a.buyer === id), known = AUCTION_BUYERS.find((b) => b.buyer === id)
   if (!rows.length) return <Missing />
   const results = rows.filter((a) => a.allocated !== null), won = results.filter((a) => a.allocated! > 0), allocated = sum(won.map((a) => a.allocated!)), required = sum(rows.map((a) => a.required)), asked = sum(results.map((a) => a.required))
   const by = m.PLATFORMS.map((p) => ({ label: p, value: sum(rows.filter((a) => a.platform === p).map((a) => a.required)), got: sum(won.filter((a) => a.platform === p).map((a) => a.allocated!)) })).filter((p) => p.value)
@@ -252,14 +278,25 @@ function AuctionBuyerSheet({ id }: { id: string }) {
     <Sheet
       tags={by.map((p) => <PlatformTag key={p.label} name={p.label} />)}
       kpis={[{ label: 'Auctions', value: fmt(rows.length), sub: m.AUCTION_PERIOD }, { label: 'Required', value: fmt(required), unit: 'MW' }, { label: 'Allocated', value: fmt(allocated), unit: 'MW' }, { label: 'Fill rate', value: asked ? fmt(pct(allocated, asked), 1) : '—', unit: asked ? '%' : undefined, sub: `${results.length} with a result` }, ...(known?.price ? [{ label: 'Average price', value: fmt(known.price, 2), unit: '₹/kWh' }] : [])]}
-      tabs={[{ id: 'over', label: 'Auctions', table: true, node: <TablePanel title="All auctions" source={AUCTION_SOURCE} rows={rows} initialSort={{ key: 'date', dir: -1 }} onOpen={(a) => open('auction', a.no)} direct openLabel="Open auction" columns={[
-        { key: 'date', label: 'Auction date', kind: 'mono' }, { key: 'platform', label: 'Platform', kind: 'mono', render: (a) => <PlatformTag name={a.platform} /> }, { key: 'product', label: 'Product' }, { key: 'delivery', label: 'Delivery' }, { key: 'required', label: 'Required', unit: 'MW', kind: 'num' }, { key: 'allocated', label: 'Allocated', unit: 'MW', kind: 'num', digits: 1 }, { key: 'price', label: 'Lowest price', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'status', label: 'Status', kind: 'badge' },
-      ]} /> }, { id: 'platforms', label: 'Platforms', node: <><Shares title="Required" unit="MW" items={by} total={required} /><Shares title="Allocated" unit="MW" items={by.filter((p) => p.got).map((p) => ({ label: p.label, value: p.got }))} total={allocated} /></> }]}
+      tabs={[{ id: 'over', label: 'Auctions', table: true, node: <TablePanel title="All auctions" source={AUCTION_SOURCE} rows={rows} initialSort={{ key: 'date', dir: -1 }} onOpen={(a) => open('auction', a.no)} direct openLabel="Open auction" columns={AUCTION_COLUMNS} /> }, { id: 'platforms', label: 'Platforms', node: <><Shares title="Required" unit="MW" items={by} total={required} /><Shares title="Allocated" unit="MW" items={by.filter((p) => p.got).map((p) => ({ label: p.label, value: p.got }))} total={allocated} /></> }]}
     />
   )
 }
 
-const Pairs = ({ rows }: { rows: [label: string, value: string | null][] }) => <dl className="detail-pairs">{rows.map(([k, v]) => v && <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+const STEP_ICONS = [Gavel, CircleCheck, Building2, FileText, CalendarCheck]
+/** Who sells to whom, the terms, and the MW each source gives for the deal. */
+function DealFacts({ q }: { q: ReturnType<typeof x.deal> }) {
+  const facts: [LucideIcon, string, string, string][] = [[Hash, 'Auction number', q.auction, C[0]], [Zap, 'Product', q.product, C[1]], [CalendarDays, 'Delivery', `${day(q.from, true)} – ${day(q.to, true)}`, C[2]], [Link2, 'Mapping', q.mapping, '#8B6FC0'], [CalendarCheck, 'Delivery status', q.delivery, C[0]]]
+  const mw = ([['Allocated', q.mw], ['Found in WBES', q.found], ['Filed by the trader', q.filed]] as [string, number | null][]).filter((r): r is [string, number] => r[1] !== null), max = Math.max(...mw.map((r) => r[1])) || 1
+  return (
+    <div className="deal-facts">
+      <div className="deal-ends"><p><small>Seller</small><b>{q.seller}</b></p><i aria-hidden><ArrowRight size={16} /></i><p><small>Buyer</small><b>{q.buyer}</b></p></div>
+      <dl className="auction-facts">{facts.map(([Icon, k, v, c]) => <div key={k} style={{ '--c': c } as CSSProperties}><i aria-hidden><Icon size={17} /></i><dt>{k}</dt><dd>{v || '—'}</dd></div>)}</dl>
+      {mw.length > 1 && <ul className="deal-mw">{mw.map(([k, v], i) => <li key={k}><span>{k}</span><div><i style={{ width: `${(v / max) * 100}%`, background: C[i] }} /></div><b>{fmt(v, 1)} <small>MW</small></b></li>)}</ul>}
+      <p className={q.gapList.length ? 'deal-gaps' : 'deal-gaps none'}>{q.gapList.length ? <TriangleAlert size={16} aria-hidden /> : <CircleCheck size={16} aria-hidden />}<b>{q.gapList.length ? 'Gaps' : 'No gaps'}</b>{q.gapList.map((g) => <span key={g} title={f.GAPS[g][1]}>{f.GAPS[g][0]}</span>)}</p>
+    </div>
+  )
+}
 function DealSheet({ id }: { id: string }) {
   const q = x.deal(+id), bids = x.bidsOf(q.auction), rest = x.dealsIn(q.auction).filter((o) => o !== f.deals[+id])
   const notes = [
@@ -272,12 +309,12 @@ function DealSheet({ id }: { id: string }) {
   return (
     <Sheet
       tags={<PlatformTag name={q.platform} />}
+      links={[...partyLinks(q.seller, q.wbes), ...licensees.map((t): [Kind, string, string] => ['trader', t, `Trader: ${t}`])]}
       kpis={[{ label: 'Allocated', value: fmt(q.mw, 1), unit: 'MW', sub: q.required ? `${fmt(pct(q.mw, q.required), 1)}% of the auction` : undefined }, { label: 'Price', value: fmt(q.price, 2), unit: '₹/kWh' }, { label: 'Delivered in WBES', value: q.delivered === null ? '—' : fmt(q.delivered, 1), unit: q.delivered === null ? undefined : '%' }, { label: 'Seen in schedules', value: x.mu(q.seen), unit: 'MU' }]}
       tabs={[
         { id: 'over', label: 'Overview', node: <>
-          <Links to={[...partyLinks(q.seller, q.buyer), ...licensees.map((t): [Kind, string, string] => ['trader', t, `Trader: ${t}`])]} />
-          <Panel title="Journey"><ol className="deal-journey">{f.STEPS.map((s, i) => <li key={s}><i style={{ background: STEP_LOOK[q.steps[i]][1] }} aria-hidden /><b>{s}</b><em>{STEP_LOOK[q.steps[i]][0]}</em><span>{notes[i]}</span></li>)}</ol></Panel>
-          <Panel title="Deal"><Pairs rows={[['Seller', q.seller], ['Buyer', q.buyer], ['Product', q.product], ['Delivery', `${day(q.from, true)} – ${day(q.to, true)}`], ['Mapping', q.mapping], ['Delivery status', q.delivery], ['MW found in WBES', q.found === null ? null : `${fmt(q.found, 1)} MW`], ['MW the trader filed', q.filed === null ? null : `${fmt(q.filed, 1)} MW`], ['Gaps', q.gaps || 'None'], ['Auction number', q.auction]]} /></Panel>
+          <Panel title="Journey"><ol className="deal-journey">{f.STEPS.map((s, i) => { const Icon = STEP_ICONS[i], [name, color] = STEP_LOOK[q.steps[i]]; return <li key={s} data-step={q.steps[i]} style={{ '--c': color } as CSSProperties}><i aria-hidden><Icon size={18} /></i><div><b>{s}</b><span>{notes[i]}</span></div><em>{name}</em></li> })}</ol></Panel>
+          <Panel title="Deal"><DealFacts q={q} /></Panel>
         </> },
         { id: 'rest', label: 'Same auction', n: rest.length, table: true, node: <DealTable rows={rest} hide="buyer" /> },
         { id: 'bids', label: 'Offers', n: bids.length, table: true, node: <BidTable bids={bids} price={q.price} /> },
@@ -326,7 +363,7 @@ function UtilitySheet({ id }: { id: string }) {
       tabs={[
         { id: 'over', label: 'Overview', node: <>
           {r.months && <Months rows={r.months} price="Price paid" />}
-          <Shares title="Traders" items={(r.traders.length ? r.traders : [{ trader: u.top, volume: (u.volume * u.topShare) / 100 }]).map((t) => ({ label: t.trader, value: t.volume, onOpen: () => open('trader', t.trader) }))} total={u.volume} />
+          <Shares title="Traders" items={(r.traders.length ? r.traders : u.top ? [{ trader: u.top, volume: (u.volume * u.topShare) / 100 }] : []).map((t) => ({ label: t.trader, value: t.volume, onOpen: () => open('trader', t.trader) }))} total={u.volume} />
           {r.products.length > 0 && <Shares title="Products" items={r.products.map((p) => ({ label: p.name, value: p.volume, color: PRODUCT_COLOR[p.name] }))} total={u.volume} />}{r.sources.length > 0 && <Shares title="Largest sources" items={r.sources.map((s) => ({ label: s.name, value: s.volume }))} total={u.volume} />}
           {r.bankedIn.length > 0 && <Shares title="Banking, energy received" items={r.bankedIn} total={sum(r.bankedIn.map((q) => q.value))} />}{r.bankedOut.length > 0 && <Shares title="Banking, energy given" items={r.bankedOut} total={sum(r.bankedOut.map((q) => q.value))} />}
         </> },

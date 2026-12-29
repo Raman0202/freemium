@@ -451,6 +451,11 @@ const AUCTIONS: [date: string, no: string, buyer: string, platform: Platform, pr
 ]
 export const auctions = AUCTIONS.map(([date, no, buyer, platform, product, required, delivery, allocated, price, priceTo, status]) => ({ date, no, buyer, platform, product, required, delivery, allocated, price, priceTo, status }))
 export type Auction = (typeof auctions)[number]
+/** Month a delivery such as "21 Dec 2026 to 31 Jan 2027" starts in, as 2026-12. */
+export const startMonth = (delivery: string) => {
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(delivery.match(/[A-Z][a-z]{2}/)![0]) + 1
+  return `${delivery.match(/\d{4}/)![0]}-${String(month).padStart(2, '0')}`
+}
 export const auctionResults = auctions.filter((a) => a.allocated !== null), auctionNotices = auctions.filter((a) => a.allocated === null)
 const week = (from: string, to: string, deep: boolean) => auctionResults.filter((a) => (a.platform === 'DEEP') === deep && a.date >= from && a.date.slice(0, 10) <= to).sort((a, b) => b.allocated! - a.allocated!)
 /** Results in the latest week of each feed, largest allocation first. */

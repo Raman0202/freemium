@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type JSX, type ReactNode } from 'react'
-import { Check, Lock, Mail, Maximize2 } from 'lucide-react'
+import { Check, Lock, Mail, Maximize2, X } from 'lucide-react'
 import { useAccount, useFullPage, useHash, useLinkedView } from '../lib/hooks.ts'
 import { SECTIONS, type Section } from '../nav.ts'
 import { Button, IconButton, KpiStrip, type Kpi } from './controls.tsx'
@@ -21,24 +21,29 @@ export type OverviewPanel = {
   /** Further link ids that open this panel's full view. */
   alias?: string[]
 }
-/** Its children blurred and unusable, under a card that says what they are and how to get them. */
-const Locked = ({ label, title, text, points, action, children }: { label: string; title: string; text: ReactNode; points: string[]; action: ReactNode; children: ReactNode }) => (
+type LockProps = { label: string; title: string; text: ReactNode; points: string[]; action: ReactNode }
+/** What is locked and how to get it. */
+const LockCard = ({ label, title, text, points, action }: LockProps) => (
+  <section className="lock-card" aria-label={label}>
+    <i aria-hidden><Lock size={20} /></i>
+    <h3>{title}</h3>
+    <p>{text}</p>
+    <ul>{points.map((p) => <li key={p}><Check size={14} strokeWidth={2.5} aria-hidden />{p}</li>)}</ul>
+    {action}
+  </section>
+)
+/** Its children blurred and unusable, under the card. */
+const Locked = ({ children, ...lock }: LockProps & { children: ReactNode }) => (
   <div className="locked">
     <div inert><DialogTools value={null}>{children}</DialogTools></div>
-    <section aria-label={label}>
-      <i aria-hidden><Lock size={20} /></i>
-      <h3>{title}</h3>
-      <p>{text}</p>
-      <ul>{points.map((p) => <li key={p}><Check size={14} strokeWidth={2.5} aria-hidden />{p}</li>)}</ul>
-      {action}
-    </section>
+    <LockCard {...lock} />
   </div>
 )
 const SALES = 'info@gna.energy'
-/** An enterprise product's page: locked on every level, with the way to sales. */
-export const Enterprise = ({ section, children }: { section: Section; children: ReactNode }) => (
-  <Locked label="Enterprise product" title={section.label} text="Enterprise product, not part of Basic or Premium." points={section.enterprise!}
-    action={<><a className="btn btn-primary" href={`mailto:${SALES}?subject=${encodeURIComponent(`GNAi enterprise enquiry: ${section.label}`)}`}><Mail size={16} aria-hidden />Contact Sales</a><small>{SALES}</small></>}>{children}</Locked>
+/** Opens in place of an enterprise product, on every level, with the way to sales. */
+export const EnterpriseDialog = ({ section, onClose }: { section: Section; onClose: () => void }) => (
+  <Dialog bare title={section.label} onClose={onClose}><LockCard label="Enterprise product" title={section.label} text="Enterprise product, not part of Basic or Premium." points={section.enterprise!}
+    action={<><a className="btn btn-primary" href={`mailto:${SALES}?subject=${encodeURIComponent(`GNAi enterprise enquiry: ${section.label}`)}`}><Mail size={16} aria-hidden />Contact Sales</a><small>{SALES}</small><IconButton label="Close" icon={X} onClick={() => history.back()} /></>} /></Dialog>
 )
 /**
  * A full view, open on Level 2. On Level 1 it is blurred and unusable, under the way to unlock it.
@@ -49,7 +54,7 @@ export function LevelTwo({ title, view, children }: { title: string; view: strin
   const [, id] = useHash().split('/')
   if (level === 2) return children
   return (
-    <Locked label="Premium" title={title} text="This is Premium data." points={[...(SECTIONS.find((s) => s.id === id)?.deeper ?? []), 'Download as CSV']}
+    <Locked label="Premium" title={title} text="This is Premium data." points={SECTIONS.find((s) => s.id === id)?.deeper ?? []}
       /* Takes the place of the dialog's own history entry, so Back returns to the page. */
       action={<Button variant="primary" onClick={() => location.replace(`#/unlock/${id}/${view}`)}>Unlock Premium</Button>}>{children}</Locked>
   )

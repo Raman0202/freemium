@@ -37,6 +37,7 @@ export function Chart({ data, x, series, unit, digits = 0, domain, ticks: yTicks
   const time = x === 'time', id = useId()
   const [plot, width] = useSize<HTMLDivElement>()
   const every = width < 420 ? 6 : 3 // hours between labels
+  const skip = data.length > 6 && width ? Math.max(0, Math.ceil((data.length * 18) / Math.max(1, width - 60)) - 1) : 0 // slanted labels need 18px each
   const ticks = time ? (data as { time: string }[]).map((r) => r.time).filter((t) => t.endsWith(':00') && +t.slice(0, 2) % every === 0) : undefined
   const bin = width < 420 ? 24 : width < 620 ? 16 : 8 // blocks per bin on the 'block' axis
   const bins = Array.from({ length: 96 / bin }, (_, i) => i * bin)
@@ -52,7 +53,7 @@ export function Chart({ data, x, series, unit, digits = 0, domain, ticks: yTicks
               <XAxis type="number" dataKey="block" domain={[1, 96]} ticks={BLOCK_TICKS} interval={0} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} />
             ) : x === 'block' ? (
               <XAxis type="number" dataKey={(r) => r.block - 0.5} domain={[0, 96]} ticks={bins.map((b) => b + bin / 2)} interval={0} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} tickFormatter={(mid: number) => `${mid - bin / 2 + 1}–${mid + bin / 2}`} />
-            ) : <XAxis dataKey={x} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} ticks={ticks} minTickGap={12} {...(!time && { interval: 0, ...(data.length > 6 && { angle: -35, textAnchor: 'end', height: 52 }) })} />}
+            ) : <XAxis dataKey={x} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} ticks={ticks} minTickGap={12} {...(!time && { interval: skip, ...(data.length > 6 && { angle: -35, textAnchor: 'end', height: 52 }) })} />}
             <YAxis tick={AXIS} tickLine={false} axisLine={false} width={42} tickFormatter={compact} domain={domain} ticks={yTicks} />
             {right && <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} width={42} domain={right.domain} ticks={right.ticks} interval={0}
               tick={({ x, y, payload }) => <text x={x} y={y} dy={4} fontSize={11} fontWeight={600} fill={payload.value === right.centre ? GOOD : payload.value <= right.band[0] || payload.value >= right.band[1] ? BAD : AXIS.fill}>{fmt(payload.value, right.digits)}</text>} />}

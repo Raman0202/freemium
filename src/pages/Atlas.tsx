@@ -7,6 +7,7 @@ import { STATE_PATHS } from '../data/india-map.ts'
 import { HZ_BAND, hzLevel } from '../lib/frequency.ts'
 import { REPORT_DATE, blockTime, fmt, fmtSigned, sum } from '../lib/format.ts'
 import { useAccount, useBlock, useCompact, useFullPage, useLinkedView, useMedia, usePhone } from '../lib/hooks.ts'
+import { useTarget } from '../lib/target.ts'
 import { Regions } from './Regions.tsx'
 import { COAL_TONES, coalByRegion, DAY_MU, isRe, Power, PowerChart, REGION_COLOR, reservoirsByRegion, SOURCES, SourceWise, Stocks } from './Supply.tsx'
 
@@ -500,6 +501,7 @@ export function PowerAtlas() {
   const peakOf = (k: 'demand' | 'totalGeneration') => DAY.slice(0, block + 1).reduce((top, d, b) => (d[k] > DAY[top][k] ? b : top), 0)
   const peak = peakOf('demand'), peakGen = peakOf('totalGeneration')
   const [state, setState] = useState<AtlasRow | null>(null)
+  useTarget('#/atlas', (t) => setState(rowOf(t.id)))
   const roomy = useMedia('(min-width: 1280px)') // the map has a panel beside it; below that a state opens in a popup
   const panel = useRef<HTMLElement>(null)
   const focus = roomy ? state : null

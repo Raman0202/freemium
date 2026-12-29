@@ -18,12 +18,10 @@ export const MARKETS = ['GNA', 'T-GNA', 'REMC', 'DAM', 'RTM', 'GDAM'] as const
 export type AccessMarket = (typeof MARKETS)[number]
 export const access = {
   energy: 14720, perDay: 1472, applicants: 418, linkedEnergy: 76.1, linkedSchedules: 400, schedules: 33124,
+  exchanges: 3340, pairs: 1678,
   sold: { GNA: 6100, 'T-GNA': 2222, REMC: 3058, DAM: 1723, RTM: 1382, GDAM: 234 } as Record<AccessMarket, number>,
-  /** Average IEX DAM price, weighted by open access load, ₹/MWh. */ priceAtLoad: 5017,
+  bought: raw.bought as Record<AccessMarket, number>,
 }
-/** Applicants on bilateral schedules, largest first. */
-export const applicants = ([['SECI Trader', 901.7], ['PTC', 885.3], ['PXIL', 858.8], ['HPXL', 549.5], ['IEXL', 476.3], ['NVVNL', 406.2], ['PCKL', 387.4], ['JPL2', 299.5], ['JSW Mahanadi', 280.9], ['Punjab', 241.6]] as [string, number][]).map(([label, value]) => ({ label, value }))
-
 export type Party = { name: string; region: Region | null; state: string | null; energy: number; peak: number; peakAt: string; market: AccessMarket; partner: string | null; applicant: string | null; /** On schedules that belong to a reverse auction. */ linked: number | null; share: number }
 const parties = (rows: unknown, total: number) => named<Party>(rows, ['name', 'region', 'state', 'energy', 'peak', 'peakAt', 'market', 'partner', 'applicant', 'linked']).map((p) => ({ ...p, share: (p.energy / total) * 100 }))
 export const sellers = parties(raw.sellers, 14720)
@@ -41,31 +39,34 @@ export const windows = [
   { name: 'Solar', hours: '10:00–18:00', energy: 6294, sellers: 760, price: 3337 }, { name: 'Evening', hours: '18:00–22:00', energy: 2011, sellers: 551, price: 6961 },
 ]
 
-/** The 100 largest of the 33,124 schedules. */
-export const schedules = named<{ date: string; seller: string; buyer: string; trader: string | null; market: AccessMarket; from: string; to: string; shape: string; energy: number; peak: number }>(raw.schedules, ['date', 'seller', 'buyer', 'trader', 'market', 'from', 'to', 'shape', 'energy', 'peak']).map((s) => ({ ...s, hours: `${s.from}–${s.to}` }))
+/** The 100 largest bilateral schedules, the 100 largest exchange trades and all 400 linked to a reverse auction, of 33,124. Largest first. */
+export const schedules = named<{ date: string; seller: string; buyer: string; trader: string | null; market: AccessMarket; from: string; to: string; shape: string; energy: number; peak: number; exchange: number; linked: number }>(raw.schedules, ['date', 'seller', 'buyer', 'trader', 'market', 'from', 'to', 'shape', 'energy', 'peak', 'exchange', 'linked']).map((s) => ({ ...s, hours: `${s.from}–${s.to}` }))
+/** The 100 largest pairs of a seller and a buyer. */
+export const pairs = (raw.pairs as unknown as [string, string, AccessMarket[], number, number][]).map(([seller, buyer, markets, energy, peak]) => ({ seller, buyer, markets, energy, peak }))
+/** Energy from region to region, in MU. EX is the power exchanges. */
+export const matrix = new Map((raw.matrix as unknown as [string, string, number][]).map(([from, to, v]) => [`${from}|${to}`, v]))
 export const accessDays = raw.days.map((energy, i) => ({ day: `${i + 1} Dec`, energy }))
+/** Sold less bought in each region, exchange trades included, on each day. */
+export const netDays = accessDays.map(({ day }, i) => ({ day, ...Object.fromEntries(Object.entries(raw.net).map(([r, v]) => [r, v[i]])) }) as { day: string } & Record<Region, number>)
 export const shapes = [
   { name: 'Round the clock', energy: 7850, sellers: 300 }, { name: 'Solar hours', energy: 3500, sellers: 552 }, { name: 'Mixed hours', energy: 3249, sellers: 429 }, { name: 'Morning', energy: 98.6, sellers: 58 }, { name: 'Evening', energy: 21.5, sellers: 40 },
 ]
 
 /* ---------- Markets ---------- */
-/** IEX by day: prices in ₹/MWh, DAM blocks at the ceiling, and DAM buy bids for each MW of sell bids. */
-export const exchangeDays = ([
-  [4345, 3968, 3771, 23, 1], [4216, 4792, 4107, 21, 0.99], [4229, 4269, 4314, 21, 0.95], [4277, 4701, 4233, 20, 0.92], [4172, 4826, 4130, 19, 0.89],
-  [4148, 4066, 3289, 7, 0.76], [4734, 4795, 4240, 27, 1.11], [4815, 5115, 5031, 28, 1.44], [5394, 5201, 4810, 30, 1.47], [4841, 5026, 5745, 29, 1.61],
-]).map(([DAM, RTM, GDAM, ceiling, bids], i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, DAM, RTM, GDAM, ceiling, bids }))
+export type Product = 'DAM' | 'RTM' | 'GDAM'
+/** Each day of each market of each exchange. Price is weighted by the volume, in ₹/MWh, volumes are MU, and `cap` counts the blocks at the ceiling. */
+export const exchangeDays = named<{ date: string; exchange: string; product: Product; price: number | null; high: number | null; low: number | null; cap: number; cleared: number; buy: number; sell: number }>(raw.finder, ['date', 'exchange', 'product', 'price', 'high', 'low', 'cap', 'cleared', 'buy', 'sell']).map((r) => ({ ...r, ratio: r.sell ? r.buy / r.sell : null, unmet: r.buy - r.cleared }))
+/** IEX price of each block of each day, ₹/MWh. */
+export const heat = raw.heat as Record<Product, number[][]>
+type Peak = [value: number, date: string, block: number]
+/** Average, and the highest block of the night, the morning, the solar hours and the evening, in MW. */
+const position = (name: string, [average, ...peaks]: unknown[]) => ({ name, average, ...Object.fromEntries((peaks as Peak[]).map(([v], i) => [windows[i].name, v])), at: Object.fromEntries((peaks as Peak[]).map(([, date, b], i) => [windows[i].name, `${+date.slice(8)} Dec, ${blockTime(b)}`])) }) as { name: string; average: number; Night: number; Morning: number; Solar: number; Evening: number; at: Record<string, string> }
+export const demand = position('All India demand', raw.demand)
+export const positions = (p: Product) => [...raw.position[p].map((r, i) => position(['Cleared', 'Buy bids', 'Sell bids'][i], r)), demand]
 /** Average of the cheapest and of the dearest four hours in a row on IEX, ₹/MWh. */
 export const fourHours = { DAM: { low: 2211, high: 9069 }, RTM: { low: 2761, high: 9130 }, GDAM: { low: 2317, high: 8987 } }
-/** Buyers in the reverse auctions since 23 Nov, by MW asked for. Fill is % of the MW in auctions with a result. */
-export const auctionBuyers = ([
-  ['GUVNL', 23, 95000, 11722, 13, 14.68], ['RUVITL', 91, 41300, 871, 4, 10], ['WBSEDCL', 1, 29700, 11905, 40, 17.61], ['TANGEDCO', 40, 27550, 5436, 23, 22.34], ['AEML', 5, 18575, 6900, 64, 15.01],
-  ['PFC Consulting', 1, 17420, 570, 3, 11.44], ['PSPCL', 2, 13500, 4122, 31, 7.36], ['HPSEBL', 41, 11800, 108, 2, 9.4], ['CSPDCL', 17, 9700, 0, 0, null], ['TPDDL', 1, 6650, 2633, 40, 10.93],
-] as [string, number, number, number, number, number | null][]).map(([buyer, auctions, required, allocated, fill, price]) => ({ buyer, auctions, required, allocated, fill, price }))
-/** What the trading licensees sold, by product. Margin is ₹ crore, where it was filed. */
-export const traderProducts = [
-  { name: 'Long Term', volume: 88978, change: 2.7, margin: 541.5 }, { name: 'DAM', volume: 30479, change: 38, margin: 26.8 }, { name: 'RTM', volume: 27950, change: 15.8, margin: 24.8 },
-  { name: 'Short Term', volume: 20136, change: -11.6, margin: 38.5 }, { name: 'Intra State', volume: 17368, change: 58.4, margin: null }, { name: 'TAM', volume: 16761, change: -4.8, margin: 15.9 },
-]
+/** Each part of the day of each reverse auction since 23 Nov. `offered` is not known on DEEP. */
+export const auctionParts = named<{ no: string; hours: string | null; required: number; min: number | null; offered: number | null; allocated: number | null; price: number | null }>(raw.auctionParts, ['no', 'hours', 'required', 'min', 'offered', 'allocated', 'price'])
 /** Utilities buying through a trading licensee. Price is ₹/kWh, and `topShare` is the largest trader's share of the volume, %. */
 export const utilities = named<{ utility: string; state: string; volume: number; change: number | null; price: number | null; traders: number; top: string; topShare: number; sellers: number }>(raw.utilities, ['utility', 'state', 'volume', 'change', 'price', 'traders', 'top', 'topShare', 'sellers'])
 export const utilityTotals = { volume: 124259, change: -2, price: 4.39, top5: 42.7 }
@@ -80,24 +81,26 @@ export const GAPS = {
 export type Gap = keyof typeof GAPS
 /** How far a step of a deal has come. */
 export type Step = 'done' | 'part' | 'missing' | 'none'
-type RawDeal = { seller: string | null; buyer: string; platform: string; product: string; date: string; from: string; to: string; mw: number; price: number | null; map: keyof typeof MAPPING; due: keyof typeof DELIVERY; unclear: number; trader: string; seen: number; gaps: string }
+/** Whether the seller of an award was found. */
+export const STATUS = { full: 'Mapped', part: 'Semi mapped', conf: 'Ambiguous', none: 'Unmapped', pend: 'Mapping pending', np: 'Not published' } as const
+export const CLASSES = { rtc: 'Round the clock', mor: 'Morning', sol: 'Solar hours', eve: 'Evening', night: 'Night', mix: 'Mixed hours' } as const
+/** Where the seller comes from: the WBES schedules alone, or the trader filings too. */
+export type Level = 'wbes' | 'trader'
+type Found = keyof typeof STATUS
+type RawDeal = { seller: string | null; /** The buyer's name in WBES, or in the auction where WBES has none. */ wbes: string; platform: string; product: string; date: string; from: string; to: string; mw: number; price: number | null; map: keyof typeof MAPPING; due: keyof typeof DELIVERY; unclear: number; trader: string; seen: number; gaps: string; buyer: string; inWbes: string | null; foundWbes: Found; inBoth: string | null; foundBoth: Found; /** Deals of one auction share it. */ auction: number; window: string; class: keyof typeof CLASSES }
 /** Stands for the seller of a deal where no source names one. */
 export const UNNAMED = 'Not named'
 export const STEPS = ['Auction', 'Allocation', 'Seller in WBES', 'Trader filing', 'Schedules']
-export const deals = named<RawDeal>(raw.deals, ['seller', 'buyer', 'platform', 'product', 'date', 'from', 'to', 'mw', 'price', 'map', 'due', 'unclear', 'trader', 'seen', 'gaps']).map(({ gaps, ...d }) => {
+export const deals = named<RawDeal>(raw.deals, ['seller', 'wbes', 'platform', 'product', 'date', 'from', 'to', 'mw', 'price', 'map', 'due', 'unclear', 'trader', 'seen', 'gaps', 'buyer', 'inWbes', 'foundWbes', 'inBoth', 'foundBoth', 'auction', 'window', 'class']).map(({ gaps, ...d }, id) => {
   const list = gaps ? (gaps.split(' ') as Gap[]) : [], known = d.map !== 'deep' && d.map !== 'pend' // DEEP does not name sellers
   const steps: Step[] = [
     'done', 'done', !known ? 'none' : d.map === 'both' || d.map === 'wbes' ? 'done' : d.unclear ? 'part' : 'missing', !known ? 'none' : !d.trader ? 'missing' : list.includes('mwgap') ? 'part' : 'done',
     ({ seen: 'done', notseen: 'missing', unver: 'part', notdue: 'none' } as const)[d.due],
   ]
-  return { ...d, seller: d.seller ?? UNNAMED, mapping: MAPPING[d.map], delivery: DELIVERY[d.due], gapList: list, gaps: list.map((g) => GAPS[g][0]).join(', '), steps, progress: steps.filter((s) => s === 'done').length }
+  return { ...d, id, seller: d.seller ?? UNNAMED, status: STATUS[d.foundBoth] as string, hours: CLASSES[d.class], mapping: MAPPING[d.map], delivery: DELIVERY[d.due], gapList: list, gaps: list.map((g) => GAPS[g][0]).join(', '), steps, progress: steps.filter((s) => s === 'done').length }
 })
 export type Deal = (typeof deals)[number]
-export const dealTotals = { auctions: 458, required: 216953, sellers: 171, price: 12.52, linkedSchedules: 718 }
-/** Fill, and the share of MW whose seller is in WBES, are %. */
-export const dealProducts = ([
-  ['IEX', 'TAM', 134, 45329, 14220, 31, 8.15, 73, 25.1], ['PXIL', 'Any Day', 110, 45490, 15928, 35, 7.47, 69, 37.2], ['PXIL', 'Any Day High Price', 3, 900, 825, 92, 17.82, 100, 0], ['PXIL', 'Any Day Hydro', 1, 150, 75, 50, 7.4, 0, 0],
-  ['HPX', 'LDC', 72, 28805, 8854, 31, 8.64, 76, 6.2], ['HPX', 'LDC High Price', 2, 7850, 7850, 100, 15.01, 97, 7.7], ['DEEP', 'DEEP Short Term', 136, 88429, 39713, 45, 16.38, null, null],
-] as [string, string, number, number, number, number, number, number | null, number | null][]).map(([platform, product, auctions, required, allocated, fill, price, found, seen]) => ({ platform, product, auctions, required, allocated, fill, price, found, seen }))
-/** Deals a trading licensee filed with CERC. */
-export const dealRoutes = named<{ seller: string | null; trader: string; buyer: string; deals: number; mw: number; price: number }>(raw.routes, ['seller', 'trader', 'buyer', 'deals', 'mw', 'price']).map((r) => ({ ...r, seller: r.seller ?? UNNAMED }))
+/** The deals with the seller and the status of one mapping level. */
+export const dealsAt = (level: Level): Deal[] => deals.map((d) => ({ ...d, seller: (level === 'wbes' ? d.inWbes : d.inBoth) ?? UNNAMED, status: STATUS[level === 'wbes' ? d.foundWbes : d.foundBoth] }))
+/** Every auction since Nov 2025: with an award, without one, or still waiting for its result. MW and ₹/kWh. */
+export const events = named<{ buyer: string; platform: string; product: string; /** Null where only the result was published. */ notice: string | null; /** Of the result. */ date: string | null; from: string; result: 'res' | 'rej' | 'not'; required: number; allocated: number | null; price: number | null }>(raw.events, ['buyer', 'platform', 'product', 'notice', 'date', 'from', 'result', 'required', 'allocated', 'price'])

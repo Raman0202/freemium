@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { sum } from '../lib/format.ts'
+import * as t from './market-traders.ts'
+import { utilities } from './market-full.ts'
+import { licensees, traderTotals } from './market.ts'
+
+const near = (a: number, b: number, by: number, what = '') => assert.ok(Math.abs(a - b) <= by, `${what} ${a} is not ${b}`)
+
+test('trader filings add up to the published volumes', () => {
+  assert.deepEqual(t.TRADERS, licensees.map((l) => l.trader))
+  near(sum(t.filed.map((c) => c.volume)), traderTotals.volume, 1)
+  for (const l of licensees) near(sum(t.activity(l.trader).map((m) => m.total ?? 0)), l.volume, 1, l.trader)
+  for (const p of t.PRODUCTS) near(sum(t.league(p).map((r) => r.share)), 100, 0.01, p)
+  const [first] = t.shares('NVVN')
+  assert.equal(first.product, 'Long-term'); near(first.share, 18, 0.05); assert.deepEqual([first.rank, first.of], [3, 11])
+})
+test('every trader and company has its analytics', () => {
+  for (const name of t.TRADERS) { const a = t.analytics(name); assert.ok(a.buyers.length && a.price.length + a.margin.length, name) }
+  for (const { id, volume } of t.companies) { const c = t.company(id); near(sum(c.used.map((u) => u.volume)), volume, 0.1 + volume * 0.01, id); assert.ok(c.used.length, id) }
+  const names = new Set(utilities.map((u) => u.utility))
+  for (const p of t.parties.buyer) assert.ok(!p.utility || names.has(p.utility), p.name)
+})

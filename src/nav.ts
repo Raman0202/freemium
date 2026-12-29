@@ -1,4 +1,4 @@
-import { Activity, BatteryCharging, Building2, Calculator, ChartLine, Clock3, CloudSun, Droplets, Factory, FileSearch, Flame, Gauge, Gavel, Handshake, IndianRupee, Landmark, LayoutDashboard, Link2, Map, MapPinned, Network, ReceiptIndianRupee, Route, ShoppingCart, Store, Sun, Table2, TrendingUp, TriangleAlert, Upload, Users, Waves, Wind, Zap, type LucideIcon } from 'lucide-react'
+import { Activity, BatteryCharging, Building2, Calculator, CalendarDays, ChartLine, CloudSun, Droplets, Factory, FileSearch, Flame, Gauge, Gavel, Handshake, IndianRupee, Landmark, LayoutDashboard, Link2, Map, MapPinned, Network, ReceiptIndianRupee, ShoppingCart, Store, Sun, Table2, TrendingUp, Upload, Users, Waves, Wind, Zap, type LucideIcon } from 'lucide-react'
 
 export type View = { id: string; label: string; icon: LucideIcon }
 export type Section = { id: string; label: string; short: string; /** Heading the section is listed under in every menu; its colour is set in styles.css. */ group: string; icon: LucideIcon; /** Panels on the section's page that a link can open in full. Empty for a single page. */ views: View[]; /** What the full views add with Level 2. */ deeper?: string[]; /** Sold on its own and locked on every level, with the way to sales. What it offers. */ enterprise?: string[] }
@@ -26,21 +26,21 @@ export const SECTIONS: Section[] = [
     { id: 'plants', label: 'Coal Availability', icon: Factory },
     { id: 'prices', label: 'Market Price', icon: IndianRupee },
   ] },
-  { id: 'market', label: 'Market Monitoring', short: 'Market', group: 'Market View', icon: Store, deeper: ['Every open access seller, buyer and route', 'Every auction, trader and utility', 'Each auction deal followed to its delivery'], views: [
+  { id: 'market', label: 'Market Monitoring', short: 'Market', group: 'Market View', icon: Store, deeper: ['Every open access seller, buyer and route', 'Traders, their clients, prices and margins', 'Every auction, its buyers and seller prices'], views: [
     { id: 'summary', label: 'Open Access Summary', icon: LayoutDashboard },
     { id: 'sellers', label: 'Open Access Sellers', icon: Upload },
     { id: 'buyers', label: 'Open Access Buyers', icon: ShoppingCart },
     { id: 'flow', label: 'Power Flow', icon: Map },
-    { id: 'blocks', label: 'Open Access Time Blocks', icon: Clock3 },
     { id: 'schedules', label: 'Open Access Schedules', icon: Table2 },
-    { id: 'exchange', label: 'Power Exchange', icon: ChartLine },
-    { id: 'auctions', label: 'Reverse Auctions', icon: Gavel },
     { id: 'traders', label: 'Traders', icon: Users },
-    { id: 'utilities', label: 'Utilities', icon: Building2 },
-    { id: 'journey', label: 'Deal Journey', icon: Link2 },
-    { id: 'deals', label: 'Deals', icon: Handshake },
-    { id: 'exceptions', label: 'Deal Exceptions', icon: TriangleAlert },
-    { id: 'routes', label: 'Deal Routes', icon: Route },
+    { id: 'parties', label: 'Trader Buyers and Sellers', icon: Handshake },
+    { id: 'trader', label: 'Trader Analytics', icon: ChartLine },
+    { id: 'utilities', label: 'Utility Analytics', icon: Building2 },
+    { id: 'exchange', label: 'Power Exchange', icon: Zap },
+    { id: 'auctions', label: 'Reverse Auctions', icon: Gavel },
+    { id: 'deals', label: 'Deals', icon: Link2 },
+    { id: 'patterns', label: 'Buyer Patterns', icon: CalendarDays },
+    { id: 'prices', label: 'Seller Prices', icon: IndianRupee },
   ] },
   { id: 'price', label: 'Price Forecast', short: 'Price', group: 'GNA Products', icon: IndianRupee, deeper: ['DAM and RTM forecast for all 96 blocks', 'Low to high range of each block'], views: [
     { id: 'dam', label: 'DAM Forecast', icon: ChartLine },

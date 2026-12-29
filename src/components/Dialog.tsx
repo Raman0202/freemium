@@ -57,7 +57,7 @@ export function Dialog({ title, onClose, children, bare, large, wide, side, kind
     if (still() || (!onPhone.current && !origin && !side)) return latest.current()
     const timing = { duration: 240, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' } as const
     el.animate({ opacity: 0 }, { ...timing, pseudoElement: '::backdrop' })
-    const end = !onPhone.current && origin ? { transform: over(el, origin), opacity: 0 } : { transform: page || side ? 'translateX(100%)' : 'translateY(100%)' }
+    const end = !onPhone.current && origin ? { transform: over(el, origin), opacity: 0 } : { transform: page || side ? 'translateX(calc(100% + 12px))' : 'translateY(100%)' }
     el.animate(end, timing).finished.then(() => { if (el.isConnected) latest.current() }, () => {})
   }
   const close = () => history.back() // popstate then calls onClose, so Back and X share one path

@@ -59,7 +59,7 @@ export function route(id: string) {
   return { from, to, by: by as 'region' | 'state', energy: r[1] as number, n: r[2] as number, days: r[3] as number[], load: r[4] as number[], rows: trades.filter((t) => !t.seller.exchange && !t.buyer.exchange && t.seller[by] === from && t.buyer[by] === to) }
 }
 const REGIONS = { NR: 1, WR: 1, SR: 1, ER: 1, NER: 1 }
-/** MW in each block of one of the 100 largest schedules. */
+/** MW in each block of one of the listed schedules. */
 export const scheduleLoad = (i: number) => (raw.runs as number[][])[i]
 
 /* ---------- Traders and utilities: 12 months to Aug 2026, MU and ₹/kWh. A null price or margin was not filed. ---------- */
@@ -93,7 +93,6 @@ export const bidsOf = (no: string) => ((raw.bids as Record<string, unknown>)[auc
 type Extra = { auction: string; required: number | null; /** MW found in WBES. */ found: number | null; /** % of the allocation. */ delivered: number | null; /** MW the trader filed. */ filed: number | null; approvals: number; schedules: number }
 const extras = (raw.deals as Row[]).map(([auction, required, found, delivered, filed, approvals, schedules]) => ({ auction, required, found, delivered, filed, approvals, schedules }) as Extra)
 export const deal = (i: number) => ({ ...f.deals[i], ...extras[i] })
-export const dealIndex = new Map(f.deals.map((x, i) => [x, i]))
 /** Deals won in one auction, cheapest first. */
 export const dealsIn = (no: string) => f.deals.filter((_, i) => auctionKey(extras[i].auction) === auctionKey(no)).sort((a, b) => (a.price ?? 0) - (b.price ?? 0))
 

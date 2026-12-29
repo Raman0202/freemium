@@ -1,10 +1,10 @@
-import { lazy, Suspense, useState } from 'react'
-import { ArrowLeftRight, ArrowUpToLine, CalendarClock, ChartPie, Clock3, Coins, Gavel, IndianRupee, Link2, Route, Scale, ShoppingCart, Trophy, Zap } from 'lucide-react'
+import { useEffect, lazy, Suspense, useState } from 'react'
+import { ArrowLeftRight, ArrowUpToLine, CalendarClock, ChartPie, Clock3, Coins, Gavel, IndianRupee, Link2, Route, Scale, ShoppingCart, Trophy, Users, Zap } from 'lucide-react'
 import { Badge, C, Chart, Facts, FlowChart, FlowMap, InDialogHeader, Legend, MetricStrip, Overview, PLATFORM_COLOR, PlatformTag, RouteList, Segmented, Select, type Metric } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import * as m from '../data/market.ts'
 import { fmt, fmtSigned, sum } from '../lib/format.ts'
-import { usePhone } from '../lib/hooks.ts'
+import { useFullPage, usePhone } from '../lib/hooks.ts'
 import { SECTIONS } from '../nav.ts'
 import { MAP_REGIONS } from './Atlas.tsx'
 import { MARKET_COLOR } from './Price.tsx'
@@ -116,15 +116,17 @@ export const TRADER_FACTS = [
   { icon: ChartPie, label: 'Exchange share', value: `${fmt(m.traderTotals.exchangeShare, 1)}%`, help: 'Volume traded on the power exchanges' },
   { icon: Coins, label: 'Margin earned', value: rupee(m.traderTotals.marginEarned), unit: 'crore', help: `Average ₹${fmt(m.traderTotals.margin, 3)}/kWh, filed on 72% of the volume` },
 ]
-/* ---------- Full view: three tabs, each with its pages ---------- */
+/* ---------- Full view: four tabs, each with its pages ---------- */
 const TABS = [
-  { value: 'access', label: 'Open Access', icon: ArrowLeftRight, pages: [['summary', 'Summary'], ['sellers', 'Sellers'], ['buyers', 'Buyers'], ['flow', 'Power Flow'], ['blocks', 'Time Blocks'], ['schedules', 'Schedules']] },
-  { value: 'markets', label: 'Markets', icon: Zap, pages: [['exchange', 'Power Exchange'], ['auctions', 'Reverse Auctions'], ['traders', 'Traders'], ['utilities', 'Utilities']] },
-  { value: 'tracker', label: 'Deal Tracker', icon: Link2, pages: [['journey', 'Journey'], ['deals', 'Deals'], ['exceptions', 'Exceptions'], ['routes', 'Routes']] },
+  { value: 'access', label: 'Open Access', icon: ArrowLeftRight, pages: [['summary', 'Summary'], ['sellers', 'Sellers'], ['buyers', 'Buyers'], ['flow', 'Power Flow'], ['schedules', 'Schedules']] },
+  { value: 'traders', label: 'Traders', icon: Users, pages: [['traders', 'Traders'], ['parties', 'Buyers & Sellers'], ['trader', 'Trader Analytics'], ['utilities', 'Utility Analytics']] },
+  { value: 'markets', label: 'Markets', icon: Zap, pages: [['exchange', 'Power Exchange'], ['auctions', 'Reverse Auctions']] },
+  { value: 'tracker', label: 'Deal Tracker', icon: Link2, pages: [['deals', 'Deals'], ['patterns', 'Buyer Patterns'], ['prices', 'Seller Prices']] },
 ]
 const tabOf = (id: string) => TABS.find((t) => t.pages.some(([p]) => p === id))!
 const show = (id: string) => { location.hash = `#/market/${id}` }
-const View = lazy(() => import('./MarketFull.tsx'))
+const loadView = () => import('./MarketFull.tsx')
+const View = lazy(loadView)
 /** One page of the full view, under a switch between the pages of its tab. Phones choose from all pages at once. */
 export function MarketFull({ open }: { open: string }) {
   const phone = usePhone()
@@ -145,6 +147,8 @@ const FULL = {
 }
 
 export function MarketMonitoring() {
+  const page = useFullPage()
+  useEffect(() => { if (page) void loadView() }, [page]) // fetched ahead, so that a full view opens with its content
   return (
     <Overview
       kpis={<MetricStrip period={m.PERIOD} items={METRICS.map((x, i) => ({ ...x, onMore: () => { location.hash = `#/market/${VIEW_OF[i]}` } }))} />}

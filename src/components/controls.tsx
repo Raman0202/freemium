@@ -17,6 +17,7 @@ const STATUS_TONE: Record<string, Tone> = {
   Critical: 'destructive', Mismatch: 'destructive', Failed: 'destructive', Denied: 'destructive', Revoked: 'destructive',
   'Below norm': 'warning', 'Under construction': 'soft', Active: 'soft',
   Adequate: 'success', Verified: 'success', Available: 'success', Approved: 'success', Operational: 'success', Published: 'success', Success: 'success', Open: 'success',
+  Mapped: 'success', 'Semi mapped': 'soft', Ambiguous: 'warning', Unmapped: 'destructive', 'Mapping pending': 'info', New: 'success', 'No longer': 'destructive',
   Accepted: 'success', Rejected: 'destructive', 'Awaiting result': 'info',
   Consent: 'info', Grant: 'info',
 }

@@ -1,10 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react'
+import { filterRows, type Filter, type Picks } from '../lib/filters.ts'
 import { usePhone, useSize } from '../lib/hooks.ts'
 import { fmt, fmtSigned } from '../lib/format.ts'
 import { sortRows, type Cell, type Sort } from '../lib/sort.ts'
 import { RecordList } from '../mobile/kit.tsx'
 import { Badge, IconButton, Meter, SearchField } from './controls.tsx'
+import { FilterButton, FilterChips } from './Filters.tsx'
 import { Panel } from './layout.tsx'
 
 export type Column<R> = { key: keyof R & string; label: string; unit?: string; kind?: 'text' | 'num' | 'signed' | 'badge' | 'mono'; digits?: number; /** Dot before the heading, in the colour of its series. */ color?: string; /** Its own look on wider screens. Sorting, search and CSV still use the value. */ render?: (r: R) => ReactNode; /** Bar beside the number, full at `max`. */ bar?: { max: number; color?: (r: R) => string; /** Line on the bar, on the same scale. */ mark?: (r: R) => number; /** Draw from one value to another, not from 0 to the number. */ span?: (r: R) => [number, number] } }
@@ -33,6 +35,8 @@ function FittedTable<R extends object>({ rows, columns, initialSort, onOpen, ope
   const [ref, , height] = useSize<HTMLDivElement>()
   const [sort, setSort] = useState(initialSort)
   const [page, setPage] = useState(0)
+  const [count, setCount] = useState(rows.length)
+  if (count !== rows.length) { setCount(rows.length); setPage(0) } // another search or filter starts at the first page
   const sorted = useMemo(() => sortRows(rows, sort) as Row[], [rows, sort])
 
   const rowH = roomy ? ROOMY : ROW
@@ -91,32 +95,25 @@ export function Pager({ at, fit, total, onPage, label = 'Table pages' }: { at: n
   )
 }
 
-const csvCell = (v: Cell) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replaceAll('"', '""')}"` : String(v))
-function downloadCsv(name: string, cols: Column<never>[], rows: Row[], source?: string) {
-  const head = cols.map((c) => csvCell(c.unit ? `${c.label} (${c.unit})` : c.label))
-  // The first line travels with the file, so sample numbers are never mistaken for reported ones.
-  const lines = [[csvCell(source ?? 'Sample data - not measured values')], head, ...rows.map((r) => cols.map((c) => csvCell(typeof r[c.key] === 'number' ? +(r[c.key] as number).toFixed(3) : r[c.key])))]
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map((l) => l.join(',')).join('\r\n')], { type: 'text/csv' }))
-  a.download = `${name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}${source ? '' : '-sample'}.csv`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-}
-
-/** Panel + search + CSV + table: the standard way to show a record list. */
-export function TablePanel<R extends object>({ title, actions, search = true, source, ...table }: Parameters<typeof DataTable<R>>[0] & { title: string; actions?: ReactNode; search?: boolean; /** Where the figures come from, for the CSV. Without it they are sample data. */ source?: string }) {
+/** Panel + search + table: the standard way to show a record list. */
+export function TablePanel<R extends object>({ title, actions, search = true, filters, ...table }: Parameters<typeof DataTable<R>>[0] & { title: string; actions?: ReactNode; search?: boolean; /** Where the figures come from. Not shown while CSV download is off; its code is in git, before this change. */ source?: string; /** Filters of this table alone. */ filters?: Filter<R>[] }) {
   const [q, setQ] = useState('')
+  const [picks, setPicks] = useState<Picks>({})
+  const phone = usePhone()
   const { rows, columns } = table
+  const own = useMemo(() => filters?.filter((f) => phone || !f.phoneOnly) ?? [], [filters, phone])
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    return needle ? rows.filter((r) => columns.some((c) => String((r as Row)[c.key] ?? '').toLowerCase().includes(needle))) : rows
-  }, [q, rows, columns])
+    const passed = filterRows(rows, own, picks)
+    return needle ? passed.filter((r) => columns.some((c) => String((r as Row)[c.key] ?? '').toLowerCase().includes(needle))) : passed
+  }, [q, rows, columns, own, picks])
   return (
     <Panel flush className="table-panel" title={title} actions={<>
       {actions}
+      {own.length > 0 && <FilterButton title={title} rows={rows} filters={own} picks={picks} onChange={setPicks} />}
       {search && <SearchField value={q} onChange={setQ} label={`Search ${title}`} />}
-      <IconButton label="Download CSV" icon={Download} onClick={() => downloadCsv(title, columns as unknown as Column<never>[], shown as Row[], source)} />
     </>}>
+      <FilterChips rows={rows} filters={own} picks={picks} onChange={setPicks} />
       <DataTable {...table} rows={shown} />
     </Panel>
   )

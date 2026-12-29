@@ -15,6 +15,7 @@ python -m http.server 4173 --directory dist
 - `src/mobile/`: the phone app. `Shell.tsx` is the frame, `screens.tsx` has one screen per section, `kit.tsx` its components, `motion.ts` its transitions. `PageBody` and `DataTable` switch to their phone versions by themselves, so a full view is written once.
 - `src/pages/Landing.tsx`: landing page at `/`, one step per section of `src/nav.ts`, in the same order.
 - `src/nav.ts`: sections, and the panels a link such as `#/atlas/coal` opens in full.
+- `src/lib/search.ts`: the site search (Ctrl K or `/`), by fixed rules and in the browser only. `src/data/search.ts` lists what it finds; Level 2 adds the long market lists. A result opens its record through `src/lib/target.ts`.
 - `src/pages/Access.tsx`: login (`#/login`) and the step up to Level 2, shown to users as "Premium" (`#/unlock`). Level 1, shown to users as "Basic", is every section page; `LevelTwo` locks every full view, in a dialog; on Level 2 `FullView` opens it as a page at `#/section/id`, with only that section in the menu row (phones keep the dialog). On All India Demand Supply that row also has one section for each card on the map (`PANELS` in `Atlas.tsx`). Sign-in and payment are **stand-ins kept in the browser** (`useAccount`): connect real services, and do not send Level 2 data to a Level 1 account.
 - `src/data/index.ts`: **sample data only**. Replace each export with an API call.
 - `src/data/market.ts`: Market Monitoring figures, a fixed copy of the GNAi Power Markets overview (December 2026). Replace each export with an API call.

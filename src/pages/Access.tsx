@@ -1,59 +1,34 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import { ArrowLeft, Check, Eye, EyeOff, Lock, LockOpen } from 'lucide-react'
+import { ArrowLeft, Check, Eye, EyeOff, LockOpen } from 'lucide-react'
 import { Button, Logo, Segmented } from '../components/index.ts'
 import { MAP_VIEWBOX, STATE_PATHS } from '../data/india-map.ts'
 import { nameFrom, type Level } from '../lib/account.ts'
 import { binOf, quantileEdges } from '../lib/bins.ts'
-import { fmt } from '../lib/format.ts'
 import { useAccount, useHash } from '../lib/hooks.ts'
-import { MAP_LAYERS, SECTIONS } from '../nav.ts'
-import { LAYERS, valuesOf, type Layer } from './Atlas.tsx'
+import { SECTIONS } from '../nav.ts'
+import { valuesOf } from './Atlas.tsx'
 
-/** Each layer of the map: every state's shade (0-4, null without data) and the state with the most. */
-const MAPS = MAP_LAYERS.map(({ id, label, icon }) => {
-  const layer = id as Layer, values = valuesOf(layer)
-  const rows = Object.entries(values).filter((e): e is [string, number] => e[1] != null).sort((a, b) => b[1] - a[1])
+/** Solar generation: every state's shade, 0 to 4. States without data have none. */
+const SHADE = (() => {
+  const rows = Object.entries(valuesOf('solar')).filter((e): e is [string, number] => e[1] != null)
   const edges = quantileEdges(rows.map((r) => r[1]), 5)
-  const shade = Object.fromEntries(rows.map(([s, v]) => [s, edges.length ? (binOf(v, edges) * 4) / edges.length : 4]))
-  return { id: layer, label, icon, shade, ...LAYERS[layer], top: rows[0] }
-})
+  return Object.fromEntries(rows.map(([s, v]) => [s, edges.length ? (binOf(v, edges) * 4) / edges.length : 4]))
+})()
 /** North to south, 0 to 1: the order in which states change colour. */
 const DEPTH = Object.fromEntries(Object.entries(STATE_PATHS).map(([s, d]) => [s, Number(d.match(/-?[\d.]+ (-?[\d.]+)/)![1]) / 1143]))
 
-/** India in the layers of All India Demand Supply. Demand is open; the others open with Level 2. */
-function LevelMap({ level }: { level: Level }) {
-  const [id, setId] = useState<Layer>('demand')
-  const touched = useRef(false)
-  const pick = (l: Layer) => { touched.current = true; setId(l) }
-  useEffect(() => {
-    // Once, show that there is more behind the first layer. After unlocking, show it open.
-    const t = setTimeout(() => (level === 2 || !touched.current) && setId('solar'), level === 2 ? 250 : 1600)
-    return () => clearTimeout(t)
-  }, [level])
-  const map = MAPS.find((m) => m.id === id)!
-  const open = level === 2 || id === 'demand'
-  return (
-    <section className="level-map" data-level={level} aria-label="Data in each level">
+/** The headline and India by solar generation, on either side of the form. The map brightens when Level 2 opens. */
+const LevelMap = ({ level }: { level: Level }) => (
+  <section className="level-map" data-level={level} aria-label="About GNAi">
+    <div>
       <h2>See India’s power market. <em>Know what moves it.</em></h2>
-      <svg viewBox={MAP_VIEWBOX} role="img" aria-label={`Map of India by state: ${map.name}`} data-hue={id === 'demand' ? 'free' : open ? 'open' : 'locked'}>
-        {Object.entries(STATE_PATHS).map(([s, d]) => <path key={s} d={d} className={map.shade[s] == null ? 'none' : undefined} style={{ '--shade': map.shade[s] ?? 0, transitionDelay: `${DEPTH[s] * 700}ms` } as CSSProperties} />)}
-      </svg>
-      <div className="level-side">
-        <ul>{MAPS.map((m, i) => {
-          const free = m.id === 'demand', State = free ? null : level === 2 ? LockOpen : Lock
-          return (
-            <li key={m.id} style={{ '--i': i } as CSSProperties}>
-              <button type="button" aria-pressed={m.id === id} onClick={() => pick(m.id)}>
-                <m.icon size={18} aria-hidden /><span>{m.label}</span>{State && <State key={level} size={15} aria-label={level === 2 ? 'Open' : 'Premium'} />}
-              </button>
-            </li>
-          )
-        })}</ul>
-        <p aria-live="polite">{open ? <>Highest {map.name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}<b>{map.top[0]}, {fmt(map.top[1], map.digits)} {map.unit}</b></> : <>{map.name} of every state<b>Opens with Premium</b></>}</p>
-      </div>
-    </section>
-  )
-}
+      <p>Demand, supply and exchange prices across India, in one place.</p>
+    </div>
+    <svg viewBox={MAP_VIEWBOX} role="img" aria-label="Map of India by state: solar generation">
+      {Object.entries(STATE_PATHS).map(([s, d]) => <path key={s} d={d} className={SHADE[s] == null ? 'none' : undefined} style={{ '--shade': SHADE[s] ?? 0, transitionDelay: `${DEPTH[s] * 700}ms` } as CSSProperties} />)}
+    </svg>
+  </section>
+)
 
 function SignIn({ unlocking }: { unlocking: boolean }) {
   const { save } = useAccount()
@@ -122,19 +97,19 @@ export function Access() {
 
   return (
     <div className="access">
-      <LevelMap level={level} />
+      <header><a href="#/" aria-label="GNAi home"><Logo /></a><a href={sectionId ? page : '#/'}><ArrowLeft size={16} aria-hidden />Back</a></header>
       <main ref={main}>
-        <header><a href="#/" aria-label="GNAi home"><Logo /></a><a href={sectionId ? page : '#/'}><ArrowLeft size={16} aria-hidden />Back</a></header>
         {step === 'login' ? <SignIn unlocking={unlocking} /> : step === 'pay' ? <Unlock back={page} /> : (
           <div className="access-open">
             <i aria-hidden><LockOpen size={30} /></i>
             <h1 tabIndex={-1}>Premium is open</h1>
             <p>Every full view is yours.</p>
-            <ul>{['State, plant and block-wise data', 'Search and sort every row', 'Download any table as CSV'].map((t) => <li key={t}><Check size={16} strokeWidth={2.5} aria-hidden />{t}</li>)}</ul>
+            <ul>{['State, plant and block-wise data', 'Search and sort every row'].map((t) => <li key={t}><Check size={16} strokeWidth={2.5} aria-hidden />{t}</li>)}</ul>
             <Button variant="primary" onClick={() => location.replace(next)}>Open {section.label}</Button>
           </div>
         )}
       </main>
+      <LevelMap level={level} />
     </div>
   )
 }
