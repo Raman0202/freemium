@@ -26,7 +26,7 @@ export const toneOf = (status: string): Tone => STATUS_TONE[status] ?? 'secondar
 export const Badge = ({ children, tone }: { children: string; tone?: Tone }) => <span className={`badge badge-${tone ?? toneOf(children)}`}>{children}</span>
 
 export type Option<T extends string> = { value: T; label: string; icon?: LucideIcon }
-/** Segmented toggle with a sliding pill. `variant="bar"` is the full-width top bar. `variant="pages"` is the level under it: a round toggle with a solid teal pill. */
+/** Segmented toggle with a sliding pill. `variant="bar"` is the full-width top bar. `variant="pages"` is the level under it: a grey toggle with a solid teal pill. */
 export function Segmented<T extends string>({ options, value, onChange, label, variant = 'track' }: { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string; variant?: 'track' | 'bar' | 'pages' }) {
   const track = useRef<HTMLDivElement>(null)
   const [pill, setPill] = useState({ x: 0, w: 0 })

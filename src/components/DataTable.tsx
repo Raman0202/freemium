@@ -6,13 +6,14 @@ import { fmt, fmtSigned } from '../lib/format.ts'
 import { sortRows, type Cell, type Sort } from '../lib/sort.ts'
 import { RecordList } from '../mobile/kit.tsx'
 import { Badge, IconButton, Meter, SearchField } from './controls.tsx'
-import { FilterButton, FilterChips } from './Filters.tsx'
+import { FilterButton } from './Filters.tsx'
 import { Panel } from './layout.tsx'
 
 export type Column<R> = { key: keyof R & string; label: string; unit?: string; kind?: 'text' | 'num' | 'signed' | 'badge' | 'mono'; digits?: number; /** Dot before the heading, in the colour of its series. */ color?: string; /** Its own look on wider screens. Sorting, search and CSV still use the value. */ render?: (r: R) => ReactNode; /** Bar beside the number, full at `max`. */ bar?: { max: number; color?: (r: R) => string; /** Line on the bar, on the same scale. */ mark?: (r: R) => number; /** Draw from one value to another, not from 0 to the number. */ span?: (r: R) => [number, number] } }
 type Row = Record<string, Cell>
 
 const HEAD = 42, ROW = 46, ROOMY = 52 // px, must match styles.css
+const TEXT = 260 // px, the most a text column asks for: the rest of a wide table spaces out the other columns
 
 const isNumber = (c: Column<never>) => c.kind === 'num' || c.kind === 'signed'
 const text = (c: Column<never>, v: Cell) => (v == null || v === '' ? '—' : c.kind === 'signed' ? fmtSigned(v as number, c.digits ?? 1) : c.kind === 'num' ? fmt(v as number, c.digits ?? 0) : String(v))
@@ -32,7 +33,7 @@ export function DataTable<R extends object>(props: TableProps<R>) {
 
 function FittedTable<R extends object>({ rows, columns, initialSort, onOpen, openLabel, roomy }: TableProps<R>) {
   const cols = columns as unknown as Column<never>[]
-  const [ref, , height] = useSize<HTMLDivElement>()
+  const [ref, width, height] = useSize<HTMLDivElement>()
   const [sort, setSort] = useState(initialSort)
   const [page, setPage] = useState(0)
   const [count, setCount] = useState(rows.length)
@@ -45,7 +46,8 @@ function FittedTable<R extends object>({ rows, columns, initialSort, onOpen, ope
   const at = Math.min(page, pages - 1)
   const shown = sorted.slice(at * fit, at * fit + fit)
   const first = cols[0]
-  const textWidth = `${(roomy ? 24 : 100) / cols.filter((c) => !c.kind || c.kind === 'text').length}%`
+  const share = (roomy ? 24 : 100) / cols.filter((c) => !c.kind || c.kind === 'text').length
+  const textWidth = `${roomy || !width ? share : Math.min(share, (TEXT / width) * 100)}%`
   const open = onOpen as ((r: Row) => void) | undefined
 
   return (
@@ -114,7 +116,6 @@ export function TablePanel<R extends object>({ title, actions, search = true, fi
       {actions}
       {searchable && <SearchField value={q} onChange={setQ} label={`Search ${title}`} />}
     </>}>
-      <FilterChips rows={rows} filters={own} picks={picks} onChange={setPicks} />
       <DataTable {...table} rows={shown} />
     </Panel>
   )

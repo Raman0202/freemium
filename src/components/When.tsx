@@ -19,7 +19,7 @@ const ALL: When = { date: '', blocks: null, name: '', fits: () => true }
 const WhenContext = createContext<When>(ALL)
 export const useWhen = () => useContext(WhenContext)
 
-type Span = { from: number; to: number }
+export type Span = { from: number; to: number }
 /** The parts of the day, in the hours the market pages use. */
 const PARTS: [name: string, Icon: LucideIcon, from: number, to: number, short?: string][] = [['Morning', Sunrise, 24, 39], ['Solar', Sun, 40, 71], ['Evening', Sunset, 72, 87], ['Night', Moon, 88, 23], ['Round the clock', Clock3, 0, 95, 'RTC']]
 /** `rows` and `blocks` say what the match does on a page of rows with hours, and on one with a figure for each block. */
@@ -32,7 +32,7 @@ const MODES: { id: Mode; label: string; word: string; rows: string; blocks?: str
 ]
 
 /** A button that opens a panel: a popover, or a sheet on phones. */
-function Picker({ label, text, icon: Icon, on, children }: { label: string; text: string; icon: LucideIcon; /** A choice is in use. */ on: boolean; children: (close: () => void) => ReactNode }) {
+export function Picker({ label, text, icon: Icon, on, children }: { label: string; text: string; icon: LucideIcon; /** A choice is in use. */ on: boolean; children: (close: () => void) => ReactNode }) {
   const phone = usePhone(), id = useId()
   const btn = useRef<HTMLButtonElement>(null), pop = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -43,7 +43,9 @@ function Picker({ label, text, icon: Icon, on, children }: { label: string; text
   const place = () => {
     const r = btn.current!.getBoundingClientRect(), s = pop.current!.style
     s.top = `${r.bottom + 6}px`
-    s.right = `${Math.max(8, innerWidth - r.right)}px`
+    const left = r.left < innerWidth / 2 // in line with the side of the button that leaves more room
+    s.left = left ? `${r.left}px` : 'auto'
+    s.right = left ? 'auto' : `${Math.max(8, innerWidth - r.right)}px`
     s.maxHeight = `${innerHeight - r.bottom - 16}px`
   }
   return <>
@@ -145,6 +147,17 @@ function BlockPanel({ span, mode, rows, onSpan, onMode, onClear, close }: { span
   )
 }
 
+const PART_OF = (span: Span) => PARTS.find(([, , from, to]) => from === span.from && to === span.to)?.[0]
+/** The time block button on its own, for rows with hours. `start` is how a choice is matched until another way is picked. */
+export function BlockPicker({ span, mode, start, onChange }: { span: Span | null; mode: Mode; start: Mode; onChange: (span: Span | null, mode: Mode) => void }) {
+  const part = span && PART_OF(span)
+  return (
+    <Picker label="Time block" icon={Clock3} on={!!span} text={!span ? 'All time blocks' : `${MODES.find((x) => x.id === mode)!.label} ${part ? `${part}, ` : ''}${spanHours(span.from, span.to)}`}>{(close) => (
+      <BlockPanel span={span} mode={mode} rows onSpan={(s) => onChange(s, mode)} onMode={(m) => onChange(span, m)} onClear={() => onChange(null, start)} close={close} />
+    )}</Picker>
+  )
+}
+
 /** `period` is what the date button reads while no date is picked. The notes say what a choice cannot change on the page, and show while it is in use. */
 export type Choices = { period: string; what?: string; /** As 2026-12-30, or as 2026-12 for months. */ dates: string[]; /** 'rows' have hours of their own to match; 'figures' have one value for each block. */ blocks: 'rows' | 'figures'; dateNote?: string; blockNote?: string; /** While both are in use. */ bothNote?: string }
 /** A page with its date and time block pickers, at the end of the line of tabs. */
@@ -158,7 +171,7 @@ export function Narrow({ period, what = 'Date', dates, blocks, dateNote, blockNo
     const chosen = spanOf(span.from, span.to), hours = spanHours(span.from, span.to)
     return { date, blocks: mode === 'exclude' ? allBut(chosen) : chosen, name: rows ? `${MODES.find((x) => x.id === mode)!.word} ${hours}` : mode === 'exclude' ? `all but ${hours}` : hours, fits: (h) => fits(h, chosen, mode) }
   }, [date, span, mode, rows])
-  const part = span && PARTS.find(([, , from, to]) => from === span.from && to === span.to)?.[0]
+  const part = span && PART_OF(span)
   const text = !span ? 'All time blocks' : `${mode === 'include' ? '' : `${MODES.find((x) => x.id === mode)!.label} `}${part ? `${part}, ` : ''}${spanHours(span.from, span.to)}`
   const years = new Set(dates.map((d) => d.slice(0, 4))).size > 1
   const pickers = <>

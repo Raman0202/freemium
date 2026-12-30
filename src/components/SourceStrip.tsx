@@ -4,7 +4,8 @@ import { Dialog } from './Dialog.tsx'
 
 /** Change these with the data: they say where src/data comes from. */
 const SOURCES = [
-  ['Market figures', 'GNAi Power Markets overview, 1 to 10 Dec 2026. A fixed copy, not live.'],
+  ['Open Access Summary, Sellers and Buyers', 'Schedules from the open access workbook, 1 to 30 Dec 2026. A fixed copy, not live.'],
+  ['Other market figures', 'GNAi Power Markets overview, 1 to 10 Dec 2026. A fixed copy, not live.'],
   ['All other figures', 'Sample data for this preview, not live.'],
   ['Map outlines', 'india-maps-data on GitHub.'],
 ]

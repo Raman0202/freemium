@@ -1,5 +1,5 @@
 /** A filter of a table: a list of values to tick, or a range of numbers. */
-export type Filter<R> = { id: string; label: string; /** Only on phones, which do not show the tiles that do the same. */ phoneOnly?: boolean } & (
+export type Filter<R> = { id: string; label: string; /** Only on phones, which do not show the tiles that do the same. */ phoneOnly?: boolean; /** Filters of different sides narrow separate lists, so they leave each other's values alone. */ side?: string } & (
   | { /** The row's value, or values. */ of: (r: R) => string | null | readonly string[]; /** How a value reads. */ name?: (v: string) => string; /** Says that a row has no value. */ none?: string; /** Order by value, not by number of rows. */ inOrder?: boolean; range?: undefined }
   | { range: (r: R) => number | null; unit: string; of?: undefined }
 )
@@ -29,7 +29,8 @@ export function filterRows<R>(rows: R[], filters: Filter<R>[], picks: Picks, exc
 /** Values to tick, each with the rows it would give under the other filters. Ticked values stay, even with no rows. */
 export function optionsOf<R>(rows: R[], filters: Filter<R>[], picks: Picks, f: Filter<R>) {
   const counts = new Map((picks[f.id] ?? []).map((v) => [v, 0]))
-  for (const r of filterRows(rows, filters, picks, f.id)) for (const v of valuesOf(f, r)) counts.set(v, (counts.get(v) ?? 0) + 1)
+  const near = filters.filter((x) => !x.side || !f.side || x.side === f.side)
+  for (const r of filterRows(rows, near, picks, f.id)) for (const v of valuesOf(f, r)) counts.set(v, (counts.get(v) ?? 0) + 1)
   return [...counts].map(([value, count]) => ({ value, count, label: nameOf(f, value) }))
     .sort((a, b) => (!f.range && f.inOrder ? a.value.localeCompare(b.value) : b.count - a.count || a.label.localeCompare(b.label)))
 }
