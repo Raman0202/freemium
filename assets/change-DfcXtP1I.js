@@ -1,0 +1,1 @@
+function e(e){let t=e.filter(e=>e!==null);if(t.length<2)return null;let[n,r]=t.slice(-2);return{from:n,to:r,by:r-n,pct:n?(r-n)/Math.abs(n)*100:null,average:t.reduce((e,t)=>e+t,0)/t.length}}export{e as t};
