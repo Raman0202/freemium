@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowUp, ArrowUpLeft, CalendarClock, Moon, PanelLeft, Plus, Search, SquarePen, Sun, X, Zap } from 'lucide-react'
+import { ArrowUp, ArrowUpLeft, CalendarClock, Moon, PanelLeft, Plus, Search, SquarePen, Sun, Sunrise, X, Zap } from 'lucide-react'
 import { IconButton } from '../components/index.ts'
 import { useLinkedView, useNow, usePhone } from '../lib/hooks.ts'
 import { RingMark } from '../mobile/ring.tsx'
@@ -30,9 +30,10 @@ const REPLY = 'This is a design preview. Vidyut AI is not connected yet, so ther
 /** Question typed in the bar on another page. The chat page opens with it. */
 let asked = ''
 
-function Greeting({ name }: { name: string }) {
+export function Greeting({ name, mark }: { name: string; /** Show the time of day as an icon. */ mark?: boolean }) {
   const hour = Number(new Date(useNow()).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }))
-  return <h2>Good {hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, <span>{name}</span></h2>
+  const [part, Icon] = hour < 12 ? ['Morning', Sunrise] as const : hour < 17 ? ['Afternoon', Sun] as const : ['Evening', Moon] as const
+  return <h2>{mark && <i aria-hidden><Icon size={24} /></i>}Good {part}, <span>{name}</span></h2>
 }
 
 export function Vidyut({ account }: { account: { initials: string; name: string } }) {

@@ -17,7 +17,7 @@
 
 /* Taller than wide, and phones: the pair goes below the text */
 @media (max-width: 1023px) and (orientation: portrait), (max-width: 767px) and (min-height: 501px) { .ies { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); } }
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) { .m-app .m-page:has(> :is(.ies, .locked)) { padding-bottom: calc(80px + env(safe-area-inset-bottom)); } .ies { border: 0; border-radius: 0; box-shadow: none; padding-block: 14px; } }
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) { .m-app .m-page:has(> .locked) { padding-bottom: calc(80px + env(safe-area-inset-bottom)); } .ies { border: 0; border-radius: 0; box-shadow: none; padding-block: 14px; } }
 /* Phones: the heading of the points is for screen readers only, which leaves its height to the pair */
 @media (max-width: 767px) { .ies-go { height: 40px; margin-top: 12px; padding: 0 18px; font-size: 15px; } .ies-safe { position: relative; margin-top: 14px; padding-top: 12px; } .ies-safe h3 { position: absolute; clip-path: inset(50%); } .ies-safe ul { gap: 5px 10px; font-size: 12px; } .ies-safe i { width: 16px; height: 16px; } }
 /* A phone on its side is too short for all of it: the one place it scrolls */

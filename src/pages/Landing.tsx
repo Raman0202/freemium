@@ -1,15 +1,16 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Info, Mail, MapPinned, Megaphone, Menu, Network, Pause, Play, ReceiptIndianRupee, Signal, Wifi, Zap, Lock } from 'lucide-react'
-import { Breakdown, Button, Dialog, IconButton, IndiaMap, Logo, RegionDemand, type Part } from '../components/index.ts'
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Activity, ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Mail, MapPinned, Megaphone, Menu, Network, Pause, Play, ReceiptIndianRupee, Signal, Wifi, Zap, Lock, type LucideIcon } from 'lucide-react'
+import { Breakdown, Button, Dialog, Facts, IconButton, IndiaMap, Logo, RegionDemand, type Part } from '../components/index.ts'
 import * as d from '../data/index.ts'
-import { avg, blockTime, fmt, sum } from '../lib/format.ts'
+import { flow } from '../data/market.ts'
+import { avg, blockTime, fmt } from '../lib/format.ts'
 import { useAccount, useBlock, useMedia } from '../lib/hooks.ts'
-import { ENTERPRISE, GROUPS, pathOf, SECTIONS, TABS } from '../nav.ts'
-import { PowerChart } from './Supply.tsx'
+import { ENTERPRISE, GROUPS, isPublic, pathOf, SECTIONS, TABS } from '../nav.ts'
+import { PowerDay } from './Supply.tsx'
 import { DAY, MAP_REGIONS, SOURCES } from './Atlas.tsx'
 import { BillingPair } from './Billing.tsx'
 import { IesPair } from './Ies.tsx'
-import { RegionFlows } from './Market.tsx'
+import { crossing, FLOW_FACTS, FlowPanel } from './Market.tsx'
 import { MARKET_COLOR, PriceChart } from './Price.tsx'
 import { VidyutPreview } from './Vidyut.tsx'
 
@@ -61,6 +62,7 @@ function Phone({ screen }: { screen: Screen }) {
 
 /** Headline beside the app on a laptop and a phone. The toggle picks what they show; price and demand appear side by side. */
 function Hero({ onStart }: { onStart: () => void }) {
+  const { account } = useAccount()
   const [screen, setScreen] = useState<Preview>('price')
   const alone = useMedia('(max-width: 767px)') // the laptop is hidden, so the phone follows the toggle
   return (
@@ -71,7 +73,7 @@ function Hero({ onStart }: { onStart: () => void }) {
         <p>Track demand and supply, forecast DAM and RTM prices, monitor market volumes, size BESS projects and verify power bills, all in one suite.</p>
         <div className="hero-actions">
           <Button variant="primary" onClick={onStart}>Explore analytics<ArrowRight size={18} aria-hidden /></Button>
-          <a className="btn btn-outline" href="#/atlas">Open GNAi</a>
+          <a className="btn btn-outline" href={account ? '#/home' : '#/atlas'}>Open GNAi</a>
         </div>
         <div className="hero-preview">
           <span id="hero-preview">Preview</span>
@@ -100,9 +102,7 @@ const OTHERS: [id: string, text: string][] = [
 ]
 
 /** The panels of each section, by its id: the headline figure, the view, and what the figure is made of. */
-type Step = { title: string; text: string; figure: [value: string, unit: string, note: string]; view: ReactNode; parts?: ReactNode }
-const SOLD = d.REGIONS.map((r): Part => [d.REGION_NAME[r], sum(d.regionFlows.filter((f) => f.from === r).map((f) => f.value))]).sort((a, b) => b[1] - a[1])
-const VIA_EXCHANGE = sum(d.regionFlows.filter((f) => f.to === 'Exchange').map((f) => f.value))
+type Step = { title: string; text: string; figure: [value: string, unit: string, note: string]; view: ReactNode; parts?: ReactNode; /** Its own icon, colour and button, where a section has more than one panel. */ own?: { icon: LucideIcon; color: string; cta: string; href: string } }
 
 /** Lowest to highest price of each market, on a scale from zero to the price cap. The line in each bar is the average. */
 function PriceRanges() {
@@ -125,16 +125,17 @@ function PriceRanges() {
 }
 
 function useSteps(): Record<string, Step[]> {
-  const block = useBlock(), now = DAY[block]
+  const block = useBlock(), now = DAY[block], { level } = useAccount()
   return {
-    atlas: [{ title: 'State-wise Demand', text: 'Demand of every state in the current time block, with the total for each region.', figure: [fmt(now.demand), 'MW', `All India demand, block ${block + 1}`],
+    atlas: [{ own: { icon: MapPinned, color: '#34656d', cta: 'View State Map', href: '#/atlas' }, title: 'State-wise Demand', text: 'Demand of every state in the current time block, with the total for each region.', figure: [fmt(now.demand), 'MW', `All India demand, block ${block + 1}`],
       view: <RegionDemand values={now.states} total={now.demand} regions={MAP_REGIONS} /> },
-    { title: 'Demand Supply Position', text: 'Demand, generation and grid frequency for 96 time blocks, with the CERC band of 49.90–50.05 Hz.', figure: [fmt(now.totalGeneration), 'MW', `All India generation, block ${block + 1}`],
-      view: <PowerChart />, parts: <Breakdown name="Generation by source" note={`Block ${block + 1}`} unit="MW" parts={SOURCES.map(([key, label, , color]): Part => [label, now.generation[key], color]).sort((a, b) => b[1] - a[1])} /> }],
+    // The full view is for Level 2. The map page shows the same figures on a card to everyone.
+    { own: { icon: Activity, color: '#dd6a34', cta: 'View Supply Position', href: level === 2 ? '#/atlas/power' : '#/atlas' }, title: 'Demand Supply Position', text: 'Demand, generation and grid frequency for 96 time blocks, with the CERC band of 49.90–50.05 Hz.', figure: [fmt(now.totalGeneration), 'MW', `All India generation, block ${block + 1}`],
+      view: <PowerDay />, parts: <Breakdown name="Generation by source" note={`Block ${block + 1}`} unit="MW" parts={SOURCES.map(([key, label, , color]): Part => [label, now.generation[key], color]).sort((a, b) => b[1] - a[1])} /> }],
     price: [{ title: 'DAM Price Forecast', text: 'Day-ahead market price for 96 time blocks, with the forecast range and previous day MCP.', figure: [`₹${fmt(avg(DAM), 2)}`, '/kWh', 'Average DAM price'],
       view: <PriceChart market="DAM" rows={d.prices.DAM} />, parts: <PriceRanges /> }],
-    market: [{ title: 'Region to Region', text: 'Energy sold by seller region and buyer region, including power exchange volume.', figure: [fmt(sum(SOLD.map((r) => r[1]))), 'MU', 'Energy sold'],
-      view: <RegionFlows />, parts: <Breakdown name="Energy sold by region" note={`${fmt(VIA_EXCHANGE, 1)} MU through power exchanges`} unit="MU" parts={SOLD} /> }],
+    market: [{ title: 'Power Flow', text: 'Where scheduled power is sold and bought between grid regions, with the largest routes.', figure: [fmt(flow.bilateral), 'MU', `Bilateral flow, ${crossing} crosses regions`],
+      view: <FlowPanel top={8} />, parts: <Facts items={FLOW_FACTS} /> }],
   }
 }
 
@@ -196,7 +197,7 @@ export function Landing() {
       <header className="land-top">
         <Logo /><span className="sr">GNAi</span>
         <nav aria-label="Main"><a href="#/" aria-current="page">Home</a>{PLACES.map((g) => <button key={g.name} type="button" onClick={() => go(g.name)}>{g.name}</button>)}</nav>
-        {account ? <a className="btn btn-primary" href="#/atlas">Open GNAi</a> : <a className="btn btn-primary" href="#/login">Login</a>}
+        {account ? <a className="btn btn-primary" href="#/home">Open GNAi</a> : <a className="btn btn-primary" href="#/login">Login</a>}
         <IconButton className="land-menu" label="Menu" icon={Menu} aria-haspopup="dialog" onClick={() => setMenu(true)} />
       </header>
       <div className="land-hero"><Hero onStart={() => go(GROUPS[0].name)} /></div>
@@ -209,15 +210,15 @@ export function Landing() {
       <main className="journey">
         {PAIRS.map((g) => (
           <section key={g.name} id={`go-${g.name}`} className="group" aria-labelledby={`group-${g.sections[0].id}`} data-group={g.name}>
-            <header><h2 id={`group-${g.sections[0].id}`}>{g.name}</h2><p><Info size={16} aria-hidden />Preview with sample data</p></header>
+            <header><h2 id={`group-${g.sections[0].id}`}>{g.name}</h2></header>
             <div className="pair">{g.sections.flatMap((s) => steps[s.id].map((step, i) => {
-              const id = i ? `${s.id}-${i}` : s.id
+              const id = i ? `${s.id}-${i}` : s.id, Icon = step.own?.icon ?? s.icon, locked = !account && !isPublic(s)
               return (
-                <section key={id} id={`go-${id}`} className="step" aria-labelledby={`step-${id}`}>
+                <section key={id} id={`go-${id}`} className="step" style={step.own && { '--tone': step.own.color } as CSSProperties} aria-labelledby={`step-${id}`}>
                   <header>
-                    <p className="step-name"><i aria-hidden><s.icon size={18} /></i>{s.label}</p>
-                    <a className="btn btn-primary" href={pathOf(s)}>Open {s.label}<ArrowRight size={16} aria-hidden /></a>
-                    <div><h3 id={`step-${id}`}>{step.title}</h3><p>{step.text}</p></div>
+                    <h3 id={`step-${id}`}><i aria-hidden><Icon size={20} /></i>{step.title}</h3>
+                    <a className="btn btn-primary" href={locked ? `#/login/${s.id}` : step.own?.href ?? pathOf(s)} title={locked ? 'Login needed' : undefined}>{step.own?.cta ?? `Open ${s.label}`}{locked ? <Lock size={15} aria-label="Login needed" /> : <ArrowRight size={16} aria-hidden />}</a>
+                    <p>{step.text}</p>
                     <p className="step-figure"><strong>{step.figure[0]}</strong> {step.figure[1]}<span>{step.figure[2]}</span></p>
                   </header>
                   <div className="step-body"><div className="step-view">{step.view}</div>{step.parts}</div>

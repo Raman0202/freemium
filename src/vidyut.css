@@ -1,6 +1,8 @@
 /* Vidyut AI: the chat page, and the round button that opens it */
 .v-fab { --grow: 600ms; position: fixed; z-index: 5; right: 20px; bottom: 20px; display: flex; justify-content: flex-end; width: 44px; height: 44px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 3px #fff, 0 8px 20px rgb(34 50 58 / .3); transition: width var(--grow) var(--ease), height var(--grow) var(--ease), right var(--grow) var(--ease), scale var(--fast) var(--ease); }
-.v-fab:not(.bar) { animation: v-float 4s ease-in-out infinite; } .v-fab:not(.bar):is(:hover, :focus-within) { animation-play-state: paused; scale: 1.06; } .v-fab:not(.bar):active { scale: .96; }
+/* On app pages: the round one sits on the edge of the strip, the bar above it. */
+.app ~ .v-fab { bottom: 3px; } .app ~ .v-fab.bar { bottom: 40px; }
+.v-fab:not(.bar) { animation: v-float 4s ease-in-out infinite; } .app ~ .v-fab:not(.bar) { animation: none; scale: .86; transform-origin: 100% 100%; } .v-fab:not(.bar):is(:hover, :focus-within) { animation-play-state: paused; scale: 1.06; } .v-fab:not(.bar):active { scale: .96; }
 .v-fab button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #22323a; color: #f18e52; transition: width var(--grow) var(--ease), height var(--grow) var(--ease), margin var(--grow) var(--ease); }
 /* On All India Demand Supply it is a glowing bar for a question. On every other page it closes back to the round button. */
 .v-fab.bar { width: clamp(200px, 14vw, 250px); height: 40px; box-shadow: 0 2px 8px rgb(36 73 79 / .1); } .v-fab.bar button { width: 30px; height: 30px; margin: 5px; } .v-fab.bar svg { width: 16px; }

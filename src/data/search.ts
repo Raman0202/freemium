@@ -1,7 +1,7 @@
 /** What the search can find: pages, and the records behind them. `loadFull` adds the long lists, which only Level 2 may open. */
-import { blockTime } from '../lib/format.ts'
+import { blockTime, dateText } from '../lib/format.ts'
 import type { Doc, Kind } from '../lib/search.ts'
-import { linksOf, SECTIONS } from '../nav.ts'
+import { HOME, linksOf, SECTIONS } from '../nav.ts'
 import { atlas, coalPlants, demandStates, hydroStations, prices, REGION_NAME, reservoirs, type Region } from './index.ts'
 import { auctions, licensees } from './market.ts'
 
@@ -12,6 +12,7 @@ export const KINDS: Kind[] = [
 ]
 
 const PAGE_WORDS: Record<string, string> = {
+  home: 'overview start gna tgna collective bilateral reservoir forecast',
   coal: 'thermal stock fuel', solar: 'renewable re', wind: 'renewable re', hydro: 'water dam renewable', bess: 'battery storage', power: 'frequency load generation shortage', regions: 'zone', generation: 'fuel mix thermal nuclear gas', sources: 're solar wind hydro',
   reservoir: 'water dam storage', plants: 'coal thermal stock critical', prices: 'mcp rate dam rtm', exchange: 'iex pxil hpx mcp clearing dam rtm gdam', auctions: 'ra deep tender bid', traders: 'trading licensee margin', trader: 'licensee', utilities: 'discom',
   deals: 'tracker mapping', flow: 'corridor route interregional', schedules: 'wbes gna', summary: 'gna tgna remc', dam: 'day ahead market price tomorrow', rtm: 'real time market price', billing: 'invoice bill verification dsm', epm: 'enterprise portfolio procurement deviation dsm', ies: 'india energy stack dataset',
@@ -35,7 +36,7 @@ const list = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).
 /** Pages, and the records whose lists every page loads anyway. */
 export const BASE: Doc[] = [
   ...SECTIONS.filter((s) => s.views.length).map((s): Doc => ({ kind: 'page', title: s.label, note: s.group, words: s.short, path: `#/${s.id}` })),
-  ...SECTIONS.flatMap((s) => linksOf(s).map((v): Doc => ({ kind: 'page', title: v.label, note: s.views.length ? s.label : s.group, words: `${v.id} ${PAGE_WORDS[v.id] ?? ''}`, path: v.path }))),
+  ...[HOME, ...SECTIONS].flatMap((s) => linksOf(s).map((v): Doc => ({ kind: 'page', title: v.label, note: s.views.length ? s.label : s === HOME ? 'After login' : s.group, words: `${v.id} ${PAGE_WORDS[v.id] ?? ''}`, path: v.path }))),
   ...atlas.map((a): Doc => {
     const s = demandStates.find((x) => x.state === a.state)
     return { kind: 'state', title: a.state, alias: STATE_CODES[a.state], note: a.region ? `${REGION_NAME[a.region]} Region` : undefined, words: 'demand peak load', facets: place(a.state, a.region), nums: s && { mw: s.peak, mu: s.energy, change: s.change }, path: '#/atlas', target: { kind: 'state', id: a.state } }
@@ -60,7 +61,7 @@ export async function loadFull(): Promise<Doc[]> {
     ...party('seller', f.sellers), ...party('buyer', f.buyers),
     ...f.deals.map((x): Doc => {
       const seller = x.seller === f.UNNAMED ? null : x.seller
-      return { kind: 'deal', title: seller ? `${seller} to ${x.buyer}` : x.buyer, note: list(x.platform, x.product, `from ${x.from}`, x.status), words: x.wbes, facets: { platform: x.platform, product: x.product, status: x.status, buyer: x.buyer, seller, trader: x.trader }, nums: { mw: x.mw, price: x.price }, path: '#/market/deals', target: { kind: 'deal', id: String(x.id) }, locked: true }
+      return { kind: 'deal', title: seller ? `${seller} to ${x.buyer}` : x.buyer, note: list(x.platform, x.product, `from ${dateText(x.from)}`, x.status), words: x.wbes, facets: { platform: x.platform, product: x.product, status: x.status, buyer: x.buyer, seller, trader: x.trader }, nums: { mw: x.mw, price: x.price }, path: '#/market/deals', target: { kind: 'deal', id: String(x.id) }, locked: true }
     }),
   ]
 }

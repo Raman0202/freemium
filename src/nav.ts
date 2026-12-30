@@ -1,4 +1,4 @@
-import { Activity, BatteryCharging, Building2, Calculator, CalendarDays, ChartLine, CloudSun, Droplets, Factory, FileSearch, Flame, Gauge, Gavel, Handshake, IndianRupee, Landmark, LayoutDashboard, Link2, Map, MapPinned, Network, ReceiptIndianRupee, ShoppingCart, Store, Sun, Table2, TrendingUp, Upload, Users, Waves, Wind, Zap, type LucideIcon } from 'lucide-react'
+import { Activity, BatteryCharging, Building2, Calculator, CalendarDays, ChartLine, CloudSun, Droplets, Factory, FileSearch, Flame, Gauge, Gavel, Handshake, House, IndianRupee, Landmark, LayoutDashboard, Link2, Map, MapPinned, Network, ReceiptIndianRupee, ShoppingCart, Store, Sun, Table2, TrendingUp, Upload, Users, Waves, Wind, Zap, type LucideIcon } from 'lucide-react'
 
 export type View = { id: string; label: string; icon: LucideIcon }
 export type Section = { id: string; label: string; short: string; /** Heading the section is listed under in every menu; its colour is set in styles.css. */ group: string; icon: LucideIcon; /** Panels on the section's page that a link can open in full. Empty for a single page. */ views: View[]; /** What the full views add with Level 2. */ deeper?: string[]; /** Sold on its own and locked on every level, with the way to sales. What it offers. */ enterprise?: string[] }
@@ -57,10 +57,16 @@ export const SECTIONS: Section[] = [
   { id: 'billing', label: 'Billing Desk', short: 'Billing', group: ENTERPRISE, icon: ReceiptIndianRupee, views: [], enterprise: ['Every power bill verified before you pay', 'Any excess billed, found'] },
   { id: 'ies', label: 'IES', short: 'IES', group: ENTERPRISE, icon: Network, views: [], enterprise: ['Power market datasets, shared and received', 'Built on the India Energy Stack'] },
 ]
+/** Where a login leads. Not one of SECTIONS: the landing page and its menus are about the products. */
+export const HOME: Section = { id: 'home', label: 'Home', short: 'Home', group: 'Home', icon: House, views: [] }
+/** Every page of the app, in menu order. */
+export const PAGES_IN_ORDER = [HOME, ...SECTIONS]
 /** The sections under their headings, in the order of SECTIONS. */
 export const GROUPS = [...new Set(SECTIONS.map((s) => s.group))].map((name) => ({ name, sections: SECTIONS.filter((s) => s.group === name) }))
 /** Sections in the desktop tab bar. Vidyut AI is opened by its floating button instead, and the enterprise products are beside the search. */
 export const TABS = SECTIONS.filter((s) => s.id !== 'vidyut' && !s.enterprise)
+/** Open without a login: All India Demand Supply, and the enterprise pages, which only lead to sales. */
+export const isPublic = (s: Section) => s.id === 'atlas' || !!s.enterprise
 export const pathOf = (s: Section, v?: View) => (v ? `#/${s.id}/${v.id}` : `#/${s.id}`)
 /** Links to list for a section: its panels, or the page itself when it is a single page. */
 export const linksOf = (s: Section) => (s.views.length ? s.views.map((v) => ({ ...v, path: pathOf(s, v) })) : [{ id: s.id, label: s.label, icon: s.icon, path: pathOf(s) }])

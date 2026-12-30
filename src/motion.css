@@ -1,31 +1,25 @@
 /* Page changes on larger screens, set off by lib/hooks.ts. Phones have their own in mobile/mobile.css. */
 :root[data-way] {
   .app .page { view-transition-name: page; }
-  .nav-bar > .seg-bar { view-transition-name: menu; } .nav-bar > .seg-bar .seg-pill, .full-tab { view-transition-name: tab; }
+  .sections [aria-current] { view-transition-name: tab; }
   .full-tools { view-transition-name: tools; } .v-fab { view-transition-name: vidyut; }
 }
 /* The transition moves these. Off for good and not only meanwhile, or their own way in would start when it ends. */
-@supports (view-transition-name: none) { .app :is(.page, .full, .full-tab) { animation: none; } }
-/* Opening or closing a full view: its menu slides in, or the sections slide back. The page and the clock stay still. */
-:root[data-way=open] .nav-bar:has(.full-tab) { animation: bar-in var(--sheet) var(--ease); } :root[data-way=close] .nav-bar:not(:has(.full-tab)) { --from: -100%; animation: bar-in var(--sheet) var(--ease); }
-@keyframes bar-in { from { transform: translateX(var(--from, 100%)); } }
+@supports (view-transition-name: none) { .app :is(.page, .full) { animation: none; } }
 /* Menus that just appeared have their highlight in place from the start */
-:root:is([data-way=open], [data-way=close], [data-way=fade]) .seg-pill { transition: none; }
+:root[data-way=fade] .seg-pill { transition: none; }
 /* Clicks go through to the page while it moves */
 :root[data-way]::view-transition { pointer-events: none; }
 :root[data-way]::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
-:root[data-way]::view-transition-group(menu), :root[data-way]::view-transition-group(tools) { z-index: 1; } :root[data-way]::view-transition-group(vidyut) { z-index: 2; }
+:root[data-way]::view-transition-group(tools) { z-index: 1; } :root[data-way]::view-transition-group(vidyut) { z-index: 2; }
 /* The tab changes width, but its text keeps its size */
 :root[data-way]::view-transition-image-pair(tab) { overflow: clip; border-radius: 10px; }
 :root[data-way]::view-transition-old(tab), :root[data-way]::view-transition-new(tab) { height: 100%; animation-duration: .3s; }
 
 :root[data-way]::view-transition-old(page) { animation: page-out .11s ease-in both; } :root[data-way]::view-transition-new(page) { animation: page-in .4s cubic-bezier(.22, 1, .36, 1) .09s both; }
-:root[data-way]::view-transition-old(menu) { animation: page-out .1s ease-in both; } :root[data-way]::view-transition-new(menu) { animation: page-in .3s ease-out .12s both; }
 :root[data-way]::view-transition-old(tools) { animation: tools-out .12s ease-in both; } :root[data-way]::view-transition-new(tools) { animation: tools-in .42s cubic-bezier(.22, 1, .36, 1) .1s both; }
 @keyframes page-out { to { opacity: 0; transform: var(--out, none); } } @keyframes page-in { from { opacity: 0; transform: var(--in, none); } }
 @keyframes tools-out { to { opacity: 0; transform: translateX(28px); } } @keyframes tools-in { from { opacity: 0; transform: translateX(56px); } }
 /* Sections slide from the side their tab is on */
 :root[data-way=on]::view-transition-old(page) { --out: translateX(-32px); } :root[data-way=on]::view-transition-new(page) { --in: translateX(64px); }
 :root[data-way=back]::view-transition-old(page) { --out: translateX(32px); } :root[data-way=back]::view-transition-new(page) { --in: translateX(-64px); }
-/* Between sections the menu itself holds still */
-:root:is([data-way=on], [data-way=back])::view-transition-old(menu) { animation: page-out .2s both; } :root:is([data-way=on], [data-way=back])::view-transition-new(menu) { animation: page-in .2s both; }

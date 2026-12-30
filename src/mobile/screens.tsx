@@ -1,8 +1,8 @@
 import { useMemo, useState, type CSSProperties, type JSX } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { C, IndiaMap, Segmented } from '../components/index.ts'
+import { Badge, C, IndiaMap, Segmented } from '../components/index.ts'
 import * as d from '../data/index.ts'
-import { clearing, licensees, PERIOD } from '../data/market.ts'
+import { auctionResults, clearing, licensees, PERIOD } from '../data/market.ts'
 import { avg, blockTime, fmt, fmtSigned } from '../lib/format.ts'
 import { MAP_LAYERS, SECTIONS } from '../nav.ts'
 import { CoalStock, RE_BY_SOURCE, RE_SHARE, ReservoirLevels } from '../pages/Supply.tsx'
@@ -11,8 +11,9 @@ import { DAY, INSTALLED, LAYERS, LayerDetail, MAP_REGIONS, MARKETS, Move, SOURCE
 import { Bess } from '../pages/Bess.tsx'
 import { Billing } from '../pages/Billing.tsx'
 import { Epm } from '../pages/Epm.tsx'
+import { HomeLoader } from '../pages/HomeLoader.tsx'
 import { Ies } from '../pages/Ies.tsx'
-import { AUCTION_FACTS, AuctionPanel, EXCHANGE_FACTS, FLOW_FACTS, FlowPanel, MarketFull, METRICS, PriceCurves, TRADER_FACTS } from '../pages/Market.tsx'
+import { AUCTION_FACTS, AuctionPlatforms, EXCHANGE_FACTS, MarketFull, METRICS, mw, PartiesPanel, priceOf, PriceCurves, TRADER_FACTS, when } from '../pages/Market.tsx'
 import { CapabilityFlow, Forecast } from '../pages/Price.tsx'
 import { BarRows, BlockLine, Brief, Card, DayChart, Hero, Split, StatGrid, useDetails, useScrub } from './kit.tsx'
 import { useGlide } from './motion.ts'
@@ -132,8 +133,15 @@ function MarketScreen() {
         <Brief section="market" />
       </Hero>
       <Card title="Power Exchange" {...to('exchange')}><div className="m-flow"><PriceCurves /></div><StatGrid items={EXCHANGE_FACTS} /></Card>
-      <Card title="Power Flow" {...to('flow')}><FlowPanel /><StatGrid items={FLOW_FACTS} /></Card>
-      <Card title="Reverse Auctions" {...to('auctions')}><AuctionPanel /><StatGrid items={AUCTION_FACTS} /></Card>
+      <Card title="Top Buyers and Sellers" unit="MU" {...to('buyers')}><PartiesPanel /></Card>
+      <Card title="Reverse Auctions" {...to('auctions')}>
+        <div className="auctions"><AuctionPlatforms /></div>
+        <h3 className="m-sub">Latest results</h3>
+        <ul className="m-rows">{auctionResults.slice(0, 5).map((a) => (
+          <li key={a.platform + a.no}><span><b>{a.buyer}</b><small>{a.platform}, {when(a.date)}</small></span><span className="end"><b>{mw(a.allocated!)} <small>of {fmt(a.required)} MW{a.price !== null && `, ₹${priceOf(a)}`}</small></b><Badge>{a.status}</Badge></span></li>
+        ))}</ul>
+        <StatGrid items={AUCTION_FACTS} />
+      </Card>
       <Card title="Top traders" {...to('traders')}><BarRows rows={licensees.slice(0, 5).map((t) => ({ label: t.trader, value: t.share, text: `${fmt(t.share, 1)}%`, note: `${fmt(t.volume)} MU` }))} /><StatGrid items={TRADER_FACTS} /></Card>
       {view}
     </>
@@ -141,4 +149,4 @@ function MarketScreen() {
 }
 
 /** Phone screen of each section, by section id. */
-export const SCREENS: Record<string, () => JSX.Element> = { atlas: AtlasScreen, price: PriceScreen, market: MarketScreen, bess: Bess, ies: Ies, billing: Billing, epm: Epm }
+export const SCREENS: Record<string, () => JSX.Element> = { home: HomeLoader, atlas: AtlasScreen, price: PriceScreen, market: MarketScreen, bess: Bess, ies: Ies, billing: Billing, epm: Epm }

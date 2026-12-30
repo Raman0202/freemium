@@ -26,8 +26,8 @@ export const toneOf = (status: string): Tone => STATUS_TONE[status] ?? 'secondar
 export const Badge = ({ children, tone }: { children: string; tone?: Tone }) => <span className={`badge badge-${tone ?? toneOf(children)}`}>{children}</span>
 
 export type Option<T extends string> = { value: T; label: string; icon?: LucideIcon }
-/** Segmented toggle with a sliding pill. `variant="bar"` is the full-width top bar. */
-export function Segmented<T extends string>({ options, value, onChange, label, variant = 'track' }: { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string; variant?: 'track' | 'bar' }) {
+/** Segmented toggle with a sliding pill. `variant="bar"` is the full-width top bar. `variant="pages"` is the level under it: plain headings on a line, with the pill as an underline. */
+export function Segmented<T extends string>({ options, value, onChange, label, variant = 'track' }: { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string; variant?: 'track' | 'bar' | 'pages' }) {
   const track = useRef<HTMLDivElement>(null)
   const [pill, setPill] = useState({ x: 0, w: 0 })
   useLayoutEffect(() => {
@@ -60,14 +60,14 @@ export function Segmented<T extends string>({ options, value, onChange, label, v
   )
 }
 
-type SelectProps<T extends string> = { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string }
+type SelectProps<T extends string> = { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string; icon?: LucideIcon; /** Why there is nothing to choose. */ disabled?: string }
 /** One choice from a list: a dropdown, or a bottom sheet on phones. */
 export function Select<T extends string>(props: SelectProps<T>) {
   return usePhone() ? <PickSheet {...props} /> : <Dropdown {...props} />
 }
 
 /** Custom dropdown on the native popover (top layer, light dismiss, Esc). */
-function Dropdown<T extends string>({ options, value, onChange, label }: SelectProps<T>) {
+function Dropdown<T extends string>({ options, value, onChange, label, icon: Icon, disabled }: SelectProps<T>) {
   const id = useId()
   const btn = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
@@ -88,8 +88,8 @@ function Dropdown<T extends string>({ options, value, onChange, label }: SelectP
   }
   return (
     <>
-      <button ref={btn} type="button" className="select" popoverTarget={id} aria-haspopup="listbox" aria-label={label}>
-        <span>{options.find((o) => o.value === value)?.label}</span><ChevronDown size={14} aria-hidden />
+      <button ref={btn} type="button" className="select" popoverTarget={id} aria-haspopup="listbox" aria-label={Icon ? `${label}: ${options.find((o) => o.value === value)?.label}` : label} disabled={!!disabled} title={disabled}>
+        {Icon && <Icon size={14} aria-hidden />}<span>{options.find((o) => o.value === value)?.label}</span><ChevronDown size={14} aria-hidden />
       </button>
       <div ref={pop} id={id} popover="auto" className="menu" role="listbox" aria-label={label} onKeyDown={keys}
         onBeforeToggle={place} onToggle={(e) => { if (e.newState === 'open') pop.current!.querySelector<HTMLElement>('[aria-selected=true]')?.focus() }}>

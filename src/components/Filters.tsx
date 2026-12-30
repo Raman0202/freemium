@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { ChevronDown, SlidersHorizontal, X } from 'lucide-react'
+import { SlidersHorizontal, X } from 'lucide-react'
 import { filterRows, inUse, nameOf, optionsOf, type Filter, type Picks } from '../lib/filters.ts'
 import { fmt } from '../lib/format.ts'
 import { usePhone } from '../lib/hooks.ts'
@@ -8,6 +8,8 @@ import { Dialog } from './Dialog.tsx'
 
 type Props<R> = { rows: R[]; filters: Filter<R>[]; picks: Picks; onChange: (p: Picks) => void }
 
+const SEARCH_FROM = 10 // more options than this get a search field
+const WIDTH = 300 // of the popover, in px. Must match styles.css.
 /** Button with the filters of one table: in a popover, or in a sheet on phones. */
 export function FilterButton<R>({ title, ...props }: Props<R> & { title: string }) {
   const phone = usePhone(), id = useId()
@@ -16,10 +18,11 @@ export function FilterButton<R>({ title, ...props }: Props<R> & { title: string 
   const used = props.filters.filter((f) => inUse(f, props.picks)).length
   const place = () => {
     const r = btn.current!.getBoundingClientRect(), s = pop.current!.style
-    const below = innerHeight - r.bottom - 14, above = r.top - 14, up = below < 300 && above > below, height = Math.min(400, up ? above : below)
-    s.top = `${up ? r.top - 6 - height : r.bottom + 6}px`
-    s.left = `${Math.max(8, Math.min(r.left, innerWidth - 468))}px`
-    s.height = `${height}px`
+    const below = innerHeight - r.bottom - 14, above = r.top - 14, up = below < 380 && above > below
+    s.top = up ? 'auto' : `${r.bottom + 6}px`
+    s.bottom = up ? `${innerHeight - r.top + 6}px` : 'auto'
+    s.left = `${Math.max(8, r.left + WIDTH + 8 > innerWidth ? r.right - WIDTH : r.left)}px`
+    s.maxHeight = `${Math.min(420, up ? above : below)}px`
   }
   return (
     <>
@@ -36,25 +39,21 @@ export function FilterButton<R>({ title, ...props }: Props<R> & { title: string 
 }
 
 function Choices<R>({ rows, filters, picks, onChange, onDone }: Props<R> & { onDone: () => void }) {
-  const phone = usePhone(), id = useId()
-  const [at, setAt] = useState<string | null>(filters[0].id)
+  const [at, setAt] = useState(filters[0].id)
+  const f = filters.find((x) => x.id === at) ?? filters[0]
+  const set = (v: string[]) => onChange({ ...picks, [f.id]: v })
   const left = filterRows(rows, filters, picks).length
   return (
     <div className="filter-list">
-      <ul>{filters.map((f) => {
-        const set = (v: string[]) => onChange({ ...picks, [f.id]: v })
-        const on = at === f.id
-        return (
-          <li key={f.id}>
-            <button type="button" aria-expanded={on} aria-controls={id} onClick={() => setAt(on && phone ? null : f.id)}><span>{f.label}</span>{inUse(f, picks) && <em>{f.range ? 1 : picks[f.id].length}</em>}<ChevronDown size={14} aria-hidden /></button>
-            {on && <div id={id} className="filter-pane">{f.range ? <Range label={f.label} unit={f.unit} values={rows.map(f.range).filter((v) => v !== null)} value={picks[f.id] ?? ['', '']} onChange={set} />
-              : <Ticks label={f.label} options={optionsOf(rows, filters, picks, f)} value={picks[f.id] ?? []} onChange={set} />}</div>}
-          </li>
-        )
-      })}</ul>
+      {filters.length > 1 ? <div className="filter-names" role="group" aria-label="Filter by">{filters.map((x) => (
+        <button key={x.id} type="button" aria-pressed={x === f} onClick={() => setAt(x.id)}>{x.label}{inUse(x, picks) && <em>{x.range ? 1 : picks[x.id].length}</em>}</button>
+      ))}</div> : <b className="filter-name">{f.label}</b>}
+      {f.range ? <Range key={f.id} label={f.label} unit={f.unit} values={rows.map(f.range).filter((v) => v !== null)} value={picks[f.id] ?? ['', '']} onChange={set} />
+        : <Ticks key={f.id} label={f.label} options={optionsOf(rows, filters, picks, f)} value={picks[f.id] ?? []} onChange={set} />}
       <footer>
-        <Button variant="ghost" disabled={!filters.some((f) => inUse(f, picks))} onClick={() => onChange({})}>Clear all</Button>
-        <Button variant="primary" onClick={onDone}>Show {fmt(left)} {left === 1 ? 'row' : 'rows'}</Button>
+        <span aria-live="polite">{left === rows.length ? '' : `${fmt(left)} of `}{fmt(rows.length)} {rows.length === 1 ? 'row' : 'rows'}</span>
+        {filters.some((x) => inUse(x, picks)) && <button type="button" onClick={() => onChange({})}>Clear all</button>}
+        <Button variant="soft" onClick={onDone}>Done</Button>
       </footer>
     </div>
   )
@@ -62,17 +61,22 @@ function Choices<R>({ rows, filters, picks, onChange, onDone }: Props<R> & { onD
 
 function Ticks({ label, options, value, onChange }: { label: string; options: ReturnType<typeof optionsOf>; value: string[]; onChange: (v: string[]) => void }) {
   const [q, setQ] = useState('')
-  const needle = q.trim().toLowerCase(), shown = options.filter((o) => o.label.toLowerCase().includes(needle))
+  const needle = q.trim().toLowerCase(), shown = options.filter((o) => o.label.toLowerCase().includes(needle)), names = shown.map((o) => o.value)
+  const picked = names.filter((v) => value.includes(v)).length, every = picked === names.length, long = options.length > SEARCH_FROM || !!q
   return (
     <div className="filter-ticks">
-      {(options.length > 10 || q) && <SearchField value={q} onChange={setQ} label={`Search ${label}`} />}
-      <ul>{shown.map((o) => (
-        <li key={o.value}><label>
-          <input type="checkbox" checked={value.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...value, o.value] : value.filter((v) => v !== o.value))} />
-          <span>{o.label}</span><small>{fmt(o.count)}</small>
-        </label></li>
-      ))}</ul>
-      {!shown.length && <p>No results found.</p>}
+      {long && <SearchField value={q} onChange={setQ} label={`Search ${label}`} />}
+      <ul className={long ? 'long' : undefined}>
+        {shown.length > 1 && <li><label className="all">
+          <input type="checkbox" checked={every} ref={(el) => { if (el) el.indeterminate = picked > 0 && !every }} onChange={() => onChange(every ? value.filter((v) => !names.includes(v)) : [...new Set([...value, ...names])])} /><span>Select all</span>
+        </label></li>}
+        {shown.map((o) => (
+          <li key={o.value}><label>
+            <input type="checkbox" checked={value.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...value, o.value] : value.filter((v) => v !== o.value))} /><span>{o.label}</span><small>{fmt(o.count)}</small>
+          </label></li>
+        ))}
+        {!shown.length && <li className="none">No results found.</li>}
+      </ul>
     </div>
   )
 }

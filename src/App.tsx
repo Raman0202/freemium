@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useState, type JSX } from 'react'
-import { CalendarDays, Clock3, Bell, House, Lock, Search, X } from 'lucide-react'
-import { Badge, Button, Dialog, DialogTools, IconButton, Logo, Segmented } from './components/index.ts'
+import { CalendarDays, Clock3, Bell, House, Lock, Search } from 'lucide-react'
+import { Badge, Button, Dialog, DialogTools, IconButton, Logo, SourceStrip } from './components/index.ts'
 import { coalPlants, prices } from './data/index.ts'
 import { initialsOf } from './lib/account.ts'
 import { blockAt, blockTime, fmt } from './lib/format.ts'
@@ -8,13 +8,14 @@ import { useAccount, useFullPage, useHash, useNow, usePhone } from './lib/hooks.
 import { aimAt, type Target } from './lib/target.ts'
 import { SCREENS } from './mobile/screens.tsx'
 import { PhoneShell } from './mobile/Shell.tsx'
-import { ENTERPRISE, GROUPS, pathOf, SECTIONS, TABS } from './nav.ts'
+import { ENTERPRISE, GROUPS, HOME, isPublic, PAGES_IN_ORDER, pathOf, SECTIONS, TABS } from './nav.ts'
 import { Access } from './pages/Access.tsx'
 import { PowerAtlas } from './pages/Atlas.tsx'
 import { Bess } from './pages/Bess.tsx'
 import { Billing } from './pages/Billing.tsx'
 import { Epm } from './pages/Epm.tsx'
 import { Ies } from './pages/Ies.tsx'
+import { HomeLoader } from './pages/HomeLoader.tsx'
 import { Landing } from './pages/Landing.tsx'
 import { MarketMonitoring } from './pages/Market.tsx'
 import { PriceForecast } from './pages/Price.tsx'
@@ -23,7 +24,7 @@ import { Vidyut, VidyutButton } from './pages/Vidyut.tsx'
 const loadSearch = () => import('./components/SearchPalette.tsx')
 const SearchPalette = lazy(loadSearch)
 
-const PAGES: Record<string, () => JSX.Element> = { atlas: PowerAtlas, price: PriceForecast, market: MarketMonitoring, bess: Bess, ies: Ies, billing: Billing, epm: Epm }
+const PAGES: Record<string, () => JSX.Element> = { home: HomeLoader, atlas: PowerAtlas, price: PriceForecast, market: MarketMonitoring, bess: Bess, ies: Ies, billing: Billing, epm: Epm }
 
 const peakPrice = Math.max(...prices.DAM.map((p) => p.forecast))
 const ALERTS = [
@@ -36,18 +37,26 @@ function VidyutPage() {
   return <Vidyut account={{ name, initials: initialsOf(name) }} />
 }
 
-const sectionOf = (hash: string) => SECTIONS.find((s) => s.id === hash.split('/')[1]) ?? SECTIONS[0]
+const sectionOf = (hash: string) => PAGES_IN_ORDER.find((s) => s.id === hash.split('/')[1]) ?? SECTIONS[0]
 /** Whether the address asks for one of the section's full views. */
 const hasView = (hash: string) => sectionOf(hash).views.some((v) => v.id === hash.split('/')[2])
 
+/** Takes the place of a page that needs a login. The address after #/login is where to go next, and Back skips the locked page. */
+function ToLogin({ hash }: { hash: string }) {
+  useEffect(() => { location.replace(`#/login/${hash.replace(/^#\//, '')}`) }, [hash])
+  return null
+}
+
 /** The bare address is the landing page, #/login and #/unlock the way in, and #/section the app. */
 export function App() {
+  const { account } = useAccount()
   const hash = useHash()
   const phone = usePhone()
   const fullPage = useFullPage()
   if (/^#\/(login|unlock)(\/|$)/.test(hash)) return <Access />
   const home = /^#?\/?$/.test(hash)
-  const { id } = sectionOf(hash)
+  const section = sectionOf(hash), { id } = section
+  if (!home && !account && !isPublic(section)) return <ToLogin hash={hash} />
   // One button for every page, so that it can move between its two forms.
   return <>{home ? <Landing /> : <Shell />}{(home || (!phone && id !== 'vidyut')) && <VidyutButton bar={!home && id === 'atlas' && !(fullPage && hasView(hash))} />}</>
 }
@@ -60,7 +69,7 @@ function Shell() {
   const [open, setOpen] = useState<'search' | 'alerts' | 'more' | 'account' | null>(null)
   const section = sectionOf(hash)
   const fullPage = useFullPage()
-  const full = fullPage && section.id !== 'vidyut' && hasView(hash)
+  const menu = fullPage && section.id !== 'vidyut' && section.views.length > 0 // the page fills it, see PageMenu
   const [tools, setTools] = useState<HTMLElement | null>(null)
   const Page = section.id === 'vidyut' ? VidyutPage : (phone ? SCREENS : PAGES)[section.id]
 
@@ -77,7 +86,6 @@ function Shell() {
     return () => removeEventListener('keydown', key)
   }, [])
 
-  const goSection = (id: string) => { location.hash = `#/${id}` }
   // Replaces the dialog's own history entry, so Back returns to the previous page and not to the dialog.
   const goFromDialog = (path: string, target?: Target) => { location.replace(path); setOpen(null); setTimeout(() => aimAt(target ?? null)) }
 
@@ -85,17 +93,19 @@ function Shell() {
     <>
       {phone ? <PhoneShell section={section} alerts={ALERTS.length} initials={initials} onOpen={setOpen}>{page}</PhoneShell> : <div className="app">
       <header className="top">
-        <a className="brand" href="#/" aria-label="GNAi home"><Logo /></a>
+        <a className="brand" href={account ? '#/home' : '#/'} aria-label="GNAi home"><Logo /></a>
+        <nav className="sections" aria-label="Sections">{(account ? [HOME, ...TABS] : TABS).map((s) => { const Icon = account || isPublic(s) ? s.icon : Lock; return <a key={s.id} href={pathOf(s)} aria-label={s.label} aria-current={s === section ? 'page' : undefined}><Icon size={15} aria-hidden /><span>{s.label}</span><span className="short">{s.short}</span></a> })}</nav>
         <nav className="ent" aria-label={ENTERPRISE}>{SECTIONS.filter((s) => s.enterprise).map((s) => <a key={s.id} href={pathOf(s)} aria-current={s === section ? 'page' : undefined} title={`${s.label}: enterprise product, contact sales`}><i><s.icon size={14} aria-hidden /><Lock size={8} strokeWidth={3} aria-label="Locked" /></i>{s.label}</a>)}</nav>
-        <button type="button" className="search-open" onPointerEnter={() => void loadSearch()} onClick={() => setOpen('search')}><Search size={18} aria-hidden /><span>Search pages, plants, traders, auctions…</span><kbd>Ctrl K</kbd></button>
+        <IconButton className="search-open" label="Search (Ctrl K)" icon={Search} onPointerEnter={() => void loadSearch()} onClick={() => setOpen('search')} />
         <IconButton className="bell" label={`Alerts, ${ALERTS.length}`} icon={Bell} onClick={() => setOpen('alerts')}>{ALERTS.length > 0 && <em>{ALERTS.length}</em>}</IconButton>
-        {account ? <button type="button" className="avatar" aria-label="Account" title="Account" onClick={() => setOpen('account')}>{initials}</button> : <a className="btn btn-primary login" href={`#/login/${section.id}`}>Login</a>}
+        {account ? <button type="button" className="avatar" aria-label="Account" title="Account" onClick={() => setOpen('account')}>{initials}</button> : <a className="btn btn-primary login" href="#/login">Login</a>}
       </header>
-      <div className="nav-row"><div className="nav-clip"><div key={String(full)} className="nav-bar">{full ? <><a className="full-tab" href={pathOf(section)} aria-label={`Close, back to ${section.label}`} title="Close full view"><section.icon size={15} aria-hidden /><span>{section.label}</span><i aria-hidden><X size={14} strokeWidth={2.5} /></i></a><div ref={setTools} className="full-tools" /></> : <Segmented variant="bar" label="Sections" value={section.id} onChange={goSection} options={TABS.map((s) => ({ value: s.id, label: s.label, icon: s.icon }))} />}</div></div><Clock /></div>
+      <div className="nav-row">{menu ? <div className="nav-bar"><div ref={setTools} className="full-tools" /></div> : <p className="nav-page"><section.icon size={15} aria-hidden />{section.label}</p>}<Clock /></div>
 
       <main key={section.id} className="page" aria-label={section.label}>
-        <DialogTools value={full ? tools : null}>{page}</DialogTools>
+        <DialogTools value={menu ? tools : null}>{page}</DialogTools>
       </main>
+      <SourceStrip />
       </div>}
 
       {open === 'search' && <Suspense fallback={null}><SearchPalette onClose={() => setOpen(null)} onGo={goFromDialog} /></Suspense>}
@@ -107,16 +117,16 @@ function Shell() {
       {open === 'account' && (
         <Dialog title="Account" onClose={() => setOpen(null)}>
           <div className="account"><i className="avatar" aria-hidden>{initials}</i><div><b>{account?.name ?? 'Guest'}</b><span>{account?.email ?? 'Not logged in'}</span></div><Badge tone={level === 2 ? 'success' : 'soft'}>{level === 2 ? 'Premium' : 'Basic'}</Badge></div>
-          <p>{level === 2 ? 'Every full view is open. Enterprise products are separate: contact sales.' : 'Every market page is open. Premium opens the full data behind them.'}</p>
+          <p>{!account ? 'All India Demand Supply is open to everyone. Log in for your Home, markets, price forecast and Vidyut AI.' : level === 2 ? 'Every full view is open. Enterprise products are separate: contact sales.' : 'Every market page is open. Premium opens the full data behind them.'}</p>
           <div className="account-actions">
-            {level === 1 && <Button variant="primary" onClick={() => goFromDialog(`#/unlock/${section.id}`)}>Unlock Premium</Button>}
-            {account ? <Button onClick={() => { save(null); setOpen(null) }}>Log out</Button> : <Button onClick={() => goFromDialog(`#/login/${section.id}`)}>Login</Button>}
+            {account && level === 1 && <Button variant="primary" onClick={() => goFromDialog(`#/unlock/${section.id}`)}>Unlock Premium</Button>}
+            {account ? <Button onClick={() => { goFromDialog('#/atlas'); save(null) }}>Log out</Button> : <Button variant="primary" onClick={() => goFromDialog('#/login')}>Login</Button>}
           </div>
         </Dialog>
       )}
       {open === 'more' && (
         <Dialog title="All pages" onClose={() => setOpen(null)}>
-          <div className="more"><button type="button" onClick={() => goFromDialog('#/')}><i aria-hidden><House size={20} /></i><span>Home</span></button>{GROUPS.map((g) => <Fragment key={g.name}><h3 data-group={g.name}>{g.name}</h3>{g.sections.map((s) => <button key={s.id} type="button" aria-current={s === section ? 'page' : undefined} onClick={() => goFromDialog(pathOf(s))}><i aria-hidden><s.icon size={20} /></i><span>{s.label}</span></button>)}</Fragment>)}</div>
+          <div className="more"><button type="button" onClick={() => goFromDialog(account ? '#/home' : '#/')}><i aria-hidden><House size={20} /></i><span>Home</span></button>{GROUPS.map((g) => <Fragment key={g.name}><h3 data-group={g.name}>{g.name}</h3>{g.sections.map((s) => <button key={s.id} type="button" aria-current={s === section ? 'page' : undefined} onClick={() => goFromDialog(pathOf(s))}><i aria-hidden><s.icon size={20} /></i><span>{s.label}</span></button>)}</Fragment>)}</div>
         </Dialog>
       )}
     </>

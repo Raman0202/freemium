@@ -27,3 +27,11 @@ test('every trader, utility, schedule and deal has its details', () => {
   f.schedules.forEach((s, i) => near(sum(x.scheduleLoad(i)) / 4000, s.energy, 0.1, s.seller))
   f.deals.forEach((_, i) => assert.ok(x.deal(i).auction))
 })
+
+test('utility moves are sorted by size and leave out plants on the interstate grid', () => {
+  for (const side of ['buyer', 'seller'] as const) {
+    const rows = x.utilityMoves(side)
+    assert.ok(rows.length > 5 && rows.every((r, i) => r.state && (!i || Math.abs(r.by) <= Math.abs(rows[i - 1].by))))
+    assert.deepEqual([rows[0].to, rows[0].to - rows[0].from], [x.party(side, rows[0].name)!.days.at(-1), rows[0].by])
+  }
+})

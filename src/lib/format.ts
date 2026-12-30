@@ -13,6 +13,9 @@ const day = (offset: number) => {
 }
 export const REPORT_DATE = day(-1)
 
+/** "2026-12-17 12:00" gives "17 Dec 2026, 12:00". Any other text stays as it is. */
+export const dateText = (s: string) => s.replace(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?$/, (_, date, time) => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) + (time ? `, ${time}` : ''))
+
 /** 15-minute block start, "HH:MM" */
 export const blockTime = (b: number) => `${String(Math.floor(b / 4) % 24).padStart(2, '0')}:${String((b % 4) * 15).padStart(2, '0')}`
 /** Index (0-95) of the running 15-minute block in Indian time, whatever the device's time zone. */

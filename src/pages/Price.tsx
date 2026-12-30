@@ -1,8 +1,10 @@
 import { useState, type CSSProperties } from 'react'
 import { ArrowLeftRight, CalendarClock, Map as MapIcon, Zap, type LucideIcon } from 'lucide-react'
-import { C, Chart, InDialogHeader, Overview, PageBody, Segmented, TablePanel } from '../components/index.ts'
+import { C, Chart, InDialogHeader, Overview, PageBody, PageMenu, Segmented, TablePanel } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { avg, blockTime, fmt, fmtSigned } from '../lib/format.ts'
+import { useFullPage } from '../lib/hooks.ts'
+import { SECTIONS } from '../nav.ts'
 
 type Row = (typeof d.prices)['DAM'][number]
 export const MARKET_COLOR: Record<d.Market, string> = { DAM: C[1], RTM: C[2] }
@@ -47,6 +49,7 @@ export function CapabilityFlow() {
 
 /** Full view of one market, with a toggle for the other. `open` is the linked id: dam or rtm. */
 export function Forecast({ open }: { open: string }) {
+  const page = useFullPage() // there the menu row switches between the two
   const [market, setMarket] = useState<d.Market>(open === 'rtm' ? 'RTM' : 'DAM')
   const [res, setRes] = useState<'15' | '60'>('15')
   const blocks = d.prices[market]
@@ -60,7 +63,7 @@ export function Forecast({ open }: { open: string }) {
   const color = MARKET_COLOR[market], soft = `color-mix(in srgb, ${color} 45%, #fff)`
   return (
     <>
-    <InDialogHeader><Segmented label="Market" value={market} onChange={setMarket} options={[{ value: 'DAM', label: 'DAM' }, { value: 'RTM', label: 'RTM' }]} /></InDialogHeader>
+    {!page && <InDialogHeader><Segmented label="Market" value={market} onChange={setMarket} options={[{ value: 'DAM', label: 'DAM' }, { value: 'RTM', label: 'RTM' }]} /></InDialogHeader>}
     <PageBody
       filtersBelow
       filters={<>
@@ -86,6 +89,8 @@ export function Forecast({ open }: { open: string }) {
   )
 }
 
+const VIEWS = SECTIONS.find((s) => s.id === 'price')!.views.map((v) => ({ value: v.id, label: v.label, icon: v.icon }))
+
 export function PriceForecast() {
   const [dam, rtm] = (['DAM', 'RTM'] as const).map((m) => d.prices[m].map((r) => r.forecast))
   const at = (a: number[], v: number) => `at ${blockTime(a.indexOf(v))}`
@@ -100,6 +105,7 @@ export function PriceForecast() {
         { label: 'Average spread', value: fmtSigned(avg(rtm) - avg(dam), 2), unit: '₹/kWh', sub: 'RTM minus DAM' },
       ]}
       columns="2fr 1fr" areas={['dam other']}
+      menu={(open, setOpen) => <PageMenu value={open} onOpen={setOpen} options={VIEWS} />}
       panels={[
         { id: 'dam', alias: ['rtm'], title: 'Price Forecast', node: <div className="markets"><MarketSection market="DAM" /><MarketSection market="RTM" /></div>, View: Forecast },
         { id: 'other', title: 'DAM–RTM Spread and Market Splitting', node: <CapabilityFlow /> },

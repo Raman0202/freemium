@@ -3,10 +3,11 @@ import { CircleCheck, CircleHelp, Clock3, EyeOff, FileQuestion, Scale, TrendingD
 import { BarList, C, Chart, PageBody, Panel, PLATFORM_COLOR, Segmented, TablePanel, type Column } from '../components/index.ts'
 import * as f from '../data/market-full.ts'
 import * as m from '../data/market.ts'
+import { inHours } from '../lib/blocks.ts'
 import type { Filter } from '../lib/filters.ts'
 import { fmt, sum } from '../lib/format.ts'
 import { useMedia } from '../lib/hooks.ts'
-import { DEAL_COLUMNS, DEAL_SOURCE, Heat, monthName, monthsBetween, pct, useOpen } from './MarketFull.tsx'
+import { DEAL_COLUMNS, DEAL_SOURCE, Heat, monthName, monthsBetween, pct, useOpen, useWhen } from './MarketFull.tsx'
 import { SourceTiles, type Tile } from './Supply.tsx'
 
 const mwOf = (rows: { mw: number }[]) => sum(rows.map((x) => x.mw))
@@ -17,6 +18,11 @@ const DEAL_FILTERS: Filter<f.Deal>[] = [
   { id: 'status', label: 'Seller found', phoneOnly: true, of: (x) => x.status }, { id: 'platform', label: 'Platform', of: (x) => x.platform }, { id: 'product', label: 'Product', of: (x) => x.product }, { id: 'hours', label: 'Hours', of: (x) => x.hours }, { id: 'delivery', label: 'Delivery status', of: (x) => x.delivery },
   { id: 'month', label: 'Delivery month', of: (x) => monthsBetween(x.from, x.to), name: monthName, inOrder: true }, { id: 'buyer', label: 'Buyer', of: (x) => x.buyer }, { id: 'seller', label: 'Seller', of: (x) => x.seller }, { id: 'trader', label: 'Trader', of: (x) => x.trader, none: 'Not filed' }, { id: 'price', label: 'Price', unit: '₹/kWh', range: (x) => x.price },
 ]
+/** The deals of a level with a result on the date picked, and with the block picked in their hours. */
+function useDeals(level: f.Level) {
+  const { date, block, on } = useWhen()
+  return { on, all: useMemo(() => f.dealsAt(level).filter((x) => (!date || x.date === date) && (block === null || inHours(x.window, block))), [level, date, block]) }
+}
 const LevelToggle = ({ value, onChange }: { value: f.Level; onChange: (l: f.Level) => void }) => <Segmented label="Sellers from" value={value} onChange={onChange} options={[{ value: 'wbes', label: 'WBES' }, { value: 'trader', label: 'WBES + Traders' }]} />
 
 /* ---------- Deals ---------- */
@@ -24,24 +30,23 @@ const STATUS_LOOK: Record<string, [icon: LucideIcon, color: string, help: string
   Mapped: [CircleCheck, C[0], 'One seller fits the allocation'], 'Semi mapped': [Scale, C[2], 'Part of the allocation has a seller'], Ambiguous: [FileQuestion, '#D9A21B', 'Several sellers fit the allocation'],
   Unmapped: [CircleHelp, '#D64545', 'No seller fits the allocation'], 'Mapping pending': [Clock3, '#8B6FC0', 'The result is not in the mapping yet'], 'Not published': [EyeOff, C[4], 'DEEP does not name the sellers'],
 }
-const FIRST_MONTHS = [...Map.groupBy(f.deals, (x) => x.from.slice(0, 7))].sort(([a], [b]) => a.localeCompare(b)).map(([month, rows]) => ({ month: shortMonth(month), price: priceOf(rows), ...Object.fromEntries(m.PLATFORMS.map((p) => [p, mwOf(rows.filter((x) => x.platform === p))])) }))
-const known = f.deals.filter((x) => x.map !== 'deep' && x.map !== 'pend')
-const COVERAGE = [
-  { label: 'Allocated, sellers published', value: mwOf(known) }, { label: 'Found in WBES', value: mwOf(f.deals.filter((x) => x.steps[2] === 'done')), color: C[2] },
-  { label: 'Filed by a trader', value: mwOf(f.deals.filter((x) => x.trader)), color: C[1] }, { label: 'Seen in schedules', value: mwOf(f.deals.filter((x) => x.due === 'seen')), color: C[3] },
+const firstMonths = (deals: f.Deal[]) => [...Map.groupBy(deals, (x) => x.from.slice(0, 7))].sort(([a], [b]) => a.localeCompare(b)).map(([month, rows]) => ({ month: shortMonth(month), price: priceOf(rows), ...Object.fromEntries(m.PLATFORMS.map((p) => [p, mwOf(rows.filter((x) => x.platform === p))])) }))
+const coverage = (deals: f.Deal[]) => [
+  { label: 'Allocated, sellers published', value: mwOf(deals.filter((x) => x.map !== 'deep' && x.map !== 'pend')) }, { label: 'Found in WBES', value: mwOf(deals.filter((x) => x.steps[2] === 'done')), color: C[2] },
+  { label: 'Filed by a trader', value: mwOf(deals.filter((x) => x.trader)), color: C[1] }, { label: 'Seen in schedules', value: mwOf(deals.filter((x) => x.due === 'seen')), color: C[3] },
 ]
 function Deals() {
   const open = useOpen(), roomy = useMedia('(min-width: 1400px)')
   const [level, setLevel] = useState<f.Level>('wbes')
   const [status, setStatus] = useState<string | null>(null)
   const [chart, setChart] = useState<'mw' | 'price' | 'cover'>('mw')
-  const all = useMemo(() => f.dealsAt(level), [level]), rows = status ? all.filter((x) => x.status === status) : all
+  const { all, on } = useDeals(level), months = useMemo(() => firstMonths(all), [all]), covered = coverage(all), rows = status ? all.filter((x) => x.status === status) : all
   const auctions = new Set(all.map((x) => x.auction)).size
   return (
     <PageBody
       kpis={[
         { label: 'Allocations', value: fmt(all.length), sub: `in ${fmt(auctions)} auctions` }, { label: 'Allocated', value: fmt(mwOf(all)), unit: 'MW' }, { label: 'Average price', value: fmt(priceOf(all), 2), unit: '₹/kWh' },
-        { label: 'Buyers', value: fmt(new Set(all.map((x) => x.buyer)).size) }, { label: 'Sellers', value: fmt(new Set(all.map((x) => x.seller)).size - 1), sub: 'named' }, { label: 'Seen in schedules', value: fmt(all.filter((x) => x.due === 'seen').length), unit: 'allocations' },
+        { label: 'Buyers', value: fmt(new Set(all.map((x) => x.buyer)).size) }, { label: 'Sellers', value: fmt(new Set(all.map((x) => x.seller).filter((s) => s !== f.UNNAMED)).size), sub: 'named' }, { label: 'Seen in schedules', value: fmt(all.filter((x) => x.due === 'seen').length), unit: 'allocations' },
       ]}
       top={<SourceTiles slim pick={status} onPick={setStatus} items={Object.values(f.STATUS).map((s): Tile => {
         const of = all.filter((x) => x.status === s), [icon, color, help] = STATUS_LOOK[s]
@@ -51,13 +56,13 @@ function Deals() {
       panes={[
         { id: 'months', label: 'Months', node: (
           <Panel title={{ mw: 'By first delivery', price: 'By first delivery', cover: 'MW followed' }[chart]} actions={<Segmented label="Figure" value={chart} onChange={setChart} options={[{ value: 'mw', label: 'MW' }, { value: 'price', label: 'Price' }, { value: 'cover', label: 'Mapping' }]} />}>
-            {chart === 'cover' ? <BarList unit="MW" digits={0} items={COVERAGE} total={COVERAGE[0].value} />
-              : chart === 'price' ? <Chart key="price" label="Average price by first month of delivery" data={FIRST_MONTHS} x="month" unit="₹/kWh" digits={2} series={[{ key: 'price', name: 'Average price', color: C[1] }]} />
-                : <Chart key="mw" label="Allocated MW by first month of delivery" data={FIRST_MONTHS} x="month" unit="MW" series={m.PLATFORMS.map((p) => ({ key: p, name: p, color: PLATFORM_COLOR[p], type: 'bar' as const, stack: true }))} />}
+            {chart === 'cover' ? <BarList unit="MW" digits={0} items={covered} total={covered[0].value} />
+              : chart === 'price' ? <Chart key="price" label="Average price by first month of delivery" data={months} x="month" unit="₹/kWh" digits={2} series={[{ key: 'price', name: 'Average price', color: C[1] }]} />
+                : <Chart key="mw" label="Allocated MW by first month of delivery" data={months} x="month" unit="MW" series={m.PLATFORMS.map((p) => ({ key: p, name: p, color: PLATFORM_COLOR[p], type: 'bar' as const, stack: true }))} />}
           </Panel>
         ) },
         { id: 'table', label: 'Deals', node: (
-          <TablePanel filters={DEAL_FILTERS} title={status ?? 'All allocations'} actions={<LevelToggle value={level} onChange={setLevel} />} source={DEAL_SOURCE} rows={rows} initialSort={{ key: 'date', dir: -1 }} onOpen={(x) => open('deal', String(x.id))} direct openLabel="Open deal"
+          <TablePanel key={on} filters={DEAL_FILTERS} title={`${status ?? 'All allocations'}${on}`} actions={<LevelToggle value={level} onChange={setLevel} />} source={DEAL_SOURCE} rows={rows} initialSort={{ key: 'date', dir: -1 }} onOpen={(x) => open('deal', String(x.id))} direct openLabel="Open deal"
             columns={[...DEAL_COLUMNS.filter((c) => roomy || (c.key !== 'product' && c.key !== 'from')), ...(roomy ? [{ key: 'hours' as const, label: 'Hours' }] : [])]} />
         ) },
       ]}
@@ -148,25 +153,25 @@ function ladder(deals: f.Deal[]) {
   }).sort((a, b) => a.price - b.price), all = sellers.map((s) => s.price), cuts = [quantile(all, 1 / 3), quantile(all, 2 / 3)]
   return { cuts, sellers: sellers.map((s) => ({ ...s, tier: TIERS[s.price <= cuts[0] ? 0 : s.price <= cuts[1] ? 1 : 2] })) }
 }
-const PRICED = f.deals.filter((x) => x.price && x.map !== 'deep' && x.map !== 'pend')
+const pricedOf = (deals: f.Deal[]) => deals.filter((x) => x.price && x.map !== 'deep' && x.map !== 'pend')
 /** The price a tenth of the way up, and a tenth from the top. */
-const SPREAD = (() => { const all = PRICED.map((x) => x.price!).sort((a, b) => a - b); return [quantile(all, 0.1), quantile(all, 0.9)] })()
-const BANDS = Array.from({ length: 17 }, (_, i) => i + 3).map((from) => ({ band: `₹${from}–${from + 1}`, mw: mwOf(PRICED.filter((x) => Math.min(x.price!, 19.99) >= from && x.price! < (from === 19 ? Infinity : from + 1))) }))
-const PRODUCTS = [...Map.groupBy(PRICED, (x) => `${x.platform}|${x.product}`).values()].map((rows) => ({ platform: rows[0].platform, product: rows[0].product, low: Math.min(...rows.map((x) => x.price!)), high: Math.max(...rows.map((x) => x.price!)), price: priceOf(rows)!, mw: mwOf(rows) })).sort((a, b) => b.mw - a.mw)
-const TOP_PRICE = Math.max(...PRICED.map((x) => x.price!))
+const spreadOf = (priced: f.Deal[]) => { const all = priced.map((x) => x.price!).sort((a, b) => a - b); return [quantile(all, 0.1), quantile(all, 0.9)] }
+const bandsOf = (priced: f.Deal[]) => Array.from({ length: 17 }, (_, i) => i + 3).map((from) => ({ band: `₹${from}–${from + 1}`, mw: mwOf(priced.filter((x) => Math.min(x.price!, 19.99) >= from && x.price! < (from === 19 ? Infinity : from + 1))) }))
+const productsOf = (priced: f.Deal[]) => [...Map.groupBy(priced, (x) => `${x.platform}|${x.product}`).values()].map((rows) => ({ platform: rows[0].platform, product: rows[0].product, low: Math.min(...rows.map((x) => x.price!)), high: Math.max(...rows.map((x) => x.price!)), price: priceOf(rows)!, mw: mwOf(rows) })).sort((a, b) => b.mw - a.mw)
+const TOP_PRICE = Math.max(...pricedOf(f.deals).map((x) => x.price!))
 function Prices() {
   const open = useOpen(), roomy = useMedia('(min-width: 1400px)')
   const [level, setLevel] = useState<f.Level>('wbes')
   const [tier, setTier] = useState<string | null>(null)
   const [chart, setChart] = useState<'bands' | 'products'>('bands')
-  const { sellers, cuts } = useMemo(() => ladder(f.dealsAt(level)), [level]), rows = tier ? sellers.filter((s) => s.tier === tier) : sellers
+  const { all, on } = useDeals(level), { sellers, cuts } = useMemo(() => ladder(all), [all]), priced = useMemo(() => pricedOf(all), [all]), spread = spreadOf(priced), rows = tier ? sellers.filter((s) => s.tier === tier) : sellers
   const range = { [TIERS[0]]: `up to ₹${fmt(cuts[0], 2)}`, [TIERS[1]]: `₹${fmt(cuts[0], 2)} to ${fmt(cuts[1], 2)}`, [TIERS[2]]: `above ₹${fmt(cuts[1], 2)}` }
   const toggle = <Segmented label="Prices by" value={chart} onChange={setChart} options={[{ value: 'bands', label: 'Prices' }, { value: 'products', label: 'Products' }]} />
   return (
     <PageBody
       kpis={[
-        { label: 'Sellers with a price', value: fmt(sellers.length) }, { label: 'Average price', value: fmt(priceOf(PRICED), 2), unit: '₹/kWh', sub: `${fmt(PRICED.length)} allocations` }, { label: 'Price spread', value: `${fmt(SPREAD[0], 2)}–${fmt(SPREAD[1], 2)}`, unit: '₹/kWh', sub: `₹${fmt(SPREAD[1] - SPREAD[0], 2)} apart, 8 in 10 awards` },
-        { label: 'Cheapest seller', value: fmt(sellers[0].price, 2), unit: '₹/kWh', sub: sellers[0].seller },
+        { label: 'Sellers with a price', value: fmt(sellers.length) }, { label: 'Average price', value: fmt(priceOf(priced), 2), unit: '₹/kWh', sub: `${fmt(priced.length)} allocations` }, { label: 'Price spread', value: priced.length ? `${fmt(spread[0], 2)}–${fmt(spread[1], 2)}` : '—', unit: '₹/kWh', sub: priced.length ? `₹${fmt(spread[1] - spread[0], 2)} apart, 8 in 10 awards` : undefined },
+        { label: 'Cheapest seller', value: fmt(sellers[0]?.price, 2), unit: '₹/kWh', sub: sellers[0]?.seller },
       ]}
       top={<SourceTiles slim pick={tier} onPick={setTier} items={TIERS.map((t): Tile => {
         const of = sellers.filter((s) => s.tier === t), mw = mwOf(of), [icon, color] = TIER_LOOK[t]
@@ -174,13 +179,13 @@ function Prices() {
       })} />}
       columns="5fr 9fr"
       panes={[
-        { id: 'spread', label: 'Prices', node: chart === 'bands' ? <Panel title="MW allocated at each price" actions={toggle}><Chart label="MW allocated at each price, ₹/kWh" data={BANDS} x="band" unit="MW" series={[{ key: 'mw', name: 'Allocated', color: C[0], type: 'bar' }]} /></Panel> : (
-          <TablePanel roomy title="Price by product" actions={toggle} search={false} source={DEAL_SOURCE} rows={PRODUCTS} initialSort={{ key: 'mw', dir: -1 }} columns={[
+        { id: 'spread', label: 'Prices', node: chart === 'bands' ? <Panel title="MW allocated at each price" actions={toggle}><Chart label="MW allocated at each price, ₹/kWh" data={bandsOf(priced)} x="band" unit="MW" series={[{ key: 'mw', name: 'Allocated', color: C[0], type: 'bar' }]} /></Panel> : (
+          <TablePanel roomy title="Price by product" actions={toggle} search={false} source={DEAL_SOURCE} rows={productsOf(priced)} initialSort={{ key: 'mw', dir: -1 }} columns={[
             { key: 'product', label: 'Product', render: (p) => <span title={p.platform}>{p.product}</span> }, { key: 'low', label: 'Low', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'price', label: 'Average', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'high', label: 'High', unit: '₹/kWh', kind: 'num', digits: 2 },
           ]} />
         ) },
         { id: 'table', label: 'Sellers', node: (
-          <TablePanel filters={PRICE_FILTERS} title={tier ? `Sellers with ${tier.toLowerCase()} prices` : 'Sellers, cheapest first'} actions={<LevelToggle value={level} onChange={setLevel} />} source={DEAL_SOURCE} rows={rows} initialSort={{ key: 'price', dir: 1 }} onOpen={(s) => open('deal', String(s.rows.toSorted((a, b) => b.date.localeCompare(a.date))[0].id))} direct openLabel="Open latest deal" columns={[
+          <TablePanel key={on} filters={PRICE_FILTERS} title={`${tier ? `Sellers with ${tier.toLowerCase()} prices` : 'Sellers, cheapest first'}${on}`} actions={<LevelToggle value={level} onChange={setLevel} />} source={DEAL_SOURCE} rows={rows} initialSort={{ key: 'price', dir: 1 }} onOpen={(s) => open('deal', String(s.rows.toSorted((a, b) => b.date.localeCompare(a.date))[0].id))} direct openLabel="Open latest deal" columns={[
             { key: 'seller', label: 'Seller' }, { key: 'price', label: 'Average', unit: '₹/kWh, and range', kind: 'num', digits: 2, bar: { max: TOP_PRICE, span: (s) => [s.low, s.high], mark: (s) => s.price, color: (s) => TIER_LOOK[s.tier][1] } }, { key: 'low', label: 'Low', kind: 'num', digits: 2 }, { key: 'high', label: 'High', kind: 'num', digits: 2 },
             { key: 'auctions', label: 'Auctions', kind: 'num' }, { key: 'mw', label: 'Allocated', unit: 'MW', kind: 'num', digits: 1 }, ...(roomy ? [{ key: 'buyers' as const, label: 'Buyers', kind: 'num' as const }, { key: 'product' as const, label: 'Main product' }, { key: 'hours' as const, label: 'Hours' }] : []),
           ]} />

@@ -22,7 +22,7 @@ const over = (el: HTMLElement, origin: HTMLElement) => {
   const a = origin.getBoundingClientRect(), b = el.getBoundingClientRect()
   return `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`
 }
-export function Dialog({ title, onClose, children, bare, large, wide, side, kind, from }: { title: string; /** What the title names, in small letters over it. */ kind?: string; /** Slides in from the right and fills the height. A page of its own on phones. */ side?: boolean; onClose: () => void; children: ReactNode; bare?: boolean; large?: boolean; /** With `large`: use more of a wide screen. */ wide?: boolean; /** Grows out of this element, and shrinks back into it. Not on phones. */ from?: RefObject<HTMLElement | null> }) {
+export function Dialog({ title, onClose, children, bare, large, wide, side, kind, from }: { title: string; /** What the title names, in small letters beside the cross. */ kind?: string; /** Slides in from the right and fills the height. `popup`: out of the right edge of the popup under it, and no further than that popup. A page of its own on phones. */ side?: boolean | 'popup'; onClose: () => void; children: ReactNode; bare?: boolean; large?: boolean; /** With `large`: use more of a wide screen. */ wide?: boolean; /** Grows out of this element, and shrinks back into it. Not on phones. */ from?: RefObject<HTMLElement | null> }) {
   const ref = useRef<HTMLDialogElement>(null)
   const phone = usePhone()
   const page = phone && (large || side)
@@ -57,7 +57,7 @@ export function Dialog({ title, onClose, children, bare, large, wide, side, kind
     if (still() || (!onPhone.current && !origin && !side)) return latest.current()
     const timing = { duration: 240, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' } as const
     el.animate({ opacity: 0 }, { ...timing, pseudoElement: '::backdrop' })
-    const end = !onPhone.current && origin ? { transform: over(el, origin), opacity: 0 } : { transform: page || side ? 'translateX(calc(100% + 12px))' : 'translateY(100%)' }
+    const end = !onPhone.current && side === 'popup' ? { transform: ['none', 'translateX(100%)'], clipPath: ['inset(0 0 0 -80px)', 'inset(0 100% 0 -80px)'] } : !onPhone.current && origin ? { transform: over(el, origin), opacity: 0 } : { transform: page || side ? 'translateX(calc(100% + 12px))' : 'translateY(100%)' }
     el.animate(end, timing).finished.then(() => { if (el.isConnected) latest.current() }, () => {})
   }
   const close = () => history.back() // popstate then calls onClose, so Back and X share one path
@@ -82,10 +82,10 @@ export function Dialog({ title, onClose, children, bare, large, wide, side, kind
     el.style.height = `${speed < -0.6 || pct > 75 ? 80 : pct > 60 ? 70 : 50}dvh`
   }
   return (
-    <dialog ref={ref} className={`dialog${bare ? ' palette' : ''}${large || side ? ' large' : ''}${side ? ' side' : ''}${wide ? ' wide' : ''}`} aria-label={title}
+    <dialog ref={ref} className={`dialog${bare ? ' palette' : ''}${large || side ? ' large' : ''}${side ? ' side' : ''}${side === 'popup' ? ' in-popup' : ''}${wide ? ' wide' : ''}`} aria-label={title}
       onCancel={(e) => { e.preventDefault(); close() }} onClick={(e) => { if (e.target === ref.current) close() }}>
       {!page && <div className="sheet-handle" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} aria-hidden><i /></div>}
-      {!bare && <header>{page && <IconButton label="Back" icon={ArrowLeft} onClick={close} />}<h2>{kind ? <span><small>{kind}</small>{title}</span> : title}</h2><div ref={setTools} className="dialog-tools" />{!page && <IconButton label="Close" icon={X} onClick={close} />}</header>}
+      {!bare && <header>{page && <IconButton label="Back" icon={ArrowLeft} onClick={close} />}<h2>{title}</h2><div ref={setTools} className="dialog-tools" />{kind && <small className="dialog-kind">{kind}</small>}{!page && <IconButton label="Close" icon={X} onClick={close} />}</header>}
       <div className="dialog-body"><DialogTools value={tools}>{children}</DialogTools></div>
     </dialog>
   )

@@ -11,7 +11,7 @@ type Cell = string | number | null
 /** Names the values of each row. */
 const named = <R>(rows: unknown, keys: (keyof R)[]) => (rows as Cell[][]).map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i]])) as R)
 
-export const DEAL_PERIOD = 'Nov 2025 to Dec 2026'
+export { DEAL_PERIOD } from './market.ts'
 
 /* ---------- Open access. Energy is MU, sold unless it says bought. ---------- */
 export const MARKETS = ['GNA', 'T-GNA', 'REMC', 'DAM', 'RTM', 'GDAM'] as const

@@ -16,6 +16,7 @@
   .m-top { position: relative; z-index: 3; view-transition-name: m-top; }
   .m-top > div { flex: 1; min-width: 0; } .m-top h1 { font-size: 19px; line-height: 1.25; color: var(--headline); } .m-top p { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .m-top button { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; } .m-top button:active { background: var(--muted-bg); }
+  .m-top h1 span { overflow: hidden; text-overflow: ellipsis; }
   .m-top em { position: absolute; top: 4px; right: 2px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--destructive); color: #fff; font: 600 11px/18px var(--font-sans); }
   .m-me span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--primary-soft); box-shadow: 0 0 0 1px var(--primary-soft-border); color: var(--primary); font-size: 12px; font-weight: 600; }
   .m-page { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; scroll-timeline: --page; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding-bottom: calc(92px + env(safe-area-inset-bottom)); view-transition-name: m-page; }
@@ -23,7 +24,7 @@
   /* Tabs float on frosted glass; the pill springs to the open section */
   .m-tabs { position: absolute; z-index: 4; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; padding: 5px; border-radius: 28px; background: rgb(255 255 255 / .74); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .8), 0 0 0 1px rgb(36 73 79 / .07), 0 12px 32px rgb(36 73 79 / .18); view-transition-name: m-tabs; }
   .m-tabs > :is(a, button) { position: relative; flex: 1; min-width: 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 23px; color: var(--muted); font-size: 11px; font-weight: 500; text-decoration: none; transition: color .25s, transform .25s var(--glide); }
-  .m-tabs > span { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 5); border-radius: 23px; background: rgb(241 142 82 / .13); transition: transform .6s var(--spring); }
+  .m-tabs > span { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 5); border-radius: 23px; background: rgb(241 142 82 / .13); transform: translateX(calc(var(--i) * 100%)); transition: transform .6s var(--spring); }
   .m-tabs > [aria-current] { color: var(--headline); font-weight: 600; } .m-tabs svg { transition: color .25s, transform .5s var(--spring); } .m-tabs > [aria-current] svg { color: var(--primary); transform: translateY(-1px) scale(1.08); } .m-tabs > :active { transform: scale(.94); }
   .m-app :focus-visible { outline-offset: -2px; }
 
@@ -40,6 +41,9 @@
   .m-day { margin-top: 8px; }
   .m-read { display: flex; flex-wrap: wrap; gap: 2px 18px; min-height: 22px; font-size: 13px; } .m-read li { display: flex; align-items: center; gap: 6px; } .m-read i { width: 14px; height: 3px; border-radius: 2px; background: currentColor; } .m-read i.dash { height: 0; border-top: 2px dashed; border-radius: 0; background: none; }
   .m-read b { min-width: 4ch; font: 600 13px var(--font-display); font-variant-numeric: tabular-nums; color: var(--headline); }
+  /* Layers: the total, then each layer and its value in two columns, like a small table */
+  .m-total { font-size: 14px; color: var(--muted); } .m-total b { font: 800 30px/1.15 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--headline); }
+  .m-day.stack .m-read { display: grid; grid-template-columns: 1.35fr 1fr; gap: 0 16px; margin-bottom: 12px; } .m-day.stack .m-read li { min-height: 30px; border-bottom: 1px solid var(--hairline); } .m-day.stack .m-read i { flex: none; width: 10px; height: 10px; border-radius: 3px; } .m-day.stack .m-read span { flex: 1; } .m-day.stack .m-read b { text-align: right; } .m-day.stack .cursor { stroke-opacity: 1; }
   .m-plot { touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: crosshair; border-radius: 6px; } .m-plot svg { display: block; overflow: visible; }
   .m-plot text { font: 500 11px var(--font-sans); fill: var(--muted); font-variant-numeric: tabular-nums; } .m-plot .grid { stroke: rgb(36 73 79 / .1); stroke-dasharray: 1 5; stroke-linecap: round; stroke-width: 1.5; } .m-plot .now { stroke: var(--subtle); stroke-dasharray: 2 4; } .m-plot .cursor { stroke: var(--headline); stroke-opacity: .35; stroke-width: 1.5; }
   .m-plot .dot { stroke: #fff; stroke-width: 2.5; } .m-plot .halo { opacity: .18; } .m-plot .peak { fill: #fff; stroke-width: 2; } .m-plot .value { font-weight: 600; fill: var(--headline); stroke: #fff; stroke-width: 3; paint-order: stroke; } .m-plot .target { fill: rgb(46 139 87 / .09); }
@@ -66,10 +70,11 @@
 
   /* Records */
   .m-list { font-size: 14px; } .m-list li { border-top: 1px solid var(--hairline); } .m-list li button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; width: 100%; min-height: 60px; padding: 10px 0; border-radius: 10px; transition: transform .25s cubic-bezier(.22, 1, .36, 1), background .2s; text-align: left; font-variant-numeric: tabular-nums; } .m-list li button:active { background: var(--muted-bg); transform: scale(.98); }
-  .m-name b { display: block; font-weight: 500; color: var(--value); overflow-wrap: anywhere; } .m-name small { display: block; font-size: 12px; color: var(--muted); } .m-value { display: grid; justify-items: end; gap: 3px; } .m-value b { font-weight: 600; color: var(--value); white-space: nowrap; } .m-value small { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .m-name { min-width: 0; } .m-name small { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .m-name b { display: block; font-weight: 500; color: var(--value); overflow-wrap: anywhere; } .m-name small { font-size: 12px; color: var(--muted); } .m-value { display: grid; justify-items: end; gap: 3px; } .m-value b { font-weight: 600; color: var(--value); white-space: nowrap; } .m-value small { font-size: 12px; font-weight: 400; color: var(--muted); }
   .m-line { position: relative; grid-column: 1 / -1; height: 6px; margin-top: 4px; border-radius: 3px; background: #e6edee; } .m-line em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--value); box-shadow: 0 0 0 1px #fff; } .m-line i { display: block; height: 100%; border-radius: 3px; background: var(--teal); }
   .m-sort { display: flex; gap: 8px; padding-bottom: 12px; } .m-sort > button:last-child { flex: none; display: grid; place-items: center; width: 52px; border-radius: 16px; box-shadow: inset 0 0 0 1px rgb(36 73 79 / .13); color: var(--teal); }
-  .m-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 14px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px rgb(36 73 79 / .13); text-align: left; transition: transform .25s cubic-bezier(.22, 1, .36, 1); } .m-pick:active { transform: scale(.98); } .m-pick span { flex: 1; min-width: 0; } .m-pick small { display: block; font-size: 11px; line-height: 1.3; color: var(--muted); } .m-pick b { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--headline); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .m-pick svg { flex: none; color: var(--teal); }
+  .m-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 14px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px rgb(36 73 79 / .13); text-align: left; transition: transform .25s cubic-bezier(.22, 1, .36, 1); } .m-pick:active { transform: scale(.98); } .m-pick span { flex: 1; min-width: 0; } .m-pick small { display: block; font-size: 11px; line-height: 1.3; color: var(--muted); } .m-pick b { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--headline); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .m-pick b i { margin-left: 5px; font-size: 13px; font-style: normal; font-weight: 400; color: var(--muted); } .m-pick svg { flex: none; color: var(--teal); }
   .m-choices li + li { border-top: 1px solid var(--hairline); } .m-choices button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px; font-size: 15px; color: var(--value); text-align: left; } .m-choices small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--muted); } .m-choices i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(36 73 79 / .2); color: #fff; } .m-choices [aria-pressed=true] { font-weight: 600; color: var(--teal); } .m-choices [aria-pressed=true] i { background: var(--teal); box-shadow: none; }
   .m-more { width: 100%; min-height: 50px; border-top: 1px solid var(--hairline); font-weight: 600; color: var(--teal); } .m-more span { margin-left: 6px; font-weight: 400; color: var(--muted); }
   .m-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; border-bottom: 1px solid var(--hairline); font-size: 14px; } .m-facts dt { color: var(--muted); } .m-facts dd { font-weight: 600; text-align: right; color: var(--value); font-variant-numeric: tabular-nums; } .m-facts small { font-weight: 400; color: var(--muted); }
@@ -84,6 +89,8 @@
   .m-stack .sides { grid-auto-flow: row; grid-auto-columns: auto; } .m-stack .sides ol { grid-auto-rows: 46px; } .m-stack .barlist > ul { grid-auto-rows: 38px; }
   .m-stack .locked { height: 440px; border-radius: 18px; } .m-stack .locked .panel { flex: none; }
   .m-stack .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .m-stack .panel-actions:has(> .seg), .m-stack .panel-actions > .seg { flex: 1 1 100%; }
 
   /* Bars grow in, and slide when their value changes */
   :is(.m-bars, .m-line) i { transition: width .7s cubic-bezier(.22, 1, .36, 1), margin .7s cubic-bezier(.22, 1, .36, 1), background .3s; @starting-style { width: 0 !important; } } .m-split > div i { transition: flex-grow .7s cubic-bezier(.22, 1, .36, 1); } .m-map .map path { transition: fill .45s; }
@@ -109,8 +116,8 @@
 }
 /* Phone held sideways: height is scarce, so the frame thins out */
 @media (max-height: 500px) and (pointer: coarse) {
-  .m-top { padding-block: 0; padding-left: max(16px, env(safe-area-inset-left)); } .m-top p { display: none; } .m-tabs > :is(a, button) { min-height: 44px; flex-direction: row; gap: 8px; } .m-figure b { font-size: 34px; }
-  .dialog, .dialog.large { height: 100dvh; max-height: none; } .m-page { padding-bottom: 72px; } .m-tabs { bottom: 6px; left: 50%; right: auto; width: min(560px, calc(100% - 24px)); translate: -50%; }
+  .m-top { padding-block: 0; padding-right: max(6px, env(safe-area-inset-right)); } .m-top p { display: none; } .m-figure b { font-size: 34px; }
+  .dialog, .dialog.large { height: 100dvh; max-height: none; }
 }
 /* App bar gains an edge once the page moves under it */
 @supports (animation-timeline: --page) {
@@ -129,6 +136,17 @@
 /* Phone look: white surfaces, ink for figures and marks, and orange as the only accent. No teal fills: --teal is ink here.
    Comes after the rules above on purpose. */
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  /* Text on orange, and orange text, use the darker shade: #f18e52 is 2.4:1 against white, this is 4.9:1. Plain orange stays for icons, marks and tints. */
+  :root { --accent-text: #b4562a; --success: #20693f; --destructive: #c03535; --muted: #636a77; }
+  :focus-visible, .land :focus-visible { outline-color: var(--accent-text); }
+  .btn-primary, .land .btn-primary, .land .hero-actions .btn-primary, .lock-card .btn { background: var(--accent-text); } .land .hero-actions .btn-primary { box-shadow: 0 10px 22px rgb(180 86 42 / .26); }
+  .m-me span, .account .avatar, .badge-soft, .btn-soft { color: var(--accent-text); } .badge-soft { box-shadow: inset 0 0 0 1px var(--primary-soft-border); }
+  :is(.m-app, .dialog) :is(.btn, .filter-btn) { min-height: 44px; font-size: 14px; } :is(.m-app, .dialog) .btn.wide { min-height: 50px; font-size: 15px; } .hero-switch button { height: 44px; }
+  .lock-card .btn { min-height: 48px; } .finder .scopes button, .finder-chips button, .land .land-top .btn { height: 44px; } .st-power dd small { font-size: 11px; }
+  .access .seg-track.seg-track { height: 50px; } .region-map-box button::after { content: ''; position: absolute; inset: -4px 0; } .access > header a, .access-later { display: flex; align-items: center; min-height: 44px; }
+  /* Regions as tanks: the next one shows at the edge, so it is clear that the row slides */
+  .m-stack .tanks { grid-auto-columns: minmax(29%, 1fr); scrollbar-width: none; scroll-snap-type: x proximity; } .m-stack .tanks li { scroll-snap-align: start; }
+
   :root { --series: #28303d; --region-sr: #a67c00; --ramp-1: #fbe4d5; --ramp-2: #f7c3a0; --ramp-3: #f18e52; --ramp-4: #cc6328; --ramp-5: #8f3d10; }
   .m-app, .dialog { --teal: #28303d; --ink: #171c26; --headline: #171c26; --edge-line: rgb(23 28 38 / .08); --orb: radial-gradient(circle at 34% 26%, #ffc39c, #f18e52 46%, #dd6a34); }
   .m-app, .dialog.large { background: #f4f5f7; } .seg-track, .dialog.large > header .seg-track, .more i, .m-bars div, .m-line { background: #eceef2; } .m-tanks div { background: #f3f4f6; } .m-dial path { stroke: #eceef2; }
@@ -154,7 +172,10 @@
   .m-tiles button { min-width: 0; padding: 12px 12px 13px 14px; border-radius: 20px; text-align: left; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 17%, #fff), color-mix(in srgb, var(--c) 6%, #fff)); color: var(--gray-600); transition: transform .25s var(--glide); } .m-tiles button:active { transform: scale(.97); }
   .m-tiles span { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; color: color-mix(in srgb, var(--c) 65%, #000); } .m-tiles span svg { margin-left: auto; opacity: .6; } .m-tiles small { font-size: 12.5px; font-weight: 400; } .m-tiles b { display: block; margin-top: 8px; font: 600 24px/1.25 var(--font-display); letter-spacing: -.025em; white-space: nowrap; color: var(--ink); } .m-tiles b small { font: 400 12.5px var(--font-sans); letter-spacing: 0; color: var(--gray-600); }
 
-  @media (max-width: 379px) { .m-card .auctions .market-table :is(th, td) { padding-left: 4px; font-size: 11.5px; } }
+  /* Power flow: the map at full width, its routes below */
+  .m-card .flow-panel { display: flex; flex-direction: column; gap: 14px; } .m-card .flow-map svg { flex: none; height: min(340px, 88vw); } .m-card .flow-map .legend { font-size: 12px; } .m-card .flow-panel > div:last-child { container-type: normal; }
+  .m-card .flow-panel p { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; column-gap: 4px; font-size: 13px; } .m-card .flow-panel p > span { grid-column: 1 / -1; } .m-card .flow-panel p small { text-align: right; } .m-card .flow-panel h3 { margin-top: 12px; font-size: 14px; } .m-card .routes { grid-auto-rows: 44px; } .m-card .routes li + li { border-top: 1px solid var(--hairline); }
+  .m-sub { margin: 18px 0 8px; font: 600 14px var(--font-sans); letter-spacing: 0; color: var(--ink); }
 
   /* Region matrix: all eight columns fit, on the orange ramp of the maps */
   .m-stack .panel-body:has(> .heat-table) { padding-inline: 10px; } .heat-table { --gap: 3px; --r: 9px; overflow: visible; } .heat-table table { min-width: 0; height: auto; table-layout: fixed; font-size: clamp(10.5px, 3.1vw, 13px); font-variant-numeric: tabular-nums; } .heat-table > p { padding-bottom: 8px; font-size: 13px; }
@@ -186,7 +207,26 @@
   .m-mark i { position: absolute; inset: 27%; display: grid; place-items: center; border-radius: 50%; background: var(--orb); box-shadow: 0 10px 34px rgb(241 142 82 / .45); color: #fff; } .m-mark i svg { fill: currentColor; }
   .v-home:has(.m-mark) > :is(h2, p) { text-align: center; }
 }
-/* Sideways there is no height to spare */
-@media (max-height: 500px) and (pointer: coarse) { .m-ring { width: 236px; } .m-orb i { top: -20px; width: 40px; height: 40px; margin-left: -20px; } .m-tabs > .m-orb { padding-bottom: 2px; } .m-app .v-home > .m-mark { width: 84px; margin-bottom: 6px; } .m-mark i svg { width: 18px; } }
+/* Sideways there is no height to spare: the tabs become a rail beside the page, and the ring stands beside its figures */
+@media (max-height: 500px) and (pointer: coarse) {
+  .m-app { display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); } .m-top, .m-page { grid-column: 2; min-width: 0; } .m-app .m-page { padding-bottom: calc(16px + env(safe-area-inset-bottom)); } .m-app .m-page:has(> .ies) { padding-bottom: 0; background: #fff; }
+  .m-tabs { position: relative; inset: auto; grid-area: 1 / 1 / -1 / 2; flex-direction: column; width: calc(84px + env(safe-area-inset-left)); padding: 5px 5px 5px calc(5px + env(safe-area-inset-left)); border-radius: 0; background: #fff; box-shadow: 1px 0 0 rgb(23 28 38 / .08); }
+  .m-tabs > :is(a, button) { min-height: 44px; } .m-tabs > span { right: 5px; bottom: auto; left: calc(5px + env(safe-area-inset-left)); width: auto; height: calc((100% - 10px) / 5); border-radius: 18px; transform: translateY(calc(var(--i) * 100%)); }
+  .m-tabs > .m-orb { justify-content: center; padding: 0; } .m-orb i { position: static; width: 36px; height: 36px; margin: 0; box-shadow: 0 4px 12px rgb(241 142 82 / .45); } .m-orb i svg { width: 19px; }
+  .m-hero { border-radius: 0 0 0 28px; } .m-hero:has(> .m-ring) { display: grid; grid-template: 1fr auto 1fr auto / 270px minmax(0, 1fr); align-items: center; column-gap: 28px; } .m-ring { grid-row: 1 / span 3; width: 260px; } .m-hero > .m-ring-key { align-self: end; justify-content: flex-start; } .m-hero > .m-ring-key + .m-block { justify-content: flex-start; } .m-hero > .m-trio { align-self: start; } .m-hero > .m-ring ~ .m-brief { grid-column: 1 / -1; }
+  .m-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .m-tiles b { font-size: 20px; } .m-brief ul { display: grid; grid-template-columns: 1fr 1fr; } .m-brief li:nth-child(2) { border-top: 0; }
+  .m-app .v-home > .m-mark { width: 84px; margin-bottom: 6px; } .m-mark i svg { width: 18px; }
+}
 /* Narrowest phones: the longest title still clears the search button */
+@media (max-width: 399px) { .m-top h1 { font-size: 17.5px; } }
 @media (max-width: 359px) { .m-top h1 { font-size: 16px; } .m-top h1 svg { width: 15px; } }
+/* Product pages, upright: what it is, the button, the product itself, then what it does. The page scrolls, so nothing is squeezed to fit. */
+@media (max-width: 767px) and (min-height: 501px) {
+  .m-app .m-page > .ies { flex: none; display: flex; flex-direction: column; gap: 0; container-type: inline-size; overflow: visible; padding: 14px var(--edge) 24px; } .m-app .m-page:has(> .ies) { background: #fff; padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+  .m-app .ies-text { display: contents; } .m-app .ies-text h2 { margin: 22px 0 10px; font-size: clamp(28px, 8.4vw, 36px); letter-spacing: -.035em; color: var(--ink); } .m-app .ies-text h2 em, .m-app .ies-wordmark em { color: var(--accent-text); } .m-app .ies-text > p { font-size: 15px; line-height: 1.5; } .m-app .ies-text > .ies-brand { font-size: 14px; }
+  .m-app .ies-go { width: 100%; height: 52px; margin-top: 20px; border-radius: 16px; font-size: 16px; }
+  .m-app .ies-pair { order: 1; flex: none; display: block; container-type: inline-size; margin: 28px 0 8px; } .m-app .ies-pair .platform { width: 100%; }
+  .m-app .ies-safe { order: 2; margin-top: 20px; padding: 0; border: 0; } .m-app .ies-safe h3 { position: static; clip-path: none; margin-bottom: 4px; font: 600 17px var(--font-display); color: var(--ink); }
+  .m-app .ies-safe ul { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 14px; line-height: 1.45; } .m-app .ies-safe li { align-items: center; gap: 12px; min-height: 48px; padding: 11px 0; } .m-app .named-points li { align-items: flex-start; } .m-app .ies-safe li + li { border-top: 1px solid var(--edge-line); }
+  .m-app .ies-safe i { width: 20px; height: 20px; background: var(--primary-soft-hover); color: var(--accent-text); } .m-app .named-points li span span { display: inline; } .m-app .named-points b { font-size: 15px; color: var(--ink); }
+}

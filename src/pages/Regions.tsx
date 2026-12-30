@@ -1,12 +1,12 @@
 import { useState, type CSSProperties } from 'react'
 import { ChevronRight, MapPinned } from 'lucide-react'
-import { C, Chart, PageBody, Panel, Segmented, TablePanel, type Column } from '../components/index.ts'
+import { C, Chart, PageBody, Panel, Segmented, TablePanel, useWhen, type Column } from '../components/index.ts'
 import { boundsOf } from '../components/IndiaMap.tsx'
 import * as d from '../data/index.ts'
 import { STATE_PATHS } from '../data/india-map.ts'
 import { blockTime, fmt, fmtSigned, sum } from '../lib/format.ts'
 import { useMedia, usePhone } from '../lib/hooks.ts'
-import { isRe, REGION_COLOR, RegionToggle, RegionWise, SOURCES, type RegionFilter } from './Supply.tsx'
+import { blockFigures, isRe, REGION_COLOR, RegionToggle, RegionWise, SOURCES, type RegionFilter } from './Supply.tsx'
 
 const tint = (r: d.Region) => ({ '--c': REGION_COLOR[r] }) as CSSProperties
 
@@ -39,12 +39,12 @@ const STATE_COLUMNS: Column<StateRow>[] = [
 ]
 
 /** One card for each region, which opens that region. */
-const RegionCards = ({ onOpen }: { onOpen: (r: d.Region) => void }) => (
+const RegionCards = ({ onOpen, block }: { onOpen: (r: d.Region) => void; /** Demand in this block, in place of the peak. */ block: number | null }) => (
   <div className="region-cards">{RANKED.map((r) => (
     <button key={r.id} type="button" style={tint(r.id)} onClick={() => onOpen(r.id)}>
       <span className="rc-head"><i>{r.id}</i>{r.name}<ChevronRight size={15} aria-hidden /></span>
-      <span className="rc-peak"><b>{fmt(r.peak)}</b> MW<small>peak at {r.at}</small></span>
-      <span className="rc-facts">{[['Generation', fmt(r.gen), 'MU'], ['Renewable', fmt(r.re, 1), '%'], ['Demand share', fmt((r.energy / ALL_ENERGY) * 100, 1), '%']].map(([k, v, unit]) => <span key={k}>{k}<b>{v} <small>{unit}</small></b></span>)}</span>
+      <span className="rc-peak"><b>{fmt(block === null ? r.peak : r.curve[block].actual)}</b> MW<small>{block === null ? `peak at ${r.at}` : `at ${blockTime(block)}`}</small></span>
+      <span className="rc-facts">{[['Generation', fmt(r.gen), 'MU'], ['Renewable', fmt(r.re, 1), '%'], ['Demand share', fmt((block === null ? r.energy / ALL_ENERGY : r.curve[block].actual / ALL[block].actual) * 100, 1), '%']].map(([k, v, unit]) => <span key={k}>{k}<b>{v} <small>{unit}</small></b></span>)}</span>
     </button>
   ))}</div>
 )
@@ -61,26 +61,26 @@ const Balance = () => (
 
 /** All India: the five regions side by side. */
 function AllRegions({ onOpen }: { onOpen: (r: RegionFilter) => void }) {
-  const wide = useMedia('(min-width: 1280px)')
+  const wide = useMedia('(min-width: 1280px)'), { block } = useWhen(), wholeDay = block === null ? '' : ', full day'
   const [show, setShow] = useState<'regions' | 'states'>('regions')
   const toggle = <Segmented label="Compare" value={show} onChange={setShow} options={[{ value: 'regions', label: 'Regions' }, { value: 'states', label: 'States' }]} />
   return (
     <PageBody
       filtersInHeader
       filters={<RegionToggle value="All" onChange={onOpen} />}
-      kpis={[
+      kpis={block !== null ? blockFigures(block) : [
         { label: 'Peak demand met', value: fmt(ALL_TOP.actual), unit: 'MW', sub: `at ${ALL_TOP.time}` },
         { label: 'Energy met', value: fmt(ALL_ENERGY), unit: 'MU' },
         { label: 'Peak shortage', value: fmt(sum(ALL_SHORT.map((s) => s.shortage))), unit: 'MW', tone: ALL_SHORT.length ? 'bad' : 'good', sub: `${ALL_SHORT.length} ${ALL_SHORT.length === 1 ? 'state' : 'states'}` },
         { label: 'Generation', value: fmt(ALL_GEN), unit: 'MU' },
         { label: 'RE share', value: fmt(sum(REGION_DAY.map((r) => (r.re * r.gen) / ALL_GEN)), 1), unit: '%', sub: 'solar, wind, hydro' },
       ]}
-      top={<RegionCards onOpen={onOpen} />}
+      top={<RegionCards onOpen={onOpen} block={block} />}
       columns="1fr 1fr"
       panes={[
-        { id: 'curve', label: 'Demand', node: <Panel title="Demand of each region through the day"><Chart label="Demand of each region in each block" data={STACK} x="block" continuous unit="MW" series={RANKED.map((r) => ({ key: r.id, name: r.name, color: REGION_COLOR[r.id], type: 'area' }))} /></Panel> },
-        { id: 'compare', label: 'Compare', node: show === 'regions' ? <Panel title="Demand and generation" unit="MU" actions={toggle}><Balance /></Panel> : (
-          <TablePanel title="State-wise demand" actions={toggle} search={wide} rows={ALL_STATES} initialSort={{ key: 'peak', dir: -1 }} roomy columns={wide ? STATE_COLUMNS : STATE_COLUMNS.slice(0, 5)} />
+        { id: 'curve', label: 'Demand', node: <Panel title="Demand of each region through the day"><Chart label="Demand of each region in each block" data={STACK} x="block" continuous unit="MW" now={block === null ? undefined : block + 1} nowName={block === null ? undefined : blockTime(block)} series={RANKED.map((r) => ({ key: r.id, name: r.name, color: REGION_COLOR[r.id], type: 'area' }))} /></Panel> },
+        { id: 'compare', label: 'Compare', node: show === 'regions' ? <Panel title={`Demand and generation${wholeDay}`} unit="MU" actions={toggle}><Balance /></Panel> : (
+          <TablePanel title={`State-wise demand${wholeDay}`} actions={toggle} search={wide} rows={ALL_STATES} initialSort={{ key: 'peak', dir: -1 }} roomy columns={wide ? STATE_COLUMNS : STATE_COLUMNS.slice(0, 5)} />
         ) },
       ]}
     />
@@ -124,6 +124,7 @@ const StateList = ({ r, on, setOn }: { r: RegionDay; on: string | null; setOn: (
 function OneRegion({ r, onOpen }: { r: RegionDay; onOpen: (r: RegionFilter) => void }) {
   const wide = useMedia('(min-width: 1280px)')
   const [on, setOn] = useState<string | null>(null)
+  const { block } = useWhen()
   const facts: [label: string, value: string, unit: string, note: string, color: string, tone?: string][] = [
     ['Energy met', fmt(r.energy), 'MU', `${fmt((r.energy / ALL_ENERGY) * 100, 1)}% of All India`, REGION_COLOR[r.id]],
     ['Generation', fmt(r.gen), 'MU', `${fmtSigned(r.gen - r.energy)} vs demand`, C[1]],
@@ -140,7 +141,7 @@ function OneRegion({ r, onOpen }: { r: RegionDay; onOpen: (r: RegionFilter) => v
         { id: 'region', label: 'Region', node: (
           <section className="region-hero" style={tint(r.id)} aria-label={`${r.name} region`}>
             <header><i aria-hidden><MapPinned size={18} /></i><div><h2>{r.name} Region</h2><p>{r.states.length} states and union territories</p></div></header>
-            <p className="region-peak"><span>Peak demand met</span><b>{fmt(r.peak)}</b> MW <small>at {r.at}</small></p>
+            <p className="region-peak"><span>{block === null ? 'Peak demand met' : 'Demand met'}</span><b>{fmt(block === null ? r.peak : r.curve[block].actual)}</b> MW <small>at {block === null ? r.at : blockTime(block)}</small></p>
             <RegionMap r={r} on={on} setOn={setOn} />
             <dl>{facts.map(([k, v, unit, note, color, tone]) => <div key={k} style={{ '--t': color } as CSSProperties}><dt>{k}</dt><dd className={tone}>{v} <small>{unit}</small></dd><dd className="note">{note}</dd></div>)}</dl>
           </section>

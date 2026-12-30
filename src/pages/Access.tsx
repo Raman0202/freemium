@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { ArrowLeft, Check, Eye, EyeOff, LockOpen } from 'lucide-react'
-import { Button, Logo, Segmented } from '../components/index.ts'
+import { Button, Logo, Segmented, SourceStrip } from '../components/index.ts'
 import { MAP_VIEWBOX, STATE_PATHS } from '../data/india-map.ts'
 import { nameFrom, type Level } from '../lib/account.ts'
 import { binOf, quantileEdges } from '../lib/bins.ts'
 import { useAccount, useHash } from '../lib/hooks.ts'
-import { SECTIONS } from '../nav.ts'
+import { HOME, isPublic, PAGES_IN_ORDER, SECTIONS } from '../nav.ts'
 import { valuesOf } from './Atlas.tsx'
+import { loadHome } from './HomeLoader.tsx'
 
 /** Solar generation: every state's shade, 0 to 4. States without data have none. */
 const SHADE = (() => {
@@ -30,7 +31,7 @@ const LevelMap = ({ level }: { level: Level }) => (
   </section>
 )
 
-function SignIn({ unlocking }: { unlocking: boolean }) {
+function SignIn({ unlocking, wanted }: { unlocking: boolean; wanted?: string }) {
   const { save } = useAccount()
   const [mode, setMode] = useState<'login' | 'create'>('login')
   const [shown, setShown] = useState(false)
@@ -44,7 +45,7 @@ function SignIn({ unlocking }: { unlocking: boolean }) {
   return (
     <form onSubmit={submit}>
       <h1 tabIndex={-1}>{create ? 'Create your account' : unlocking ? 'Login to unlock Premium' : 'Login to GNAi'}</h1>
-      <p>{unlocking ? 'Login first, then unlock Premium in one step.' : 'Start free with Basic. Go Premium when you need the full data.'}</p>
+      <p>{unlocking ? 'Login first, then unlock Premium in one step.' : wanted ? `${wanted} opens right after you log in. Basic is free.` : 'Start free with Basic. Go Premium when you need the full data.'}</p>
       <Segmented label="Login or create account" value={mode} onChange={setMode} options={[{ value: 'login', label: 'Login' }, { value: 'create', label: 'Create account' }]} />
       {create && <label>Full name<input name="name" autoComplete="name" required maxLength={80} pattern=".*\S.*" /></label>}
       <label>Work email<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
@@ -81,13 +82,16 @@ function Unlock({ back }: { back: string }) {
 export function Access() {
   const [, mode, sectionId, view] = useHash().split('/')
   const { account, level } = useAccount()
-  const section = SECTIONS.find((s) => s.id === sectionId) ?? SECTIONS[0]
+  const section = PAGES_IN_ORDER.find((s) => s.id === sectionId) ?? HOME
   const page = `#/${section.id}`, next = view && section.views.length ? `${page}/${view}` : page
   const unlocking = mode === 'unlock'
+  /** The page that asked for this login, to say so. */
+  const wanted = !unlocking && sectionId && section !== HOME ? section.label : undefined
   const step = !account ? 'login' : level === 1 ? 'pay' : 'open'
   const main = useRef<HTMLElement>(null)
   const first = useRef(true)
 
+  useEffect(() => { void loadHome() }, [])
   useEffect(() => { document.title = `${unlocking ? 'Unlock Premium' : 'Login'} · GNAi` }, [unlocking])
   useEffect(() => { if (account && mode === 'login') location.replace(next) }, [account, mode, next]) // not on the way out, when the address is already the next page's
   useEffect(() => {
@@ -97,9 +101,9 @@ export function Access() {
 
   return (
     <div className="access">
-      <header><a href="#/" aria-label="GNAi home"><Logo /></a><a href={sectionId ? page : '#/'}><ArrowLeft size={16} aria-hidden />Back</a></header>
+      <header><a href="#/" aria-label="GNAi home"><Logo /></a><a href={!sectionId ? '#/' : account || isPublic(section) ? page : '#/atlas'}><ArrowLeft size={16} aria-hidden />Back</a></header>
       <main ref={main}>
-        {step === 'login' ? <SignIn unlocking={unlocking} /> : step === 'pay' ? <Unlock back={page} /> : (
+        {step === 'login' ? <SignIn unlocking={unlocking} wanted={wanted} /> : step === 'pay' ? <Unlock back={page} /> : (
           <div className="access-open">
             <i aria-hidden><LockOpen size={30} /></i>
             <h1 tabIndex={-1}>Premium is open</h1>
@@ -110,6 +114,7 @@ export function Access() {
         )}
       </main>
       <LevelMap level={level} />
+      <SourceStrip />
     </div>
   )
 }

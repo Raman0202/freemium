@@ -2,6 +2,7 @@
  * What the side panels of Market Monitoring show about one seller, region, route, trader, utility, auction or deal: a fixed copy like market-full.ts.
  * `trades` holds all 33,124 schedules of 1 to 10 Dec 2026, added up by seller, buyer, applicant, market and hours. Only the side panels load this file.
  */
+import { lastChange } from '../lib/change.ts'
 import { fmt, sum } from '../lib/format.ts'
 import type { Region } from './index.ts'
 import * as f from './market-full.ts'
@@ -44,6 +45,8 @@ export function party(side: Side, name: string) {
   const i = LIST[side].findIndex((p) => p.name === name)
   return i < 0 ? null : { ...LIST[side][i], rank: i + 1, of: LIST[side].length, state: ENDS[side][i].state, rows: trades.filter((t) => t[side].name === name), ...curves(CURVES[side][i]) }
 }
+/** What each utility, a party inside a state's own grid, sold or bought on the last day against the day before. Largest move first. */
+export const utilityMoves = (side: Side) => LIST[side].map((p, i) => ({ ...p, ...lastChange(curves(CURVES[side][i]).days)! })).filter((p) => p.state).sort((a, b) => Math.abs(b.by) - Math.abs(a.by))
 /** Everything the sellers, or the buyers, of one region or state traded. */
 export function area(by: 'region' | 'state', id: string, side: Side) {
   const at = ENDS[side].map((e, i) => (!e.exchange && e[by] === id ? i : -1)).filter((i) => i >= 0)

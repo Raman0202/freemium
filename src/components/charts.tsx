@@ -2,7 +2,8 @@ import { useId, type CSSProperties, type Key } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fmt, sum } from '../lib/format.ts'
-import { useSize } from '../lib/hooks.ts'
+import { useSize, usePhone } from '../lib/hooks.ts'
+import { DayPlot } from '../mobile/kit.tsx'
 
 /** Series colours 1-5, in fixed order. */
 export const C = ['var(--series, #34656D)', '#F18E52', '#0A9FD8', '#16A34A', '#64748B'] as const
@@ -12,7 +13,7 @@ const BLOCK_TICKS = [1, 12, 24, 36, 48, 60, 72, 84, 96]
 const AXIS = { fontSize: 11, fill: '#6B7280' }
 
 export type Series = { key: string; name: string; color: string; type?: 'line' | 'area' | /** One area on its own: a line over a fading fill. */ 'soft' | 'bar' | 'band'; dashed?: boolean; stack?: boolean; /** Round the outer end of a stacked bar. Only where a column shows one series on each side of zero. */ round?: boolean; negative?: string; right?: boolean }
-type Props = { data: object[]; /** Axis names. The y name is printed with the unit. */ xName?: string; yName?: string; /** 'time' and 'block' (1-96) get a day axis; a row's `title` replaces the x value in the tooltip. */ x: string; series: Series[]; unit: string; digits?: number; domain?: [number | 'auto', number | 'auto']; ticks?: number[]; label: string; refY?: { y: number; label: string }; /** Shaded parts of a 'time' axis, named at the top. */ zones?: { from: string; to: string; name: string; color: string }[]; step?: boolean; /** Marks this block on a `continuous` axis. */ now?: number; /** Row being pointed at, or null when the pointer leaves. */ onPoint?: (row: number | null) => void; /** Number the 'block' axis 1 to 96 instead of naming ranges of blocks. */ continuous?: boolean; /** A dot where each line ends. */ ends?: boolean; /** Second y-axis, for series marked `right`. Only where two units must share one plot. */ right?: { unit: string; digits: number; domain: [number, number]; ticks: number[]; /** Target value, and the allowed range around it. */ centre: number; band: [number, number]; bandName: string } }
+type Props = { data: object[]; /** The words at the `now` line. */ nowName?: string; /** Axis names. The y name is printed with the unit. */ xName?: string; yName?: string; /** 'time' and 'block' (1-96) get a day axis; a row's `title` replaces the x value in the tooltip. */ x: string; series: Series[]; unit: string; digits?: number; domain?: [number | 'auto', number | 'auto']; ticks?: number[]; label: string; refY?: { y: number; label: string }; /** Allowed range on the y-axis: shaded, with a dashed line at each limit. */ band?: [number, number]; /** Shaded parts of a 'time' axis, named at the top. */ zones?: { from: string; to: string; name: string; color: string }[]; step?: boolean; /** Marks this block on a `continuous` axis. */ now?: number; /** Row being pointed at, or null when the pointer leaves. */ onPoint?: (row: number | null) => void; /** Number the 'block' axis 1 to 96 instead of naming ranges of blocks. */ continuous?: boolean; /** A dot where each line ends. */ ends?: boolean; /** Second y-axis, for series marked `right`. Only where two units must share one plot. */ right?: { unit: string; digits: number; domain: [number, number]; ticks: number[]; /** Target value, and the allowed range around it. */ centre: number; band: [number, number]; bandName: string } }
 
 type TipProps = { active?: boolean; label?: string | number; payload?: readonly { payload?: Record<string, unknown> }[] }
 function Tip({ active, label, payload, series, unit, digits, right }: TipProps & Pick<Props, 'series' | 'unit' | 'digits' | 'right'>) {
@@ -32,12 +33,24 @@ export function Legend({ series }: { series: Pick<Series, 'name' | 'color' | 'ty
 }
 
 /** One chart for every x-axis series: lines, stacked areas, bars and a low-high band. One y-axis, plus an optional right one. */
-export function Chart({ data, x, series, unit, digits = 0, domain, ticks: yTicks, label, refY, zones, step, now, onPoint, continuous, ends, right, xName, yName }: Props) {
+export function Chart(props: Props) {
+  return usePhone() && wholeDay(props) ? <TouchDay {...props} /> : <PlainChart {...props} />
+}
+/** All 96 blocks of a day, with nothing drawn that the phone's day chart does not know. */
+const wholeDay = ({ data, x, series, zones, refY, right, band }: Props) => (x === 'block' || x === 'time') && data.length === 96 && !zones && !refY && !right && !band && series.every((s) => s.type !== 'band' && s.type !== 'bar' && data.every((r) => typeof (r as Record<string, unknown>)[s.key] === 'number'))
+/** On phones a day is read by finger, and the figures stand above the plot. */
+const TouchDay = ({ data, series, unit, digits, label, domain }: Props) => (
+  <DayPlot label={label} unit={unit} digits={digits} height={260} stack={series.some((s) => s.type === 'area')} fit={domain?.[0] === 'auto'}
+    traces={series.map((s) => ({ name: s.name, color: s.color, dashed: s.dashed, values: data.map((r) => (r as Record<string, number>)[s.key]) }))} />
+)
+function PlainChart({ data, x, series, unit, digits = 0, domain, ticks: yTicks, label, refY, band, zones, step, now, nowName = 'Now', onPoint, continuous, ends, right, xName, yName }: Props) {
   const compact = (v: number) => (Math.abs(v) >= 1000 ? `${fmt(v / 1000, Number.isInteger(v / 1000) ? 0 : 1)}k` : fmt(v, Number.isInteger(v) ? 0 : 1))
   const time = x === 'time', id = useId()
   const [plot, width] = useSize<HTMLDivElement>()
   const every = width < 420 ? 6 : 3 // hours between labels
   const skip = data.length > 6 && width ? Math.max(0, Math.ceil((data.length * 18) / Math.max(1, width - 60)) - 1) : 0 // slanted labels need 18px each
+  // Few labels, but long ones: slant them too when they would touch.
+  const tight = !time && x !== 'block' && width > 0 && Math.max(...data.map((r) => String((r as Record<string, unknown>)[x]).length)) * 6.5 > (width - 54) / data.length
   const ticks = time ? (data as { time: string }[]).map((r) => r.time).filter((t) => t.endsWith(':00') && +t.slice(0, 2) % every === 0) : undefined
   const bin = width < 420 ? 24 : width < 620 ? 16 : 8 // blocks per bin on the 'block' axis
   const bins = Array.from({ length: 96 / bin }, (_, i) => i * bin)
@@ -53,17 +66,19 @@ export function Chart({ data, x, series, unit, digits = 0, domain, ticks: yTicks
               <XAxis type="number" dataKey="block" domain={[1, 96]} ticks={BLOCK_TICKS} interval={0} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} />
             ) : x === 'block' ? (
               <XAxis type="number" dataKey={(r) => r.block - 0.5} domain={[0, 96]} ticks={bins.map((b) => b + bin / 2)} interval={0} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} tickFormatter={(mid: number) => `${mid - bin / 2 + 1}–${mid + bin / 2}`} />
-            ) : <XAxis dataKey={x} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} ticks={ticks} minTickGap={12} {...(!time && { interval: skip, ...(data.length > 6 && { angle: -35, textAnchor: 'end', height: 52 }) })} />}
-            <YAxis tick={AXIS} tickLine={false} axisLine={false} width={42} tickFormatter={compact} domain={domain} ticks={yTicks} />
+            ) : <XAxis dataKey={x} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} ticks={ticks} minTickGap={12} {...(!time && { interval: skip, ...((data.length > 6 || tight) && { angle: -35, textAnchor: 'end', height: tight ? 66 : 52 }) })} />}
+            <YAxis tick={AXIS} tickLine={false} axisLine={false} width={42} tickFormatter={band ? (v: number) => fmt(v, digits) : compact} domain={domain} ticks={yTicks} interval={band ? 0 : undefined} />
             {right && <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} width={42} domain={right.domain} ticks={right.ticks} interval={0}
               tick={({ x, y, payload }) => <text x={x} y={y} dy={4} fontSize={11} fontWeight={600} fill={payload.value === right.centre ? GOOD : payload.value <= right.band[0] || payload.value >= right.band[1] ? BAD : AXIS.fill}>{fmt(payload.value, right.digits)}</text>} />}
+            {band && <ReferenceArea y1={band[0]} y2={band[1]} fill={GOOD} fillOpacity={0.12} />}
+            {band?.map((v) => <ReferenceLine key={v} y={v} stroke={GOOD} strokeOpacity={0.7} strokeWidth={1} strokeDasharray="4 4" />)}
             {right && <ReferenceArea yAxisId="right" y1={right.band[0]} y2={right.band[1]} fill={GOOD} fillOpacity={0.1} />}
             {right && <ReferenceLine yAxisId="right" y={right.centre} stroke={GOOD} strokeWidth={1} />}
             {right?.band.map((v) => <ReferenceLine key={v} yAxisId="right" y={v} stroke={BAD} strokeWidth={1} strokeDasharray="4 4" />)}
             {x === 'block' && (continuous ? BLOCK_TICKS : [...bins, 96]).map((b) => <ReferenceLine key={b} x={b} stroke={GRID} />)}
             <Tooltip isAnimationActive={false} cursor={{ stroke: '#9CA3AF', fill: 'rgb(52 101 109 / .06)' }} content={(p) => <Tip {...(p as unknown as TipProps)} series={series} unit={unit} digits={digits} right={right} />} />
-            {now && <ReferenceLine x={now} stroke="#F18E52" strokeWidth={1.5} strokeDasharray="4 3" label={{ value: 'Now', position: now > 88 ? 'insideTopRight' : 'insideTopLeft', fontSize: 11, fontWeight: 600, fill: '#C8642B' }} />}
-            {refY && <ReferenceLine y={refY.y} stroke="#6B7280" strokeWidth={1} label={{ value: refY.label, position: 'insideTopLeft', fontSize: 11, fill: '#6B7280' }} />}
+            {now && <ReferenceLine x={now} stroke="#F18E52" strokeWidth={1.5} strokeDasharray="4 3" label={{ value: nowName, position: now > 88 ? 'insideTopRight' : 'insideTopLeft', fontSize: 11, fontWeight: 600, fill: '#C8642B' }} />}
+            {refY && <ReferenceLine y={refY.y} stroke="#6B7280" strokeWidth={1} label={{ value: refY.label, position: /* above the line where the plot has room there, clear of the data */ typeof domain?.[1] === 'number' && domain[1] > refY.y ? 'insideBottomLeft' : 'insideTopLeft', fontSize: 11, fill: '#6B7280' }} />}
             <defs>{series.filter((s) => s.type === 'soft').map((s) => <linearGradient key={s.key} id={id + s.key} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={s.color} stopOpacity={0.42} /><stop offset="1" stopColor={s.color} stopOpacity={0.04} /></linearGradient>)}</defs>
             {series.map((s) => {
               const p = { key: s.key, dataKey: s.key, name: s.name, isAnimationActive: false }

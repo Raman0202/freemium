@@ -5,8 +5,9 @@ import { Badge, type Kpi } from '../components/controls.tsx'
 import { Dialog } from '../components/Dialog.tsx'
 import { LevelTwo } from '../components/Overview.tsx'
 import type { Pane } from '../components/layout.tsx'
+import { roundTicks } from '../lib/ticks.ts'
 import { curve, type Point } from '../lib/curve.ts'
-import { blockTime, fmt, fmtSigned, sum } from '../lib/format.ts'
+import { blockTime, dateText, fmt, fmtSigned, sum } from '../lib/format.ts'
 import { useAccount, useBlock, useLinkedView, useSize } from '../lib/hooks.ts'
 import { sortRows, type Cell, type Sort } from '../lib/sort.ts'
 import { brief, type Finding } from './brief.ts'
@@ -69,7 +70,7 @@ export function DayChart({ label, traces: given, scrub, unit, digits = 0, ticks,
   }
   const time = Math.max(22, Math.min(w - 22, x(at)))
   return (
-    <div className="m-day">
+    <div className={stack ? 'm-day stack' : 'm-day'}>
       <ul className="m-read">{given.map((t) => <li key={t.name}><i className={t.dashed ? 'dash' : ''} style={{ color: t.below && t.values[at] < 0 ? t.below : t.color }} /><span>{t.name}</span><b>{fmt(t.values[at], digits)}</b></li>)}</ul>
       <div ref={ref} className="m-plot" style={{ height }} role="slider" tabIndex={0} aria-label={`${label}, by 15-minute block`} aria-valuemin={1} aria-valuemax={96} aria-valuenow={at + 1}
         aria-valuetext={`${blockSpan(at)}. ${given.map((t) => `${t.name} ${fmt(t.values[at], digits)} ${unit}`).join(', ')}`} onKeyDown={keys}
@@ -91,9 +92,9 @@ export function DayChart({ label, traces: given, scrub, unit, digits = 0, ticks,
                 return (
                   <g key={t.name}>
                     {t.band && <path d={between(t.band.map((b) => b[1]), t.band.map((b) => b[0]))} fill={t.color} opacity={0.14} />}
-                    {stack && <path d={between(tops[i], i ? tops[i - 1] : tops[0].map(() => low))} fill={t.color} opacity={0.22} />}
+                    {stack && <path d={between(tops[i], i ? tops[i - 1] : tops[0].map(() => low))} fill={t.color} opacity={0.88} />}
                     {!stack && i === main && !t.band && !target && <path d={`${path}L${x(95)} ${base}L${x(0)} ${base}Z`} fill={`url(#${id}f${i})`} />}
-                    <path className={i === main ? 'main' : undefined} d={path} fill="none" stroke={t.color} strokeWidth={t.dashed ? 1.5 : 2.25} strokeDasharray={t.dashed ? '2 5' : undefined} strokeLinejoin="round" strokeLinecap="round" />
+                    <path className={i === main ? 'main' : undefined} d={path} fill="none" stroke={stack ? '#fff' : t.color} strokeWidth={stack ? 1 : t.dashed ? 1.5 : 2.25} strokeDasharray={t.dashed ? '2 5' : undefined} strokeLinejoin="round" strokeLinecap="round" />
                     {target && <path d={path} fill="none" stroke={RED} strokeWidth={2.25} strokeLinecap="round" clipPath={`url(#${id}out)`} />}
                   </g>
                 )
@@ -104,7 +105,7 @@ export function DayChart({ label, traces: given, scrub, unit, digits = 0, ticks,
             <line className="cursor" x1={x(at)} x2={x(at)} y1={18} y2={base} />
             <g className="time" transform={`translate(${time} 9)`}><rect x={-21} y={-9} width={42} height={18} rx={9} /><text y={4} textAnchor="middle">{blockTime(at)}</text></g>
             {traces.map((t, i) => {
-              if (t.bars) return null
+              if (t.bars || stack) return null // on a stack the line through all layers is enough
               const off = target && (t.values[at] < target[0] || t.values[at] > target[1])
               return <g key={t.name}>{!t.dashed && <circle className="halo" cx={x(at)} cy={y(edge(i)[at])} r={11} fill={off ? RED : t.color} />}<circle className="dot" cx={x(at)} cy={y(edge(i)[at])} r={t.dashed ? 3 : 5} fill={off ? RED : t.color} /></g>
             })}
@@ -114,12 +115,16 @@ export function DayChart({ label, traces: given, scrub, unit, digits = 0, ticks,
     </div>
   )
 }
-/** Stacked day chart with a block reading of its own, for full views. */
-export function DayStack(props: Omit<DayChartProps, 'scrub' | 'stack' | 'ticks'>) {
-  const scrub = useScrub()
-  const top = Math.max(...Array.from({ length: 96 }, (_, b) => sum(props.traces.map((t) => t.values[b])))) || 1
-  const size = 10 ** Math.floor(Math.log10(top / 3)), step = [1, 2, 5, 10].map((n) => n * size).find((s) => s * 3 >= top)!
-  return <><BlockLine scrub={scrub} /><DayChart {...props} stack scrub={scrub} ticks={[0, step, 2 * step, 3 * step]} /></>
+/** Day chart with a block reading of its own, for full views. A stack starts at zero and adds its total to the reading. */
+export function DayPlot({ fit, ...props }: Omit<DayChartProps, 'scrub' | 'ticks'> & { /** Lines only: start near the lowest value, not at zero. */ fit?: boolean }) {
+  const scrub = useScrub(), { traces, stack, digits = 0, unit } = props
+  const totals = Array.from({ length: 96 }, (_, b) => sum(traces.map((t) => t.values[b]))), all = stack ? totals : traces.flatMap((t) => t.values)
+  const ticks = roundTicks(fit && !stack ? Math.min(...all) : Math.min(0, ...all), Math.max(...all) || 1)
+  return <>
+    <BlockLine scrub={scrub} />
+    {stack && traces.length > 1 && <p className="m-total"><b>{fmt(totals[scrub.at], digits)}</b> {unit}</p>}
+    <DayChart {...props} scrub={scrub} ticks={ticks} />
+  </>
 }
 /** Block being read, with the way back to the running one. */
 export const BlockLine = ({ scrub: { at, pinned, setPin } }: { scrub: Scrub }) => (
@@ -197,16 +202,18 @@ export function BarRows({ rows, max = Math.max(...rows.map((r) => r.value)) || 1
 
 type Choice<T extends string> = { value: T; label: string; note?: string }
 /** One choice from a list: a button that says what is chosen, and a sheet to change it. */
-export function PickSheet<T extends string>({ label, options, value, onChange, placeholder }: { label: string; options: Choice<T>[]; value: T; onChange: (v: T) => void; /** Shown while nothing is chosen. */ placeholder?: string }) {
+export function PickSheet<T extends string>({ label, options, value, onChange, placeholder, unit }: { label: string; options: Choice<T>[]; value: T; onChange: (v: T) => void; /** Shown while nothing is chosen. */ placeholder?: string; /** Of the figures the choice puts in the list. */ unit?: string }) {
   const [open, setOpen] = useState(false)
   const chosen = options.find((o) => o.value === value)
+  /** The button and the sheet already say the label, so a choice does not repeat it: "Compare with none" reads "None". */
+  const text = (s: string) => (s.startsWith(`${label} `) ? s.slice(label.length + 1).replace(/^./, (c) => c.toUpperCase()) : s)
   return (
     <>
-      <button type="button" className="m-pick" aria-haspopup="dialog" onClick={() => setOpen(true)}><span><small>{label}</small><b>{chosen?.label ?? placeholder}</b></span><ChevronDown size={18} aria-hidden /></button>
+      <button type="button" className="m-pick" aria-haspopup="dialog" onClick={() => setOpen(true)}><span><small>{label}</small><b>{chosen ? text(chosen.label) : placeholder}{unit && <i>{unit}</i>}</b></span><ChevronDown size={18} aria-hidden /></button>
       {open && (
         <Dialog title={label} onClose={() => setOpen(false)}>
           <ul className="m-choices">{options.map((o) => (
-            <li key={o.value}><button type="button" aria-pressed={o.value === value} onClick={() => { onChange(o.value); history.back() }}><span>{o.label}{o.note && <small>{o.note}</small>}</span><i aria-hidden>{o.value === value && <Check size={14} strokeWidth={3} />}</i></button></li>
+            <li key={o.value}><button type="button" aria-pressed={o.value === value} onClick={() => { onChange(o.value); history.back() }}><span>{text(o.label)}{o.note && <small>{o.note}</small>}</span><i aria-hidden>{o.value === value && <Check size={14} strokeWidth={3} />}</i></button></li>
           ))}</ul>
         </Dialog>
       )}
@@ -260,7 +267,7 @@ export const PhoneBody = ({ filters, filtersBelow, kpis, panes }: { filters?: Re
 type Row = Record<string, Cell>
 type Col = Column<never>
 const isNumber = (c: Col) => c.kind === 'num' || c.kind === 'signed'
-const cellText = (c: Col, v: Cell) => (v == null || v === '' ? '—' : c.kind === 'signed' ? fmtSigned(v as number, c.digits ?? 1) : c.kind === 'num' ? fmt(v as number, c.digits ?? 0) : String(v))
+const cellText = (c: Col, v: Cell) => (v == null || v === '' ? '—' : c.kind === 'signed' ? fmtSigned(v as number, c.digits ?? 1) : c.kind === 'num' ? fmt(v as number, c.digits ?? 0) : dateText(String(v)))
 const STEP = 12
 /**
  * Records as a list. Each row shows its name and the figure the list is sorted by, so choosing
@@ -279,6 +286,9 @@ export function RecordList({ rows, columns, initialSort, onOpen, openLabel, dire
   const sortable = numbers.length > 1 || (numbers.length === 1 && !initialSort)
   const notes = rest.filter((c) => !isNumber(c) && c !== badge).slice(0, 2)
   const bar = shown?.bar
+  const nameOf = (r: Row) => (isNumber(name) ? `${name.label} ` : '') + cellText(name, r[name.key])
+  /** What else to say under the name, each thing once. */
+  const noteOf = (r: Row) => [...new Set(notes.filter((c) => r[c.key] != null && r[c.key] !== '').map((c) => cellText(c, r[c.key])))].join(', ')
   const line = (r: Row) => {
     if (!bar || r[shown.key] == null) return null
     const pct = (v: number) => Math.min(100, (v / bar.max) * 100)
@@ -289,20 +299,20 @@ export function RecordList({ rows, columns, initialSort, onOpen, openLabel, dire
     <div className="m-list">
       {sortable && (
         <div className="m-sort">
-          <PickSheet label="Sort by" value={sort?.key ?? ''} placeholder="Default order" onChange={(v) => setSort({ key: v, dir: isNumber(columns.find((c) => c.key === v)!) ? -1 : 1 })} options={columns.map((c) => ({ value: c.key, label: c.label, note: c.unit }))} />
+          <PickSheet label="Sort by" unit={shown?.key === sort?.key ? shown?.unit : undefined} value={sort?.key ?? ''} placeholder="Default order" onChange={(v) => setSort({ key: v, dir: isNumber(columns.find((c) => c.key === v)!) ? -1 : 1 })} options={columns.map((c) => ({ value: c.key, label: c.label, note: c.unit }))} />
           <button type="button" disabled={!sort} aria-label={sort?.dir === 1 ? 'Sorted low to high. Reverse' : 'Sorted high to low. Reverse'} onClick={() => sort && setSort({ ...sort, dir: -sort.dir as 1 | -1 })}>{sort?.dir === 1 ? <ArrowUpNarrowWide size={18} aria-hidden /> : <ArrowDownWideNarrow size={18} aria-hidden />}</button>
         </div>
       )}
       <ul>{sorted.slice(0, count).map((r, i) => (
         <li key={i}><button type="button" onClick={() => (direct && onOpen ? onOpen(r as never) : setDetail(r))}>
-          <span className="m-name"><b>{cellText(name, r[name.key])}</b>{notes.length > 0 && <small>{notes.map((c) => cellText(c, r[c.key])).join(', ')}</small>}</span>
-          <span className="m-value">{shown && <b>{cellText(shown, r[shown.key])} {r[shown.key] != null && <small>{shown.unit}</small>}</b>}{badge && r[badge.key] != null && <Badge>{String(r[badge.key])}</Badge>}</span>
+          <span className="m-name"><b>{nameOf(r)}</b>{noteOf(r) && <small>{noteOf(r)}</small>}</span>
+          <span className="m-value">{shown && <b>{cellText(shown, r[shown.key])} {r[shown.key] != null && !(sortable && shown.key === sort?.key) && <small>{shown.unit}</small>}</b>}{badge && r[badge.key] != null && <Badge>{String(r[badge.key])}</Badge>}</span>
           {line(r)}
         </button></li>
       ))}</ul>
       {sorted.length > count && <button type="button" className="m-more" onClick={() => setCount(count + 24)}>Show more <span>{count} of {sorted.length}</span></button>}
       {detail && (
-        <Dialog title={cellText(name, detail[name.key])} onClose={() => setDetail(null)}>
+        <Dialog title={nameOf(detail)} onClose={() => setDetail(null)}>
           <dl className="m-facts">{rest.map((c) => <div key={c.key}><dt>{c.label}</dt><dd>{detail[c.key] == null ? <span className="missing">Not provided</span> : c.kind === 'badge' ? <Badge>{String(detail[c.key])}</Badge> : <>{cellText(c, detail[c.key])} <small>{c.unit}</small></>}</dd></div>)}</dl>
           {onOpen && <button type="button" className="btn btn-primary wide" onClick={() => { setDetail(null); history.back(); onOpen(detail as never) }}>{openLabel}</button>}
         </Dialog>

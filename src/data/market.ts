@@ -5,7 +5,7 @@
 import { blockTime } from '../lib/format.ts'
 import type { Region } from './index.ts'
 
-export const PERIOD = '1 to 10 Dec 2026', AUCTION_PERIOD = '23 Nov to 22 Dec 2026', TRADER_PERIOD = '12 months to Aug 2026'
+export const PERIOD = '1 to 10 Dec 2026', AUCTION_PERIOD = '23 Nov to 22 Dec 2026', TRADER_PERIOD = '12 months to Aug 2026', DEAL_PERIOD = 'Nov 2025 to Dec 2026'
 
 /* ---------- Power exchange. Prices are ₹/MWh, weighted by cleared volume; volumes are MU. ---------- */
 export type Clearing = { price: number; volume: number; /** Price is null where nothing cleared. */ exchanges: { exchange: string; price: number | null; volume: number }[] }

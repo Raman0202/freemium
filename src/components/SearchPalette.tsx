@@ -5,12 +5,12 @@ import { fmt } from '../lib/format.ts'
 import { useAccount, usePhone } from '../lib/hooks.ts'
 import { buildIndex, completion, explain, marks, NUMS, search, type Doc, type Index, type NumKey, type Plan } from '../lib/search.ts'
 import type { Target } from '../lib/target.ts'
-import { linksOf, SECTIONS } from '../nav.ts'
+import { linksOf, PAGES_IN_ORDER, SECTIONS } from '../nav.ts'
 import { Badge, Button, IconButton } from './controls.tsx'
 import { Dialog } from './Dialog.tsx'
 
 const ICONS: Record<string, LucideIcon> = { page: FileText, state: MapPin, plant: Factory, reservoir: Waves, hydro: Droplets, trader: Users, utility: Building2, seller: Upload, buyer: ShoppingCart, auction: Gavel, deal: Link2, block: Clock3 }
-const PAGE_ICONS = new Map(SECTIONS.flatMap((s) => [[`#/${s.id}`, s.icon] as const, ...linksOf(s).map((v) => [v.path, v.icon] as const)]))
+const PAGE_ICONS = new Map(PAGES_IN_ORDER.flatMap((s) => [[`#/${s.id}`, s.icon] as const, ...linksOf(s).map((v) => [v.path, v.icon] as const)]))
 const EXAMPLES = {
   1: ['critical coal plants', 'top 5 demand states', 'reservoirs below normal', 'IEX auctions'],
   2: ['critical coal plants', 'coal plants above 2000 MW', 'cheapest traders', 'top 10 buyers in Gujarat', '6:30 pm price', 'auctions platform:IEX price<6'],

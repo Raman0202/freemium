@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type ReactNode, type RefObject } from 'react'
-import { Activity, BatteryCharging, CalendarDays, Cloud, CloudRain, Droplet, Droplets, Factory, Gauge, Leaf, Lock, Maximize2, Plug, Scale, Sun, Thermometer, TrendingDown, Waves, Wind, X, Zap, type LucideIcon } from 'lucide-react'
-import { C, Button, Chart, Dialog, FullView, IconButton, InDialogHeader, IndiaMap, PageBody, Panel, Segmented, TablePanel } from '../components/index.ts'
+import { Activity, BatteryCharging, CalendarDays, Cloud, CloudRain, Droplet, Droplets, Factory, Gauge, Leaf, Lock, ExternalLink, Plug, Scale, Sun, Thermometer, TrendingDown, Waves, Wind, X, Zap, type LucideIcon } from 'lucide-react'
+import { C, Button, Chart, Dialog, FullView, IconButton, InDialogHeader, IndiaMap, Narrow, PageBody, PageMenu, Panel, Segmented, TablePanel, useShownBlock, useWhen, type Choices } from '../components/index.ts'
 import { atlas, blockSnapshot, coalPlants, frequencyCurve, fuels, fuelsOf, REGION_NAME, REGIONS, reservoirs, stateSnapshot, type AtlasRow } from '../data/index.ts'
 import { boundsOf, type MapRegion } from '../components/IndiaMap.tsx'
 import { STATE_PATHS } from '../data/india-map.ts'
@@ -230,21 +230,29 @@ export const VIEWS: Record<string, { title: string; wide?: boolean; View: (p: { 
   plants: { title: 'Reservoir and Coal Stock', View: () => <Stocks open="coal" /> },
   prices: { title: 'Market Price', View: Prices },
 }
+/** What a full view can be narrowed to. Prices have only come in up to the running block. Phones have the block on prices only: their other pages show the whole day. */
+function choicesOf(id: string, block: number, phone: boolean): Choices {
+  const stock = id === 'reservoir' || id === 'plants', prices = id === 'prices'
+  return {
+    period: 'Latest day', noDates: 'There are figures for one day only', blocks: stock || (phone && !prices) ? undefined : prices ? block + 1 : 96,
+    allBlocks: prices ? 'Now' : 'All time blocks', noBlocks: 'Reservoir and coal stock is reported once a day, not for each time block',
+  }
+}
 /** On Level 2, one section in the menu row for each card on the map: its view, a shorter name for narrow screens, and further views that belong to it. */
 const PANELS: [id: string, short: string, also?: string][] = [['power', 'Demand Supply'], ['regions', 'Region-wise'], ['generation', 'Source-wise', 'sources'], ['reservoir', 'Reservoir and Coal', 'plants'], ['prices', 'Market Price']]
-function PanelTabs({ open, onOpen }: { open: string; onOpen: (id: string) => void }) {
-  const roomy = useMedia('(min-width: 1360px)')
-  return <Segmented variant="bar" label="Panels" value={PANELS.find(([id, , also]) => id === open || also === open)?.[0] ?? ''} onChange={onOpen} options={PANELS.map(([id, short]) => ({ value: id, label: roomy ? VIEWS[id].title : short }))} />
+function PanelTabs({ open, onOpen }: { open: string | null; onOpen: (id: string | null) => void }) {
+  const roomy = useMedia('(min-width: 1440px)')
+  return <PageMenu value={open && (PANELS.find(([id, , also]) => id === open || also === open)?.[0] ?? '')} onOpen={onOpen} options={PANELS.map(([id, short]) => ({ value: id, label: roomy ? VIEWS[id].title : short }))} />
 }
 
-/** One card beside the map, with its summary as children. Its button opens `detail` in a popup on Level 1, and goes straight to `full`, the Level 2 view, once that is unlocked. */
+/** One card beside the map, with its summary as children. Its button opens `detail` in a popup, which leads on to `full`. On Level 2 there is no button: the menu row has every full view. */
 function Card({ title, live, note, full, detail, children }: { title: string; /** Its figures follow the running block. */ live?: boolean; note?: string; full: string; detail: ReactNode; children: ReactNode }) {
   const { level } = useAccount()
   const card = useRef<HTMLElement>(null)
   const [open, setOpen] = useState(false)
   return (
     <section ref={card} className="float" aria-label={title}>
-      <header><h2>{title}</h2>{live && <span className="live"><i aria-hidden />Live</span>}<IconButton label={`${level === 1 ? 'View details' : 'Full view'}: ${title}`} icon={Maximize2} aria-haspopup={level === 1 ? 'dialog' : undefined} onClick={() => { if (level === 1) setOpen(true); else location.hash = full }} /></header>
+      <header><h2>{title}</h2>{live && <span className="live"><i aria-hidden />Live</span>}{level === 1 && <IconButton label={`View details: ${title}`} icon={ExternalLink} aria-haspopup="dialog" onClick={() => setOpen(true)} />}</header>
       {children}
       {open && (
         <Dialog title={title} from={card} onClose={() => setOpen(false)}>
@@ -466,7 +474,7 @@ const Heat = ({ m, value, low, high }: { m: MarketId; value: number; low: number
 )
 /** Market Price in full: every market in each block so far today. One switch sets the curve and the table to price or volume. */
 function Prices() {
-  const block = useBlock(), phone = usePhone(), compact = useCompact()
+  const block = useShownBlock(), picked = useWhen().block !== null, phone = usePhone(), compact = useCompact()
   const [show, setShow] = useState<'price' | 'volume'>('price')
   const { title, short, unit, rows: day } = MARKET_FIGURES[show]
   const rows = day.slice(0, block + 1), volume = show === 'volume'
@@ -479,12 +487,12 @@ function Prices() {
       panes={[
         { id: 'chart', label: 'Curve', node: (
           <Panel title={title} actions={toggle}>
-            <Chart label={`${title} so far today`} data={rows} x="block" continuous ends={!volume} now={block + 1} unit={unit} series={MARKETS.map(([m]) => ({ key: m, name: m === 'TAM' && !volume ? 'TAM (latest)' : m, color: MARKET_COLOR[m], type: volume ? 'area' as const : m === 'RTM' ? 'soft' as const : 'line' as const, dashed: m === 'TAM' }))} />
+            <Chart label={`${title} so far today`} data={rows} x="block" continuous ends={!volume} now={block + 1} nowName={picked ? blockTime(block) : undefined} unit={unit} series={MARKETS.map(([m]) => ({ key: m, name: m === 'TAM' && !volume ? 'TAM (latest)' : m, color: MARKET_COLOR[m], type: volume ? 'area' as const : m === 'RTM' ? 'soft' as const : 'line' as const, dashed: m === 'TAM' }))} />
           </Panel>
         ) },
         { id: 'blocks', label: 'Blocks', node: (
           <TablePanel key={show} title={`Block-wise ${show}`} actions={compact && !phone && toggle} rows={rows} initialSort={{ key: 'block', dir: -1 }} columns={[
-            { key: 'block', label: 'Block', kind: 'num', render: (r) => r.block === block + 1 ? <><em className="now">Now</em>{r.block}</> : r.block }, { key: 'time', label: 'Time', kind: 'mono' },
+            { key: 'block', label: 'Block', kind: 'num', render: (r) => r.block === block + 1 ? <><em className="now">{picked ? 'Shown' : 'Now'}</em>{r.block}</> : r.block }, { key: 'time', label: 'Time', kind: 'mono' },
             ...ranges.map(({ m, low, high }) => ({ key: m, color: MARKET_COLOR[m], render: (r: (typeof rows)[number]) => <Heat m={m} value={r[m]} low={low} high={high} />, label: `${m} ${short}`, unit: m === 'TAM' && !volume ? `${unit}, latest` : unit, kind: 'num' as const })),
             ...(volume ? [{ key: 'total' as const, label: 'Total', unit, kind: 'num' as const }] : []),
           ]} />
@@ -505,7 +513,7 @@ export function PowerAtlas() {
   const roomy = useMedia('(min-width: 1280px)') // the map has a panel beside it; below that a state opens in a popup
   const panel = useRef<HTMLElement>(null)
   const focus = roomy ? state : null
-  const page = useFullPage()
+  const page = useFullPage(), phone = usePhone()
   const [open, setOpen] = useLinkedView(page)
   const layer = open && open !== 'demand' && open in LAYERS ? (open as Layer) : null
   const view = open ? VIEWS[open] : undefined
@@ -531,10 +539,12 @@ export function PowerAtlas() {
     </>,
   ], [block])
   const close = () => setOpen(null)
-  const full = layer ? <FullView key={layer} title={`${LAYERS[layer].name} (${LAYERS[layer].unit})`} view={layer} onClose={close}><LayerDetail layer={layer} /></FullView>
-    : open && view ? <FullView key={page ? 'page' : open} wide={view.wide} title={view.title} view={open} tabs={<PanelTabs open={open} onOpen={setOpen} />} onClose={close}><view.View key={open} open={open} /></FullView> : null
-  if (page && full) return full
-  return (
+  const full = layer ? <FullView titled key={layer} title={`${LAYERS[layer].name} (${LAYERS[layer].unit})`} view={layer} onClose={close}><LayerDetail layer={layer} /></FullView>
+    : open && view ? <FullView key={page ? 'page' : open} wide={view.wide} title={view.title} view={open} onClose={close}><Narrow key={open} {...choicesOf(open, block, phone)}><view.View open={open} /></Narrow></FullView> : null
+  const menu = page && <PanelTabs open={full ? open : null} onOpen={setOpen} />
+  if (page && full) return <>{menu}{full}</>
+  return <>
+    {menu}
     <div className={focus ? 'atlas focused' : 'atlas'} onClick={(e) => { if (focus && !(e.target as Element).closest('path, aside')) history.back() }}>
       <IndiaMap values={now.states} name="Demand" unit="MW" regions={MAP_REGIONS} focus={focus?.state} beside={panel} onSelect={(s) => (s === focus?.state ? history.back() : setState(rowOf(s)))} />
       <div className="atlas-side" role="region" aria-label="Demand and supply" tabIndex={0} inert={!!focus}>
@@ -547,5 +557,5 @@ export function PowerAtlas() {
       {state && !roomy && <StateDialog row={state} onClose={() => setState(null)} />}
       {full}
     </div>
-  )
+  </>
 }

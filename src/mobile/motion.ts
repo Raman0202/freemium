@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { SECTIONS } from '../nav.ts'
+import { PAGES_IN_ORDER } from '../nav.ts'
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const settle = (t: number) => 1 - (1 - t) ** 4
@@ -26,7 +26,7 @@ export function useGlide(target: number[], snap = false, ms = 450) {
   return snap || shown.length !== target.length ? target : shown
 }
 
-const place = (hash: string) => SECTIONS.findIndex((s) => s.id === hash.split('/')[1])
+const place = (hash: string) => PAGES_IN_ORDER.findIndex((s) => s.id === hash.split('/')[1])
 /** Goes to a section with the page sliding from the side its tab is on. Browsers without view transitions just go. */
 export function slideTo(path: string) {
   if (path === location.hash) return document.querySelector('.m-page')?.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' })
