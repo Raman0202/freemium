@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type ReactNode, type RefObject } from 'react'
 import { Activity, BatteryCharging, CalendarDays, Cloud, CloudRain, Droplet, Droplets, Factory, Gauge, Leaf, Lock, ExternalLink, Plug, Scale, Sun, Thermometer, TrendingDown, Waves, Wind, X, Zap, type LucideIcon } from 'lucide-react'
-import { C, Button, Chart, Dialog, FullView, IconButton, InDialogHeader, IndiaMap, Narrow, PageBody, PageMenu, Panel, Segmented, TablePanel, useShownBlock, useWhen, type Choices } from '../components/index.ts'
+import { C, Button, Chart, Dialog, FullView, IconButton, InDialogHeader, IndiaMap, Narrow, PageBody, PageMenu, Panel, Segmented, TablePanel, useWhen, type Choices } from '../components/index.ts'
 import { atlas, blockSnapshot, coalPlants, frequencyCurve, fuels, fuelsOf, REGION_NAME, REGIONS, reservoirs, stateSnapshot, type AtlasRow } from '../data/index.ts'
 import { boundsOf, type MapRegion } from '../components/IndiaMap.tsx'
 import { STATE_PATHS } from '../data/india-map.ts'
@@ -221,7 +221,8 @@ function Frequency({ block }: { block: number }) {
 }
 
 /** The full views the cards lead to, for Level 2, by link id: #/atlas/reservoir. */
-export const VIEWS: Record<string, { title: string; wide?: boolean; View: (p: { open: string }) => JSX.Element }> = {
+type View = { title: string; wide?: boolean; View: (p: { open: string }) => JSX.Element }
+const PAGES: Record<string, View> = {
   power: { title: 'Demand Supply Position', View: Power },
   regions: { title: 'Region wise Position', View: Regions },
   generation: { title: 'Region Wise Generation', wide: true, View: SourceWise },
@@ -230,14 +231,14 @@ export const VIEWS: Record<string, { title: string; wide?: boolean; View: (p: { 
   plants: { title: 'Reservoir and Coal Stock', View: () => <Stocks open="coal" /> },
   prices: { title: 'Market Price', View: Prices },
 }
-/** What a full view can be narrowed to. Prices have only come in up to the running block. Phones have the block on prices only: their other pages show the whole day. */
-function choicesOf(id: string, block: number, phone: boolean): Choices {
-  const stock = id === 'reservoir' || id === 'plants', prices = id === 'prices'
-  return {
-    period: 'Latest day', noDates: 'There are figures for one day only', blocks: stock || (phone && !prices) ? undefined : prices ? block + 1 : 96,
-    allBlocks: prices ? 'Now' : 'All time blocks', noBlocks: 'Reservoir and coal stock is reported once a day, not for each time block',
-  }
-}
+const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10) // in India
+/** What a full view can be narrowed to. There are figures for one day. */
+const choicesOf = (id: string): Choices => ({
+  period: 'Latest day', dates: [today()], blocks: 'figures',
+  blockNote: id === 'reservoir' || id === 'plants' ? 'Reservoir and coal stock is reported once a day, so these figures are the same in every time block.' : id === 'prices' ? 'Prices are in up to the block running now.' : undefined,
+})
+/** Each full view with its date and time block pickers. */
+export const VIEWS: Record<string, View> = Object.fromEntries(Object.entries(PAGES).map(([id, page]) => [id, { ...page, View: (p: { open: string }) => <Narrow {...choicesOf(id)}><page.View {...p} /></Narrow> }]))
 /** On Level 2, one section in the menu row for each card on the map: its view, a shorter name for narrow screens, and further views that belong to it. */
 const PANELS: [id: string, short: string, also?: string][] = [['power', 'Demand Supply'], ['regions', 'Region-wise'], ['generation', 'Source-wise', 'sources'], ['reservoir', 'Reservoir and Coal', 'plants'], ['prices', 'Market Price']]
 function PanelTabs({ open, onOpen }: { open: string | null; onOpen: (id: string | null) => void }) {
@@ -437,17 +438,17 @@ const MarketTable = ({ block }: { block: number }) => (
 
 const PRICE_ROWS = DAY.map((d, b) => ({ block: b + 1, title: `Block ${b + 1}, ${blockTime(b)}–${blockTime(b + 1)}`, ...Object.fromEntries(MARKETS.map(([m]) => [m, d.prices[m] * 1000])) }))
 /** A tile for each market: its price in the running block, its range so far today and its cleared volume. */
-const MarketTiles = ({ block, markets }: { block: number; markets: readonly (typeof MARKETS)[number][] }) => (
+const MarketTiles = ({ block, blocks, markets }: { block: number; /** Averages of these blocks, in place of the running one. */ blocks?: number[]; markets: readonly (typeof MARKETS)[number][] }) => (
   <div className="mkt" style={{ '--n': markets.length } as CSSProperties}>{markets.map(([m, name]) => {
-    const past = DAY.slice(0, block + 1).map((d) => d.prices[m] * 1000), now = past[block]
-    const by = block ? Math.round(now) - Math.round(past[block - 1]) : 0
+    const past = (blocks ? blocks.map((b) => DAY[b]) : DAY.slice(0, block + 1)).map((d) => d.prices[m] * 1000), now = blocks ? (past.length ? sum(past) / past.length : null) : past[block]
+    const by = block && !blocks ? Math.round(past[block]) - Math.round(past[block - 1]) : 0
     // TAM is priced by contract, not by block, so it has no range over the day.
-    const range = m === 'TAM' ? [['Latest price', 'By contract']] : [['Low', fmt(Math.min(...past))], ['Average', fmt(sum(past) / past.length)], ['High', fmt(Math.max(...past))]]
+    const range = m === 'TAM' ? [['Latest price', 'By contract']] : past.length ? [['Low', fmt(Math.min(...past))], ['Average', fmt(sum(past) / past.length)], ['High', fmt(Math.max(...past))]] : []
     return (
       <section key={m} style={{ '--c': MARKET_COLOR[m] } as CSSProperties} aria-label={name}>
         <header><b>{m}</b><span title={name}>{name}</span></header>
         <p><b>{fmt(now)}</b> ₹/MWh{by !== 0 && <span title="Change from previous block"><i aria-hidden>{by > 0 ? '▲' : '▼'}</i><span className="sr">{by > 0 ? 'up' : 'down'} </span>{fmt(Math.abs(by))}</span>}</p>
-        <dl>{[...range, ['MCV, MW', fmt(DAY[block].volumes[m])]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <dl>{[...range, ['MCV, MW', fmt(blocks ? sum(blocks.map((b) => DAY[b].volumes[m])) / blocks.length : DAY[block].volumes[m])]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       </section>
     )
   })}</div>
@@ -474,25 +475,27 @@ const Heat = ({ m, value, low, high }: { m: MarketId; value: number; low: number
 )
 /** Market Price in full: every market in each block so far today. One switch sets the curve and the table to price or volume. */
 function Prices() {
-  const block = useShownBlock(), picked = useWhen().block !== null, phone = usePhone(), compact = useCompact()
+  const block = useBlock(), { blocks, name } = useWhen(), phone = usePhone(), compact = useCompact()
   const [show, setShow] = useState<'price' | 'volume'>('price')
   const { title, short, unit, rows: day } = MARKET_FIGURES[show]
-  const rows = day.slice(0, block + 1), volume = show === 'volume'
+  /** The blocks picked that have come. */
+  const past = blocks?.filter((b) => b <= block)
+  const soFar = day.slice(0, block + 1), rows = past ? soFar.filter((r) => past.includes(r.block - 1)) : soFar, volume = show === 'volume'
   const ranges = MARKETS.map(([m]) => { const all = rows.map((r) => r[m]); return { m, low: Math.min(...all), high: Math.max(...all) } })
   const toggle = <Segmented label="Figure" value={show} onChange={setShow} options={[{ value: 'price', label: 'Price' }, { value: 'volume', label: 'Volume' }]} />
   return (
     <PageBody
-      kpis={phone ? MARKETS.map(([m, name]) => ({ label: `${name} (${m})`, value: fmt(DAY[block].prices[m] * 1000), unit: '₹/MWh', sub: `${fmt(DAY[block].volumes[m])} MW cleared` })) : []}
-      top={<MarketTiles block={block} markets={MARKETS} />}
+      kpis={phone ? MARKETS.map(([m, title]) => ({ label: `${title} (${m})`, value: fmt(past ? sum(past.map((b) => DAY[b].prices[m])) / past.length * 1000 : DAY[block].prices[m] * 1000), unit: '₹/MWh', sub: past ? `average, ${name}` : `${fmt(DAY[block].volumes[m])} MW cleared` })) : []}
+      top={<MarketTiles block={block} blocks={past} markets={MARKETS} />}
       panes={[
         { id: 'chart', label: 'Curve', node: (
           <Panel title={title} actions={toggle}>
-            <Chart label={`${title} so far today`} data={rows} x="block" continuous ends={!volume} now={block + 1} nowName={picked ? blockTime(block) : undefined} unit={unit} series={MARKETS.map(([m]) => ({ key: m, name: m === 'TAM' && !volume ? 'TAM (latest)' : m, color: MARKET_COLOR[m], type: volume ? 'area' as const : m === 'RTM' ? 'soft' as const : 'line' as const, dashed: m === 'TAM' }))} />
+            <Chart label={`${title} so far today`} data={soFar} marks={past} markName={name} x="block" continuous ends={!volume} now={block + 1} unit={unit} series={MARKETS.map(([m]) => ({ key: m, name: m === 'TAM' && !volume ? 'TAM (latest)' : m, color: MARKET_COLOR[m], type: volume ? 'area' as const : m === 'RTM' ? 'soft' as const : 'line' as const, dashed: m === 'TAM' }))} />
           </Panel>
         ) },
         { id: 'blocks', label: 'Blocks', node: (
-          <TablePanel key={show} title={`Block-wise ${show}`} actions={compact && !phone && toggle} rows={rows} initialSort={{ key: 'block', dir: -1 }} columns={[
-            { key: 'block', label: 'Block', kind: 'num', render: (r) => r.block === block + 1 ? <><em className="now">{picked ? 'Shown' : 'Now'}</em>{r.block}</> : r.block }, { key: 'time', label: 'Time', kind: 'mono' },
+          <TablePanel key={show} title={`Block-wise ${show}${name && `, ${name}`}`} actions={compact && !phone && toggle} rows={rows} initialSort={{ key: 'block', dir: -1 }} columns={[
+            { key: 'block', label: 'Block', kind: 'num', render: (r) => r.block === block + 1 ? <><em className="now">Now</em>{r.block}</> : r.block }, { key: 'time', label: 'Time', kind: 'mono' },
             ...ranges.map(({ m, low, high }) => ({ key: m, color: MARKET_COLOR[m], render: (r: (typeof rows)[number]) => <Heat m={m} value={r[m]} low={low} high={high} />, label: `${m} ${short}`, unit: m === 'TAM' && !volume ? `${unit}, latest` : unit, kind: 'num' as const })),
             ...(volume ? [{ key: 'total' as const, label: 'Total', unit, kind: 'num' as const }] : []),
           ]} />
@@ -513,7 +516,7 @@ export function PowerAtlas() {
   const roomy = useMedia('(min-width: 1280px)') // the map has a panel beside it; below that a state opens in a popup
   const panel = useRef<HTMLElement>(null)
   const focus = roomy ? state : null
-  const page = useFullPage(), phone = usePhone()
+  const page = useFullPage()
   const [open, setOpen] = useLinkedView(page)
   const layer = open && open !== 'demand' && open in LAYERS ? (open as Layer) : null
   const view = open ? VIEWS[open] : undefined
@@ -540,7 +543,7 @@ export function PowerAtlas() {
   ], [block])
   const close = () => setOpen(null)
   const full = layer ? <FullView titled key={layer} title={`${LAYERS[layer].name} (${LAYERS[layer].unit})`} view={layer} onClose={close}><LayerDetail layer={layer} /></FullView>
-    : open && view ? <FullView key={page ? 'page' : open} wide={view.wide} title={view.title} view={open} onClose={close}><Narrow key={open} {...choicesOf(open, block, phone)}><view.View open={open} /></Narrow></FullView> : null
+    : open && view ? <FullView key={page ? 'page' : open} wide={view.wide} title={view.title} view={open} onClose={close}><view.View key={open} open={open} /></FullView> : null
   const menu = page && <PanelTabs open={full ? open : null} onOpen={setOpen} />
   if (page && full) return <>{menu}{full}</>
   return <>

@@ -3,7 +3,6 @@ import { CircleCheck, CircleHelp, Clock3, EyeOff, FileQuestion, Scale, TrendingD
 import { BarList, C, Chart, PageBody, Panel, PLATFORM_COLOR, Segmented, TablePanel, type Column } from '../components/index.ts'
 import * as f from '../data/market-full.ts'
 import * as m from '../data/market.ts'
-import { inHours } from '../lib/blocks.ts'
 import type { Filter } from '../lib/filters.ts'
 import { fmt, sum } from '../lib/format.ts'
 import { useMedia } from '../lib/hooks.ts'
@@ -18,10 +17,10 @@ const DEAL_FILTERS: Filter<f.Deal>[] = [
   { id: 'status', label: 'Seller found', phoneOnly: true, of: (x) => x.status }, { id: 'platform', label: 'Platform', of: (x) => x.platform }, { id: 'product', label: 'Product', of: (x) => x.product }, { id: 'hours', label: 'Hours', of: (x) => x.hours }, { id: 'delivery', label: 'Delivery status', of: (x) => x.delivery },
   { id: 'month', label: 'Delivery month', of: (x) => monthsBetween(x.from, x.to), name: monthName, inOrder: true }, { id: 'buyer', label: 'Buyer', of: (x) => x.buyer }, { id: 'seller', label: 'Seller', of: (x) => x.seller }, { id: 'trader', label: 'Trader', of: (x) => x.trader, none: 'Not filed' }, { id: 'price', label: 'Price', unit: '₹/kWh', range: (x) => x.price },
 ]
-/** The deals of a level with a result on the date picked, and with the block picked in their hours. */
+/** The deals of a level with a result on the date picked, and hours that match the blocks picked. */
 function useDeals(level: f.Level) {
-  const { date, block, on } = useWhen()
-  return { on, all: useMemo(() => f.dealsAt(level).filter((x) => (!date || x.date === date) && (block === null || inHours(x.window, block))), [level, date, block]) }
+  const { date, fits, on } = useWhen()
+  return { on, all: useMemo(() => f.dealsAt(level).filter((x) => (!date || x.date === date) && fits(x.window)), [level, date, fits]) }
 }
 const LevelToggle = ({ value, onChange }: { value: f.Level; onChange: (l: f.Level) => void }) => <Segmented label="Sellers from" value={value} onChange={onChange} options={[{ value: 'wbes', label: 'WBES' }, { value: 'trader', label: 'WBES + Traders' }]} />
 
@@ -82,21 +81,31 @@ function season(months: string[]) {
   const runs = by.map((v, i) => v + by[(i + 1) % 12] + by[(i + 2) % 12]), at = runs.indexOf(Math.max(...runs))
   return `${NAMES[at]} to ${NAMES[(at + 2) % 12]}`
 }
-const results = f.events.filter((e) => e.result !== 'not'), won = results.filter((e) => e.result === 'res')
-const byMonth = NAMES.map((month, i) => ({ month, n: results.filter((e) => +e.date!.slice(5, 7) === i + 1).length })), busiest = byMonth.reduce((a, b) => (b.n > a.n ? b : a))
 const COUNTS = { results: ['Results', 'date'], notices: ['Notices', 'notice'], delivery: ['Delivery', 'from'] } as const
 type Count = keyof typeof COUNTS
-const BUYERS = [...new Set(f.events.map((e) => e.buyer))].map((buyer) => {
-  const mine = f.events.filter((e) => e.buyer === buyer), done = mine.filter((e) => e.result !== 'not'), deals = f.deals.filter((x) => x.buyer === buyer), asked = sum(done.map((e) => e.required)), got = sum(done.map((e) => e.allocated ?? 0))
+type Event = (typeof f.events)[number]
+const patternBuyers = (events: Event[], all: f.Deal[]) => [...new Set(events.map((e) => e.buyer))].map((buyer) => {
+  const mine = events.filter((e) => e.buyer === buyer), done = mine.filter((e) => e.result !== 'not'), deals = all.filter((x) => x.buyer === buyer), asked = sum(done.map((e) => e.required)), got = sum(done.map((e) => e.allocated ?? 0))
   return { buyer, mine, notices: mine.filter((e) => e.notice).length, results: done.length, awarded: mine.filter((e) => e.result === 'res').length, required: asked, allocated: got, fill: asked ? pct(got, asked) : null, price: priceOf(deals), sellers: new Set(deals.map((x) => x.seller).filter((s) => s !== f.UNNAMED)).size, season: season(done.map((e) => e.date!)) }
 }).sort((a, b) => b.results - a.results)
 /** A seller that won with a buyer: how often, how much and at what price. */
-const WINNERS = [...Map.groupBy(f.dealsAt('wbes').filter((x) => x.seller !== f.UNNAMED), (x) => `${x.buyer}|${x.seller}`).values()].map((rows) => {
+const winnersOf = (deals: f.Deal[]) => [...Map.groupBy(deals.filter((x) => x.seller !== f.UNNAMED), (x) => `${x.buyer}|${x.seller}`).values()].map((rows) => {
   const { buyer, seller } = rows[0], mw = mwOf(rows)
-  return { buyer, seller, wins: new Set(rows.map((x) => x.auction)).size, mw, share: pct(mw, mwOf(f.deals.filter((x) => x.buyer === buyer))), price: priceOf(rows), months: new Set(rows.map((x) => x.date.slice(0, 7))).size }
+  return { buyer, seller, wins: new Set(rows.map((x) => x.auction)).size, mw, share: pct(mw, mwOf(deals.filter((x) => x.buyer === buyer))), price: priceOf(rows), months: new Set(rows.map((x) => x.date.slice(0, 7))).size }
 }).sort((a, b) => b.wins - a.wins)
-const REPEAT = WINNERS.filter((w) => w.wins > 1)
-const calendar = (count: Count, unit: 'n' | 'mw') => BUYERS.map(({ buyer, mine }) => {
+const awardOf = (x: { buyer: string; platform: string; date: string | null }) => `${x.buyer}|${x.platform}|${x.date}`
+/** The hours of the awards of each auction result. */
+const AWARD_HOURS = Map.groupBy(f.deals, awardOf), WBES_DEALS = f.dealsAt('wbes')
+/** The auctions and deals with a result on the date picked, and hours that match the blocks picked. */
+function usePatterns() {
+  const { date, fits, on } = useWhen()
+  return useMemo(() => {
+    const events = f.events.filter((e) => (!date || e.date === date) && (fits(null) || (AWARD_HOURS.get(awardOf(e)) ?? []).some((x) => fits(x.window)))), deals = WBES_DEALS.filter((x) => (!date || x.date === date) && fits(x.window))
+    const results = events.filter((e) => e.result !== 'not'), winners = winnersOf(deals), byMonth = NAMES.map((month, i) => ({ month, n: results.filter((e) => +e.date!.slice(5, 7) === i + 1).length }))
+    return { on, events, deals, results, won: results.filter((e) => e.result === 'res'), buyers: patternBuyers(events, deals), winners, repeat: winners.filter((w) => w.wins > 1), busiest: byMonth.reduce((a, b) => (b.n > a.n ? b : a)) }
+  }, [date, fits, on])
+}
+const calendar = (buyers: ReturnType<typeof patternBuyers>, count: Count, unit: 'n' | 'mw') => buyers.map(({ buyer, mine }) => {
   const at = COUNTS[count][1], rows = mine.filter((e) => (count === 'notices' ? e.notice : e.result !== 'not')), of = (list: typeof rows) => (unit === 'n' ? list.length : sum(list.map((e) => e.required)))
   return { buyer, total: of(rows), season: season(rows.map((e) => e[at]!)), ...Object.fromEntries(CALENDAR.map((k) => [k, of(rows.filter((e) => e[at]!.startsWith(k))) || null])) } as { buyer: string; total: number; season: string | null } & Record<string, number | null>
 }).filter((r) => r.total).sort((a, b) => b.total - a.total)
@@ -105,7 +114,8 @@ function Patterns() {
   const [count, setCount] = useState<Count>('results')
   const [unit, setUnit] = useState<'n' | 'mw'>('n')
   const wide = useMedia('(min-width: 1280px)')
-  const rows = useMemo(() => calendar(count, unit), [count, unit]), max = Math.max(...rows.flatMap((r) => CALENDAR.map((k) => r[k] ?? 0)))
+  const { on, events, deals, results, won, buyers, winners, repeat, busiest } = usePatterns()
+  const rows = useMemo(() => calendar(buyers, count, unit), [buyers, count, unit]), max = Math.max(1, ...rows.flatMap((r) => CALENDAR.map((k) => r[k] ?? 0)))
   const toggle = <Segmented label="Show" value={show} onChange={setShow} options={[{ value: 'calendar', label: 'Calendar' }, { value: 'season', label: 'Months' }, { value: 'buyers', label: 'Buyers' }, { value: 'winners', label: 'Who wins' }]} />
   const counts = <Segmented label="Count" value={count} onChange={setCount} options={(Object.keys(COUNTS) as Count[]).map((value) => ({ value, label: COUNTS[value][0] }))} />
   const units = <Segmented label="Unit" value={unit} onChange={setUnit} options={[{ value: 'n', label: 'Auctions' }, { value: 'mw', label: 'MW' }]} />
@@ -115,29 +125,29 @@ function Patterns() {
       filtersInHeader
       filters={show === 'calendar' || show === 'season' ? <>{toggle}{counts}{units}</> : toggle}
       kpis={[
-        { label: 'Buyers', value: fmt(BUYERS.length) }, { label: 'Notices', value: fmt(f.events.filter((e) => e.notice).length), sub: `${fmt(f.events.length - results.length)} awaiting a result` }, { label: 'Results', value: fmt(results.length), sub: `${fmt(won.length)} with an award` },
-        { label: 'Busiest month', value: busiest.month, sub: `${fmt(busiest.n)} results` }, { label: 'Repeat winners', value: fmt(REPEAT.length), unit: 'pairs', sub: `${fmt(new Set(REPEAT.map((w) => w.seller)).size)} sellers` }, { label: 'Average price', value: fmt(priceOf(f.deals), 2), unit: '₹/kWh' },
+        { label: 'Buyers', value: fmt(buyers.length) }, { label: 'Notices', value: fmt(events.filter((e) => e.notice).length), sub: `${fmt(events.length - results.length)} awaiting a result` }, { label: 'Results', value: fmt(results.length), sub: `${fmt(won.length)} with an award` },
+        { label: 'Busiest month', value: busiest.n ? busiest.month : '—', sub: `${fmt(busiest.n)} results` }, { label: 'Repeat winners', value: fmt(repeat.length), unit: 'pairs', sub: `${fmt(new Set(repeat.map((w) => w.seller)).size)} sellers` }, { label: 'Average price', value: fmt(priceOf(deals), 2), unit: '₹/kWh' },
       ]}
       panes={[{ id: 'main', label: 'Patterns', node: show === 'calendar' ? (
-        <TablePanel key={count + unit} title={`${what} of each buyer, by month of ${{ results: 'the result', notices: 'the notice', delivery: 'first delivery' }[count]}`} source={DEAL_SOURCE} rows={rows} initialSort={{ key: 'total', dir: -1 }} columns={[
+        <TablePanel key={count + unit + on} title={`${what} of each buyer, by month of ${{ results: 'the result', notices: 'the notice', delivery: 'first delivery' }[count]}${on}`} source={DEAL_SOURCE} rows={rows} initialSort={{ key: 'total', dir: -1 }} columns={[
           { key: 'buyer', label: 'Buyer' }, ...CALENDAR.slice(wide ? 0 : 6).map((key): Column<(typeof rows)[number]> => ({ key, label: shortMonth(key), kind: 'num', render: (r) => (r[key] ? <Heat value={r[key]} max={max} /> : '') })), { key: 'total', label: 'Total', kind: 'num' }, { key: 'season', label: 'Peak season' },
         ]} />
       ) : show === 'season' ? (
-        <Panel title={`${what} of all buyers, by month`}><Chart label={`${what} of all buyers, by month`} data={CALENDAR.map((k) => ({ month: shortMonth(k), value: sum(rows.map((r) => r[k] ?? 0)) }))} x="month" unit={unit === 'n' ? 'auctions' : 'MW'} series={[{ key: 'value', name: what, color: C[0], type: 'bar' }]} /></Panel>
+        <Panel title={`${what} of all buyers, by month${on}`}><Chart label={`${what} of all buyers, by month`} data={CALENDAR.map((k) => ({ month: shortMonth(k), value: sum(rows.map((r) => r[k] ?? 0)) }))} x="month" unit={unit === 'n' ? 'auctions' : 'MW'} series={[{ key: 'value', name: what, color: C[0], type: 'bar' }]} /></Panel>
       ) : show === 'buyers' ? (
-        <TablePanel key="buyers" title="Buyers" source={DEAL_SOURCE} rows={BUYERS} initialSort={{ key: 'results', dir: -1 }} columns={[
-          { key: 'buyer', label: 'Buyer' }, { key: 'notices', label: 'Notices', kind: 'num' }, { key: 'results', label: 'Results', kind: 'num' }, { key: 'awarded', label: 'With an award', kind: 'num' }, { key: 'required', label: 'Asked for', unit: 'MW', kind: 'num', bar: { max: Math.max(...BUYERS.map((b) => b.required)) } }, { key: 'allocated', label: 'Allocated', unit: 'MW', kind: 'num' },
+        <TablePanel key={`buyers${on}`} title={`Buyers${on}`} source={DEAL_SOURCE} rows={buyers} initialSort={{ key: 'results', dir: -1 }} columns={[
+          { key: 'buyer', label: 'Buyer' }, { key: 'notices', label: 'Notices', kind: 'num' }, { key: 'results', label: 'Results', kind: 'num' }, { key: 'awarded', label: 'With an award', kind: 'num' }, { key: 'required', label: 'Asked for', unit: 'MW', kind: 'num', bar: { max: Math.max(1, ...buyers.map((b) => b.required)) } }, { key: 'allocated', label: 'Allocated', unit: 'MW', kind: 'num' },
           { key: 'fill', label: 'Fill rate', unit: '%', kind: 'num' }, { key: 'price', label: 'Average price', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'sellers', label: 'Sellers', kind: 'num' }, { key: 'season', label: 'Peak season' },
         ]} />
       ) : (
-        <TablePanel key="winners" filters={WINNER_FILTERS} title="Who wins with each buyer" source={DEAL_SOURCE} rows={WINNERS} initialSort={{ key: 'wins', dir: -1 }} columns={[
-          { key: 'buyer', label: 'Buyer' }, { key: 'seller', label: 'Seller' }, { key: 'wins', label: 'Auctions won', kind: 'num', bar: { max: WINNERS[0].wins } }, { key: 'mw', label: 'Allocated', unit: 'MW', kind: 'num', digits: 1 }, { key: 'share', label: 'Share', unit: '% of the buyer', kind: 'num', digits: 1 }, { key: 'price', label: 'Average price', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'months', label: 'Months with a win', kind: 'num' },
+        <TablePanel key={`winners${on}`} filters={WINNER_FILTERS} title={`Who wins with each buyer${on}`} source={DEAL_SOURCE} rows={winners} initialSort={{ key: 'wins', dir: -1 }} columns={[
+          { key: 'buyer', label: 'Buyer' }, { key: 'seller', label: 'Seller' }, { key: 'wins', label: 'Auctions won', kind: 'num', bar: { max: winners[0]?.wins ?? 1 } }, { key: 'mw', label: 'Allocated', unit: 'MW', kind: 'num', digits: 1 }, { key: 'share', label: 'Share', unit: '% of the buyer', kind: 'num', digits: 1 }, { key: 'price', label: 'Average price', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'months', label: 'Months with a win', kind: 'num' },
         ]} />
       ) }]}
     />
   )
 }
-const WINNER_FILTERS: Filter<(typeof WINNERS)[number]>[] = [{ id: 'buyer', label: 'Buyer', of: (w) => w.buyer }, { id: 'seller', label: 'Seller', of: (w) => w.seller }]
+const WINNER_FILTERS: Filter<ReturnType<typeof winnersOf>[number]>[] = [{ id: 'buyer', label: 'Buyer', of: (w) => w.buyer }, { id: 'seller', label: 'Seller', of: (w) => w.seller }]
 
 /* ---------- Seller prices ---------- */
 const TIERS = ['Low', 'Middle', 'High'] as const

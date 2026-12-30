@@ -21,3 +21,8 @@ test('every trader and company has its analytics', () => {
   const names = new Set(utilities.map((u) => u.utility))
   for (const p of t.parties.buyer) assert.ok(!p.utility || names.has(p.utility), p.name)
 })
+test('the months add up to the year', () => {
+  assert.deepEqual([t.monthAt(''), t.monthAt('2025-09'), t.monthAt('2026-08')], [null, 0, 11])
+  near(sum(t.MONTHS.map((_, i) => t.totalsIn(i).volume)), traderTotals.volume, 1)
+  for (let i = 0; i < 12; i++) near(sum(t.league(null, i).map((r) => r.volume)), t.totalsIn(i).volume, 0.01)
+})

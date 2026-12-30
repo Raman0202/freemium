@@ -95,23 +95,24 @@ export function Pager({ at, fit, total, onPage, label = 'Table pages' }: { at: n
   )
 }
 
-/** Panel + search + table: the standard way to show a record list. */
+/** Panel + table: the standard way to show a record list. It has filters, or a search field when it has none. */
 export function TablePanel<R extends object>({ title, actions, search = true, filters, ...table }: Parameters<typeof DataTable<R>>[0] & { title: string; actions?: ReactNode; search?: boolean; /** Where the figures come from. Not shown while CSV download is off; its code is in git, before this change. */ source?: string; /** Filters of this table alone. */ filters?: Filter<R>[] }) {
   const [q, setQ] = useState('')
   const [picks, setPicks] = useState<Picks>({})
   const phone = usePhone()
   const { rows, columns } = table
   const own = useMemo(() => filters?.filter((f) => phone || !f.phoneOnly) ?? [], [filters, phone])
+  const searchable = search && !own.length
   const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase()
+    const needle = searchable ? q.trim().toLowerCase() : ''
     const passed = filterRows(rows, own, picks)
     return needle ? passed.filter((r) => columns.some((c) => String((r as Row)[c.key] ?? '').toLowerCase().includes(needle))) : passed
-  }, [q, rows, columns, own, picks])
+  }, [q, searchable, rows, columns, own, picks])
   return (
     <Panel flush className="table-panel" title={title} actions={<>
-      {actions}
       {own.length > 0 && <FilterButton title={title} rows={rows} filters={own} picks={picks} onChange={setPicks} />}
-      {search && <SearchField value={q} onChange={setQ} label={`Search ${title}`} />}
+      {actions}
+      {searchable && <SearchField value={q} onChange={setQ} label={`Search ${title}`} />}
     </>}>
       <FilterChips rows={rows} filters={own} picks={picks} onChange={setPicks} />
       <DataTable {...table} rows={shown} />

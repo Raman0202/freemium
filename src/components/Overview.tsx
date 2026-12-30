@@ -39,7 +39,7 @@ const Locked = ({ children, ...lock }: LockProps & { children: ReactNode }) => (
     <LockCard {...lock} />
   </div>
 )
-const SALES = 'info@gna.energy'
+export const SALES = 'info@gna.energy'
 /** Opens in place of an enterprise product, on every level, with the way to sales. */
 export const EnterpriseDialog = ({ section, onClose }: { section: Section; onClose: () => void }) => (
   <Dialog bare title={section.label} onClose={onClose}><LockCard label="Enterprise product" title={section.label} text="Enterprise product, not part of Basic or Premium." points={section.enterprise!}

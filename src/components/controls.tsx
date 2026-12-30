@@ -26,7 +26,7 @@ export const toneOf = (status: string): Tone => STATUS_TONE[status] ?? 'secondar
 export const Badge = ({ children, tone }: { children: string; tone?: Tone }) => <span className={`badge badge-${tone ?? toneOf(children)}`}>{children}</span>
 
 export type Option<T extends string> = { value: T; label: string; icon?: LucideIcon }
-/** Segmented toggle with a sliding pill. `variant="bar"` is the full-width top bar. `variant="pages"` is the level under it: plain headings on a line, with the pill as an underline. */
+/** Segmented toggle with a sliding pill. `variant="bar"` is the full-width top bar. `variant="pages"` is the level under it: a round toggle with a solid teal pill. */
 export function Segmented<T extends string>({ options, value, onChange, label, variant = 'track' }: { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string; variant?: 'track' | 'bar' | 'pages' }) {
   const track = useRef<HTMLDivElement>(null)
   const [pill, setPill] = useState({ x: 0, w: 0 })
@@ -60,27 +60,32 @@ export function Segmented<T extends string>({ options, value, onChange, label, v
   )
 }
 
-type SelectProps<T extends string> = { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string; icon?: LucideIcon; /** Why there is nothing to choose. */ disabled?: string }
+type SelectProps<T extends string> = { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string }
 /** One choice from a list: a dropdown, or a bottom sheet on phones. */
 export function Select<T extends string>(props: SelectProps<T>) {
   return usePhone() ? <PickSheet {...props} /> : <Dropdown {...props} />
 }
 
 /** Custom dropdown on the native popover (top layer, light dismiss, Esc). */
-function Dropdown<T extends string>({ options, value, onChange, label, icon: Icon, disabled }: SelectProps<T>) {
+function Dropdown<T extends string>({ options, value, onChange, label }: SelectProps<T>) {
   const id = useId()
   const btn = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
+  const [q, setQ] = useState('')
+  const long = options.length > 8, needle = q.trim().toLowerCase(), found = options.filter((o) => o.label.toLowerCase().includes(needle))
   const place = () => {
     const r = btn.current!.getBoundingClientRect()
-    const s = pop.current!.style
-    s.top = `${r.bottom + 4}px`
-    s.left = `${Math.max(8, Math.min(r.left, innerWidth - 208))}px`
-    s.maxHeight = `${innerHeight - r.bottom - 16}px`
+    const s = pop.current!.style, width = Math.max(r.width, long ? 320 : 200)
+    s.width = `${width}px`
+    s.top = `${r.bottom + 6}px`
+    s.left = `${Math.max(8, Math.min(r.left, innerWidth - width - 8))}px`
+    s.maxHeight = `${Math.min(420, innerHeight - r.bottom - 16)}px`
   }
   const keys = (e: KeyboardEvent) => {
     const items = [...pop.current!.querySelectorAll<HTMLElement>('button')]
     const i = items.indexOf(document.activeElement as HTMLElement)
+    if (i < 0 && e.key === 'Enter') items[0]?.click()
+    if (!items.length || (i < 0 && e.key !== 'ArrowDown')) return // typing in the search
     const next = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[e.key]
     if (next === undefined) return
     e.preventDefault()
@@ -88,16 +93,18 @@ function Dropdown<T extends string>({ options, value, onChange, label, icon: Ico
   }
   return (
     <>
-      <button ref={btn} type="button" className="select" popoverTarget={id} aria-haspopup="listbox" aria-label={Icon ? `${label}: ${options.find((o) => o.value === value)?.label}` : label} disabled={!!disabled} title={disabled}>
-        {Icon && <Icon size={14} aria-hidden />}<span>{options.find((o) => o.value === value)?.label}</span><ChevronDown size={14} aria-hidden />
+      <button ref={btn} type="button" className="select" popoverTarget={id} aria-haspopup="listbox" aria-label={label}>
+        <span>{options.find((o) => o.value === value)?.label}</span><ChevronDown size={14} aria-hidden />
       </button>
-      <div ref={pop} id={id} popover="auto" className="menu" role="listbox" aria-label={label} onKeyDown={keys}
-        onBeforeToggle={place} onToggle={(e) => { if (e.newState === 'open') pop.current!.querySelector<HTMLElement>('[aria-selected=true]')?.focus() }}>
-        {options.map((o) => (
+      <div ref={pop} id={id} popover="auto" className="menu" onKeyDown={keys}
+        onBeforeToggle={place} onToggle={(e) => { if (e.newState !== 'open') return setQ(''); const on = pop.current!.querySelector<HTMLElement>('[aria-selected=true]'); on?.scrollIntoView({ block: 'center' }); (pop.current!.querySelector('input') ?? on)?.focus() }}>
+        {long && <div className="search"><Search size={14} aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${options.length}`} aria-label={`Search: ${label}`} /></div>}
+        <div role="listbox" aria-label={label}>{found.map((o) => (
           <button key={o.value} type="button" role="option" aria-selected={o.value === value} onClick={() => { onChange(o.value); pop.current!.hidePopover() }}>
-            {o.label}{o.value === value && <Check size={14} aria-hidden />}
+            <span>{o.label}</span>{o.value === value && <Check size={15} aria-hidden />}
           </button>
-        ))}
+        ))}</div>
+        {!found.length && <p>No match for “{q}”</p>}
       </div>
     </>
   )

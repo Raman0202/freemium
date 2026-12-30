@@ -36,8 +36,8 @@ const VIEW_OF = ['exchange', 'exchange', 'exchange', 'auctions', 'auctions']
 
 /* ---------- Power exchange ---------- */
 export const ZONES = [{ from: '06:00', to: '09:45', name: 'Morning', color: '#D64545' }, { from: '10:00', to: '17:45', name: 'Solar', color: '#B7791F' }, { from: '18:00', to: '21:45', name: 'Evening', color: '#C8642B' }]
-export const PriceCurves = ({ data = m.exchangeBlocks }: { /** One day in place of the average day. */ data?: { time: string; DAM: number; RTM: number; GDAM: number }[] }) => (
-  <Chart label={`${data === m.exchangeBlocks ? 'Average ' : ''}DAM, RTM and GDAM price by time of day`} data={data} x="time" unit="₹/MWh" domain={[0, 12000]} ticks={[0, 4000, 8000, 12000]} zones={ZONES} refY={{ y: m.exchange.ceiling, label: `Ceiling ${rupee(m.exchange.ceiling)}` }}
+export const PriceCurves = ({ data = m.exchangeBlocks, marks, markName }: { /** One day in place of the average day. */ data?: { time: string; DAM: number; RTM: number; GDAM: number }[]; /** Blocks to tint. */ marks?: number[] | null; markName?: string }) => (
+  <Chart marks={marks} markName={markName} label={`${data === m.exchangeBlocks ? 'Average ' : ''}DAM, RTM and GDAM price by time of day`} data={data} x="time" unit="₹/MWh" domain={[0, 12000]} ticks={[0, 4000, 8000, 12000]} zones={ZONES} refY={{ y: m.exchange.ceiling, label: `Ceiling ${rupee(m.exchange.ceiling)}` }}
     series={[{ key: 'DAM', name: 'DAM', color: MARKET_COLOR.DAM }, { key: 'RTM', name: 'RTM', color: MARKET_COLOR.RTM }, { key: 'GDAM', name: 'GDAM', color: CURVE_COLOR.GDAM }]} />
 )
 export const EXCHANGE_FACTS = [

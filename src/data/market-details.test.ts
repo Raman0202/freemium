@@ -35,3 +35,8 @@ test('utility moves are sorted by size and leave out plants on the interstate gr
     assert.deepEqual([rows[0].to, rows[0].to - rows[0].from], [x.party(side, rows[0].name)!.days.at(-1), rows[0].by])
   }
 })
+test('the curves of parties and routes add up to their energy, so a date or a time block can be picked', () => {
+  const mu = (c: x.Curves) => [sum(c.days), sum(c.load) / 400] // 10 average days
+  for (const [side, list] of [['seller', f.sellers], ['buyer', f.buyers]] as const) list.forEach((p, i) => { for (const v of mu(x.partyCurves[side][i])) assert.ok(Math.abs(v - p.energy) < 1, `${p.name} ${v}`) })
+  for (const r of f.stateRoutes) for (const v of mu(x.flowCurves.get(`${r.from}|${r.to}`)!)) assert.ok(Math.abs(v - r.value) < 2, `${r.from} to ${r.to} ${v}`)
+})

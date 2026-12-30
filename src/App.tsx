@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useState, type JSX } from 'react'
 import { CalendarDays, Clock3, Bell, House, Lock, Search } from 'lucide-react'
-import { Badge, Button, Dialog, DialogTools, IconButton, Logo, SourceStrip } from './components/index.ts'
+import { AccountMenu, AccountPanel, Badge, Dialog, DialogTools, IconButton, Logo, SourceStrip } from './components/index.ts'
 import { coalPlants, prices } from './data/index.ts'
 import { initialsOf } from './lib/account.ts'
 import { blockAt, blockTime, fmt } from './lib/format.ts'
@@ -64,7 +64,7 @@ export function App() {
 function Shell() {
   const hash = useHash()
   const phone = usePhone()
-  const { account, level, save } = useAccount()
+  const { account } = useAccount()
   const initials = initialsOf(account?.name ?? 'Guest')
   const [open, setOpen] = useState<'search' | 'alerts' | 'more' | 'account' | null>(null)
   const section = sectionOf(hash)
@@ -98,7 +98,7 @@ function Shell() {
         <nav className="ent" aria-label={ENTERPRISE}>{SECTIONS.filter((s) => s.enterprise).map((s) => <a key={s.id} href={pathOf(s)} aria-current={s === section ? 'page' : undefined} title={`${s.label}: enterprise product, contact sales`}><i><s.icon size={14} aria-hidden /><Lock size={8} strokeWidth={3} aria-label="Locked" /></i>{s.label}</a>)}</nav>
         <IconButton className="search-open" label="Search (Ctrl K)" icon={Search} onPointerEnter={() => void loadSearch()} onClick={() => setOpen('search')} />
         <IconButton className="bell" label={`Alerts, ${ALERTS.length}`} icon={Bell} onClick={() => setOpen('alerts')}>{ALERTS.length > 0 && <em>{ALERTS.length}</em>}</IconButton>
-        {account ? <button type="button" className="avatar" aria-label="Account" title="Account" onClick={() => setOpen('account')}>{initials}</button> : <a className="btn btn-primary login" href="#/login">Login</a>}
+        {account ? <AccountMenu section={section.id} /> : <a className="btn btn-primary login" href="#/login">Login</a>}
       </header>
       <div className="nav-row">{menu ? <div className="nav-bar"><div ref={setTools} className="full-tools" /></div> : <p className="nav-page"><section.icon size={15} aria-hidden />{section.label}</p>}<Clock /></div>
 
@@ -116,12 +116,7 @@ function Shell() {
       )}
       {open === 'account' && (
         <Dialog title="Account" onClose={() => setOpen(null)}>
-          <div className="account"><i className="avatar" aria-hidden>{initials}</i><div><b>{account?.name ?? 'Guest'}</b><span>{account?.email ?? 'Not logged in'}</span></div><Badge tone={level === 2 ? 'success' : 'soft'}>{level === 2 ? 'Premium' : 'Basic'}</Badge></div>
-          <p>{!account ? 'All India Demand Supply is open to everyone. Log in for your Home, markets, price forecast and Vidyut AI.' : level === 2 ? 'Every full view is open. Enterprise products are separate: contact sales.' : 'Every market page is open. Premium opens the full data behind them.'}</p>
-          <div className="account-actions">
-            {account && level === 1 && <Button variant="primary" onClick={() => goFromDialog(`#/unlock/${section.id}`)}>Unlock Premium</Button>}
-            {account ? <Button onClick={() => { goFromDialog('#/atlas'); save(null) }}>Log out</Button> : <Button variant="primary" onClick={() => goFromDialog('#/login')}>Login</Button>}
-          </div>
+          <AccountPanel section={section.id} onGo={goFromDialog} />
         </Dialog>
       )}
       {open === 'more' && (

@@ -1,6 +1,6 @@
 /**
  * What the side panels of Market Monitoring show about one seller, region, route, trader, utility, auction or deal: a fixed copy like market-full.ts.
- * `trades` holds all 33,124 schedules of 1 to 10 Dec 2026, added up by seller, buyer, applicant, market and hours. Only the side panels load this file.
+ * `trades` holds all 33,124 schedules of 1 to 10 Dec 2026, added up by seller, buyer, applicant, market and hours. Only the full views and the side panels load this file.
  */
 import { lastChange } from '../lib/change.ts'
 import { fmt, sum } from '../lib/format.ts'
@@ -15,7 +15,7 @@ export const HOURS = ['Round the clock', 'Solar hours', 'Mixed hours', 'Morning'
 
 /** One end of a trade. The state is ISTS where a party is connected straight to the interstate grid. An exchange has no region and no state. */
 export type End = { name: string; exchange: boolean; region: Region | null; state: string }
-type Curves = { /** MU on each of the 10 days. */ days: number[]; /** MW in each block of the average day. */ load: number[] }
+export type Curves = { /** MU on each of the 10 days. */ days: number[]; /** MW in each block of the average day. */ load: number[] }
 const exchanges = raw.exchanges.map((name): End => ({ name, exchange: true, region: null, state: EXCHANGE }))
 const ends = (parties: f.Party[], rows: unknown): End[] => [...parties.map((p, i) => { const state = (rows as Row[])[i][0] as string; return { name: p.name, exchange: false, region: p.region, state: state === 'ISTS' ? `ISTS ${p.region}` : state } }), ...exchanges]
 const SELLERS = ends(f.sellers, raw.sellers), BUYERS = ends(f.buyers, raw.buyers)
@@ -41,6 +41,10 @@ const curves = (r: unknown[]): Curves => ({ days: r[1] as number[], load: r[2] a
 const add = (all: Curves[], days = 10, blocks = 96): Curves => ({ days: Array.from({ length: days }, (_, i) => sum(all.map((c) => c.days[i]))), load: Array.from({ length: blocks }, (_, i) => sum(all.map((c) => c.load[i]))) })
 export type Side = 'seller' | 'buyer'
 const LIST = { seller: f.sellers, buyer: f.buyers }, ENDS = { seller: SELLERS, buyer: BUYERS }, CURVES = { seller: raw.sellers as unknown[][], buyer: raw.buyers as unknown[][] }
+/** The curves of every party, in the order of the list. */
+export const partyCurves = { seller: CURVES.seller.map(curves), buyer: CURVES.buyer.map(curves) }
+/** The curves of each route, by "from|to": two regions, or two states. */
+export const flowCurves = new Map((raw.flows as unknown[][]).map((r) => [r[0] as string, { days: r[3], load: r[4] } as Curves]))
 export function party(side: Side, name: string) {
   const i = LIST[side].findIndex((p) => p.name === name)
   return i < 0 ? null : { ...LIST[side][i], rank: i + 1, of: LIST[side].length, state: ENDS[side][i].state, rows: trades.filter((t) => t[side].name === name), ...curves(CURVES[side][i]) }

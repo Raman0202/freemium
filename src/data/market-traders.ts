@@ -12,6 +12,8 @@ export const TRADERS = raw.traders, PRODUCTS = raw.products
 const ALL_MONTHS = Array.from({ length: 53 }, (_, i) => new Date(Date.UTC(2022, 3 + i)).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' }))
 /** The 12 months of the page. The cube also has the 12 before them. */
 export const MONTHS = ALL_MONTHS.slice(-12)
+/** The place in those months of a month such as 2026-08, or null for all of them. */
+export const monthAt = (month: string) => (month ? +month.slice(0, 4) * 12 + +month.slice(5, 7) - (2025 * 12 + 9) : null)
 
 type Filed = { trader: number; product: number; month: number; volume: number; price: number | null; priced: number; margin: number | null; earned: number }
 /** `priced` and `earned` are the MU with a price and with a margin. `month` is 0 to 11 in the page's months, and below 0 in the year before. */
@@ -21,17 +23,25 @@ const volumeOf = (rows: Filed[]) => sum(rows.map((c) => c.volume))
 /** Average weighted by the MU it was filed for. */
 const weighted = (rows: Filed[], value: 'price' | 'margin', by: 'priced' | 'earned') => { const known = rows.filter((c) => c[value] !== null), mu = sum(known.map((c) => c[by])); return mu ? sum(known.map((c) => c[value]! * c[by])) / mu : null }
 
-/** Who sold one product, largest first, with the change from the 12 months before. */
-export function league(product: string) {
-  const p = PRODUCTS.indexOf(product), all = cube.filter((c) => c.product === p), total = volumeOf(all.filter((c) => c.month >= 0))
+const inMonth = (c: Filed, month: number | null) => month === null || c.month === month
+/** Everything filed for a month: MU, weighted price and margin, ₹ crore earned, and the change from a year earlier. */
+export function totalsIn(month: number) {
+  const now = filed.filter((c) => c.month === month), before = volumeOf(cube.filter((c) => c.month === month - 12)), volume = volumeOf(now)
+  return { volume, change: before ? (volume / before - 1) * 100 : null, price: weighted(now, 'price', 'priced'), margin: weighted(now, 'margin', 'earned'), marginEarned: sum(now.map((c) => (c.margin ?? 0) * c.earned)) / 10 }
+}
+/** The product a trader sold most of. */
+const topOf = (rows: Filed[]) => { const by = PRODUCTS.map((product, p) => ({ product, volume: volumeOf(rows.filter((c) => c.product === p)) })).reduce((a, b) => (b.volume > a.volume ? b : a)); return { top: by.product, topShare: (by.volume / volumeOf(rows)) * 100 } }
+/** Who sold one product, or all of them, largest first, with the change from the 12 months before. With a month, from the same month a year before. */
+export function league(product: string | null, month: number | null = null) {
+  const p = product === null ? -1 : PRODUCTS.indexOf(product), all = cube.filter((c) => (product === null || c.product === p) && (inMonth(c, month) || c.month === month! - 12)), total = volumeOf(all.filter((c) => c.month >= 0))
   return TRADERS.map((trader, t) => {
     const of = all.filter((c) => c.trader === t), now = of.filter((c) => c.month >= 0), volume = volumeOf(now), before = volumeOf(of.filter((c) => c.month < 0))
-    return { trader, volume, share: (volume / total) * 100, change: before ? (volume / before - 1) * 100 : null, price: weighted(now, 'price', 'priced'), margin: weighted(now, 'margin', 'earned') }
+    return { trader, volume, share: (volume / total) * 100, change: before ? (volume / before - 1) * 100 : null, price: weighted(now, 'price', 'priced'), margin: weighted(now, 'margin', 'earned'), ...(product === null && volume ? topOf(now) : { top: null, topShare: null }) }
   }).filter((r) => r.volume > 0).sort((a, b) => b.volume - a.volume)
 }
 /** Share and rank in each product, over the months the trader filed. */
-export function shares(trader: string) {
-  const t = TRADERS.indexOf(trader), mine = filed.filter((c) => c.trader === t), months = new Set(mine.map((c) => c.month)), all = filed.filter((c) => months.has(c.month))
+export function shares(trader: string, month: number | null = null) {
+  const t = TRADERS.indexOf(trader), mine = filed.filter((c) => c.trader === t && inMonth(c, month)), months = new Set(mine.map((c) => c.month)), all = filed.filter((c) => months.has(c.month))
   return PRODUCTS.map((product, p) => {
     const rows = all.filter((c) => c.product === p), by = [...new Set(rows.map((c) => c.trader))].map((q) => ({ q, volume: volumeOf(rows.filter((c) => c.trader === q)) })).sort((a, b) => b.volume - a.volume), at = by.findIndex((r) => r.q === t)
     return at < 0 ? null : { product, volume: by[at].volume, share: (by[at].volume / volumeOf(rows)) * 100, rank: at + 1, of: by.length }

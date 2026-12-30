@@ -1,6 +1,7 @@
 import { useId, type CSSProperties, type Key } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { runsOf } from '../lib/blocks.ts'
 import { fmt, sum } from '../lib/format.ts'
 import { useSize, usePhone } from '../lib/hooks.ts'
 import { DayPlot } from '../mobile/kit.tsx'
@@ -13,7 +14,7 @@ const BLOCK_TICKS = [1, 12, 24, 36, 48, 60, 72, 84, 96]
 const AXIS = { fontSize: 11, fill: '#6B7280' }
 
 export type Series = { key: string; name: string; color: string; type?: 'line' | 'area' | /** One area on its own: a line over a fading fill. */ 'soft' | 'bar' | 'band'; dashed?: boolean; stack?: boolean; /** Round the outer end of a stacked bar. Only where a column shows one series on each side of zero. */ round?: boolean; negative?: string; right?: boolean }
-type Props = { data: object[]; /** The words at the `now` line. */ nowName?: string; /** Axis names. The y name is printed with the unit. */ xName?: string; yName?: string; /** 'time' and 'block' (1-96) get a day axis; a row's `title` replaces the x value in the tooltip. */ x: string; series: Series[]; unit: string; digits?: number; domain?: [number | 'auto', number | 'auto']; ticks?: number[]; label: string; refY?: { y: number; label: string }; /** Allowed range on the y-axis: shaded, with a dashed line at each limit. */ band?: [number, number]; /** Shaded parts of a 'time' axis, named at the top. */ zones?: { from: string; to: string; name: string; color: string }[]; step?: boolean; /** Marks this block on a `continuous` axis. */ now?: number; /** Row being pointed at, or null when the pointer leaves. */ onPoint?: (row: number | null) => void; /** Number the 'block' axis 1 to 96 instead of naming ranges of blocks. */ continuous?: boolean; /** A dot where each line ends. */ ends?: boolean; /** Second y-axis, for series marked `right`. Only where two units must share one plot. */ right?: { unit: string; digits: number; domain: [number, number]; ticks: number[]; /** Target value, and the allowed range around it. */ centre: number; band: [number, number]; bandName: string } }
+type Props = { data: object[]; /** Blocks (0-95) to tint, on a 'block' or 'time' axis, and what to call them. */ marks?: number[] | null; markName?: string; /** Axis names. The y name is printed with the unit. */ xName?: string; yName?: string; /** 'time' and 'block' (1-96) get a day axis; a row's `title` replaces the x value in the tooltip. */ x: string; series: Series[]; unit: string; digits?: number; domain?: [number | 'auto', number | 'auto']; ticks?: number[]; label: string; refY?: { y: number; label: string }; /** Allowed range on the y-axis: shaded, with a dashed line at each limit. */ band?: [number, number]; /** Shaded parts of a 'time' axis, named at the top. */ zones?: { from: string; to: string; name: string; color: string }[]; step?: boolean; /** Marks this block on a `continuous` axis. */ now?: number; /** Row being pointed at, or null when the pointer leaves. */ onPoint?: (row: number | null) => void; /** Number the 'block' axis 1 to 96 instead of naming ranges of blocks. */ continuous?: boolean; /** A dot where each line ends. */ ends?: boolean; /** Second y-axis, for series marked `right`. Only where two units must share one plot. */ right?: { unit: string; digits: number; domain: [number, number]; ticks: number[]; /** Target value, and the allowed range around it. */ centre: number; band: [number, number]; bandName: string } }
 
 type TipProps = { active?: boolean; label?: string | number; payload?: readonly { payload?: Record<string, unknown> }[] }
 function Tip({ active, label, payload, series, unit, digits, right }: TipProps & Pick<Props, 'series' | 'unit' | 'digits' | 'right'>) {
@@ -43,7 +44,7 @@ const TouchDay = ({ data, series, unit, digits, label, domain }: Props) => (
   <DayPlot label={label} unit={unit} digits={digits} height={260} stack={series.some((s) => s.type === 'area')} fit={domain?.[0] === 'auto'}
     traces={series.map((s) => ({ name: s.name, color: s.color, dashed: s.dashed, values: data.map((r) => (r as Record<string, number>)[s.key]) }))} />
 )
-function PlainChart({ data, x, series, unit, digits = 0, domain, ticks: yTicks, label, refY, band, zones, step, now, nowName = 'Now', onPoint, continuous, ends, right, xName, yName }: Props) {
+function PlainChart({ data, x, series, unit, digits = 0, domain, ticks: yTicks, label, refY, band, zones, step, now, marks, markName, onPoint, continuous, ends, right, xName, yName }: Props) {
   const compact = (v: number) => (Math.abs(v) >= 1000 ? `${fmt(v / 1000, Number.isInteger(v / 1000) ? 0 : 1)}k` : fmt(v, Number.isInteger(v) ? 0 : 1))
   const time = x === 'time', id = useId()
   const [plot, width] = useSize<HTMLDivElement>()
@@ -54,6 +55,8 @@ function PlainChart({ data, x, series, unit, digits = 0, domain, ticks: yTicks, 
   const ticks = time ? (data as { time: string }[]).map((r) => r.time).filter((t) => t.endsWith(':00') && +t.slice(0, 2) % every === 0) : undefined
   const bin = width < 420 ? 24 : width < 620 ? 16 : 8 // blocks per bin on the 'block' axis
   const bins = Array.from({ length: 96 / bin }, (_, i) => i * bin)
+  const edge = (b: number, end: 0 | 1) => (time ? (data as { time: string }[])[b].time : continuous ? Math.max(1, Math.min(96, b + 0.5 + end)) : b + end)
+  const tints = marks && marks.length < 96 ? runsOf(marks) : []
   return (
     <div className="chart" role="group" aria-label={label}>
       <div className="chart-top"><span>{yName ? `${yName} (${unit})` : unit}</span>{series.length > 1 && <Legend series={right ? [...series, { name: `${right.bandName} ${right.band.map((v) => fmt(v, right.digits)).join('–')}`, color: GOOD, type: 'band' }] : series} />}{right && <span>{right.unit}</span>}</div>
@@ -77,7 +80,11 @@ function PlainChart({ data, x, series, unit, digits = 0, domain, ticks: yTicks, 
             {right?.band.map((v) => <ReferenceLine key={v} yAxisId="right" y={v} stroke={BAD} strokeWidth={1} strokeDasharray="4 4" />)}
             {x === 'block' && (continuous ? BLOCK_TICKS : [...bins, 96]).map((b) => <ReferenceLine key={b} x={b} stroke={GRID} />)}
             <Tooltip isAnimationActive={false} cursor={{ stroke: '#9CA3AF', fill: 'rgb(52 101 109 / .06)' }} content={(p) => <Tip {...(p as unknown as TipProps)} series={series} unit={unit} digits={digits} right={right} />} />
-            {now && <ReferenceLine x={now} stroke="#F18E52" strokeWidth={1.5} strokeDasharray="4 3" label={{ value: nowName, position: now > 88 ? 'insideTopRight' : 'insideTopLeft', fontSize: 11, fontWeight: 600, fill: '#C8642B' }} />}
+            {tints.map(([a, b], i) => {
+              const words = i ? undefined : { value: markName, position: a > 80 ? 'insideTopRight' as const : 'insideTopLeft' as const, fontSize: 11, fontWeight: 600, fill: '#C8642B' }
+              return time && a === b ? <ReferenceLine key={a} x={edge(a, 0)} stroke="#F18E52" strokeWidth={1.5} label={words} /> : <ReferenceArea key={a} x1={edge(a, 0)} x2={edge(b, 1 - +time as 0 | 1)} fill="#F18E52" fillOpacity={0.16} stroke="#F18E52" strokeOpacity={0.7} strokeDasharray="4 3" label={words} />
+            })}
+            {now && <ReferenceLine x={now} stroke="#F18E52" strokeWidth={1.5} strokeDasharray="4 3" label={{ value: 'Now', position: now > 88 ? 'insideTopRight' : 'insideTopLeft', fontSize: 11, fontWeight: 600, fill: '#C8642B' }} />}
             {refY && <ReferenceLine y={refY.y} stroke="#6B7280" strokeWidth={1} label={{ value: refY.label, position: /* above the line where the plot has room there, clear of the data */ typeof domain?.[1] === 'number' && domain[1] > refY.y ? 'insideBottomLeft' : 'insideTopLeft', fontSize: 11, fill: '#6B7280' }} />}
             <defs>{series.filter((s) => s.type === 'soft').map((s) => <linearGradient key={s.key} id={id + s.key} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={s.color} stopOpacity={0.42} /><stop offset="1" stopColor={s.color} stopOpacity={0.04} /></linearGradient>)}</defs>
             {series.map((s) => {

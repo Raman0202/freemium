@@ -7,7 +7,7 @@ import type { Filter } from '../lib/filters.ts'
 import { fmt, fmtSigned, sum } from '../lib/format.ts'
 import { useMedia } from '../lib/hooks.ts'
 import { SOURCE } from './Market.tsx'
-import { pct, useOpen } from './MarketFull.tsx'
+import { monthName, pct, useOpen, useWhen } from './MarketFull.tsx'
 import { SourceTiles, type Tile } from './Supply.tsx'
 
 const TRADER_SOURCE = `${SOURCE}, ${m.TRADER_PERIOD}`
@@ -16,39 +16,42 @@ const mu = (v: number) => fmt(v, v < 10 ? 2 : v < 100 ? 1 : 0)
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 
 /* ---------- Traders ---------- */
-const LEAGUES = t.PRODUCTS.map((product) => {
-  const rows = t.league(product), volume = sum(rows.map((r) => r.volume)), known = rows.filter((r) => r.margin !== null), [first, second] = rows
-  return { product, rows, volume, traders: rows.length, first: first.trader, firstShare: first.share, second: second?.trader ?? null, secondShare: second?.share ?? null, margin: known.length ? sum(known.map((r) => r.margin! * r.volume)) / sum(known.map((r) => r.volume)) : null }
+const leaguesIn = (month: number | null) => t.PRODUCTS.flatMap((product) => {
+  const rows = t.league(product, month)
+  if (!rows.length) return []
+  const volume = sum(rows.map((r) => r.volume)), known = rows.filter((r) => r.margin !== null), [first, second] = rows
+  return [{ product, rows, volume, traders: rows.length, first: first.trader, firstShare: first.share, second: second?.trader ?? null, secondShare: second?.share ?? null, margin: known.length ? sum(known.map((r) => r.margin! * r.volume)) / sum(known.map((r) => r.volume)) : null }]
 }).sort((a, b) => b.volume - a.volume)
 /** All products: largest first, with the product each sold most of. The smallest traders have no product figures. */
 const ALL = m.licensees.map((l) => ({ ...l, top: t.PRODUCTS.find((p) => p.toLowerCase().replace('-', ' ') === l.mix[0]?.[0].toLowerCase()) ?? l.mix[0]?.[0] ?? null, topShare: l.mix[0] ? pct(l.mix[0][1], l.volume) : null }))
-const TOP3 = sum(ALL.slice(0, 3).map((l) => l.share))
 const STATE_FILTERS: Filter<(typeof t.states)[number]>[] = [{ id: 'side', label: 'Bought or sold', of: (s) => s.side }, { id: 'trader', label: 'Leading trader', of: (s) => s.trader }]
 function Traders() {
   const open = useOpen()
   const [product, setProduct] = useState<string | null>(null)
   const [show, setShow] = useState<'traders' | 'products' | 'states'>('traders')
   const toggle = <Segmented label="Show" value={show} onChange={setShow} options={[{ value: 'traders', label: 'Traders' }, { value: 'products', label: 'Products' }, { value: 'states', label: 'States' }]} />
-  const of = LEAGUES.find((l) => l.product === product), rows = (of?.rows ?? ALL).map((r, i) => ({ top: null, topShare: null, ...r, rank: i + 1 }))
-  const running = rows.map((_, i) => sum(rows.slice(0, i + 1).map((r) => r.share))), max = rows[0].share
+  const { date } = useWhen(), month = t.monthAt(date), on = date && `, ${monthName(date)}`, before = date ? 'a year earlier' : 'previous 12 months'
+  const { leagues, all, totals } = useMemo(() => ({ leagues: leaguesIn(month), all: month === null ? ALL : t.league(null, month), totals: month === null ? m.traderTotals : t.totalsIn(month) }), [month])
+  const of = leagues.find((l) => l.product === product), rows = (product ? of?.rows ?? [] : all).map((r, i) => ({ ...r, top: 'top' in r ? r.top : null, topShare: 'topShare' in r ? r.topShare : null, rank: i + 1 }))
+  const running = rows.map((_, i) => sum(rows.slice(0, i + 1).map((r) => r.share))), max = rows[0]?.share ?? 1
   return <PageBody
     kpis={[
-      { label: 'Traded volume', value: fmt(m.traderTotals.volume), unit: 'MU', sub: `${fmtSigned(m.traderTotals.change)}% vs previous 12 months` }, { label: 'Share of top 3', value: fmt(TOP3, 1), unit: '%' },
-      { label: 'Average sale price', value: fmt(m.traderTotals.price, 2), unit: '₹/kWh' }, { label: 'Average margin', value: fmt(m.traderTotals.margin, 3), unit: '₹/kWh' }, { label: 'Margin earned', value: fmt(m.traderTotals.marginEarned), unit: '₹ crore' },
+      { label: 'Traded volume', value: fmt(totals.volume), unit: 'MU', sub: totals.change === null ? undefined : `${fmtSigned(totals.change)}% vs ${before}` }, { label: 'Share of top 3', value: fmt(sum(all.slice(0, 3).map((l) => l.share)), 1), unit: '%' },
+      { label: 'Average sale price', value: fmt(totals.price, 2), unit: '₹/kWh' }, { label: 'Average margin', value: fmt(totals.margin, 3), unit: '₹/kWh' }, { label: 'Margin earned', value: fmt(totals.marginEarned), unit: '₹ crore' },
     ]}
-    top={<SourceTiles slim pick={product} onPick={(p) => { setProduct(p); setShow('traders') }} items={LEAGUES.slice(0, 6).map((l): Tile => ({ id: l.product, label: l.product, icon: l.product === 'DAM' || l.product === 'RTM' ? Zap : Briefcase, color: COLORS[l.product], value: fmt(l.volume), share: pct(l.volume, m.traderTotals.volume), facts: [['Leader', l.first, ''], ['Its share', fmt(l.firstShare, 1), '%']] }))} />}
+    top={<SourceTiles slim pick={product} onPick={(p) => { setProduct(p); setShow('traders') }} items={leagues.slice(0, 6).map((l): Tile => ({ id: l.product, label: l.product, icon: l.product === 'DAM' || l.product === 'RTM' ? Zap : Briefcase, color: COLORS[l.product], value: fmt(l.volume), share: pct(l.volume, totals.volume), facts: [['Leader', l.first, ''], ['Its share', fmt(l.firstShare, 1), '%']] }))} />}
     panes={[{ id: 'table', label: 'Traders', node: show === 'products' ? (
-      <TablePanel key="products" roomy title="Who leads each product" actions={toggle} search={false} source={TRADER_SOURCE} rows={LEAGUES} initialSort={{ key: 'volume', dir: -1 }} columns={[
-        { key: 'product', label: 'Product', render: (l) => <><i className="th-dot" style={{ background: COLORS[l.product] }} aria-hidden /> {l.product}</> }, { key: 'volume', label: 'Volume', unit: 'MU', kind: 'num', bar: { max: LEAGUES[0].volume, color: (l) => COLORS[l.product] } }, { key: 'traders', label: 'Traders', kind: 'num' }, { key: 'first', label: 'Leader' }, { key: 'firstShare', label: 'Its share', unit: '%', kind: 'num', digits: 1 }, { key: 'second', label: 'Second' }, { key: 'secondShare', label: 'Its share', unit: '%', kind: 'num', digits: 1 }, { key: 'margin', label: 'Average margin', unit: '₹/kWh', kind: 'num', digits: 3 },
+      <TablePanel key={`products${on}`} roomy title={`Who leads each product${on}`} actions={toggle} search={false} source={TRADER_SOURCE} rows={leagues} initialSort={{ key: 'volume', dir: -1 }} columns={[
+        { key: 'product', label: 'Product', render: (l) => <><i className="th-dot" style={{ background: COLORS[l.product] }} aria-hidden /> {l.product}</> }, { key: 'volume', label: 'Volume', unit: 'MU', kind: 'num', bar: { max: leagues[0]?.volume ?? 1, color: (l) => COLORS[l.product] } }, { key: 'traders', label: 'Traders', kind: 'num' }, { key: 'first', label: 'Leader' }, { key: 'firstShare', label: 'Its share', unit: '%', kind: 'num', digits: 1 }, { key: 'second', label: 'Second' }, { key: 'secondShare', label: 'Its share', unit: '%', kind: 'num', digits: 1 }, { key: 'margin', label: 'Average margin', unit: '₹/kWh', kind: 'num', digits: 3 },
       ]} />
     ) : show === 'states' ? (
       <TablePanel key="states" filters={STATE_FILTERS} title="Who leads each state" actions={toggle} source={TRADER_SOURCE} rows={t.states} initialSort={{ key: 'volume', dir: -1 }} onOpen={(s) => open('trader', s.trader)} direct openLabel="Open trader" columns={[
         { key: 'state', label: 'State' }, { key: 'side', label: 'Bought or sold' }, { key: 'volume', label: 'Volume', unit: 'MU', kind: 'num', bar: { max: t.states[0].volume, color: (s) => (s.side === 'Bought' ? C[0] : C[1]) } }, { key: 'trader', label: 'Leading trader' }, { key: 'share', label: 'Its share', unit: '%', kind: 'num', digits: 1 },
       ]} />
     ) : (
-      <TablePanel key={product} title={product ? `Market share in ${product}` : 'Market share of trading licensees'} actions={toggle} search={false} onOpen={(r) => open('trader', r.trader)} direct openLabel="Open trader" source={TRADER_SOURCE} rows={rows.map((r, i) => ({ ...r, total: running[i] }))} initialSort={{ key: 'volume', dir: -1 }} columns={[
+      <TablePanel key={product + on} title={(product ? `Market share in ${product}` : 'Market share of trading licensees') + on} actions={toggle} search={false} onOpen={(r) => open('trader', r.trader)} direct openLabel="Open trader" source={TRADER_SOURCE} rows={rows.map((r, i) => ({ ...r, total: running[i] }))} initialSort={{ key: 'volume', dir: -1 }} columns={[
         { key: 'trader', label: 'Trader', render: (r) => <><i className={r.rank > 3 ? 'rank' : 'rank rank-top'}>{r.rank}</i>{r.trader}</> }, { key: 'volume', label: 'Volume', unit: 'MU', kind: 'num' }, { key: 'share', label: 'Market share', unit: '%', kind: 'num', digits: 1, bar: { max, color: (r) => (r.rank > 3 ? '#A6C6CA' : C[0]) } }, { key: 'total', label: 'Running total', unit: '%', kind: 'num', digits: 1 },
-        { key: 'change', label: 'Change', unit: '% vs previous 12 months', kind: 'signed' }, { key: 'price', label: 'Sale price', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'margin', label: 'Margin', unit: '₹/kWh', kind: 'num', digits: 3 }, ...(product ? [] : [{ key: 'top' as const, label: 'Largest product' }, { key: 'topShare' as const, label: 'Its share', unit: '% of volume', kind: 'num' as const }]),
+        { key: 'change', label: 'Change', unit: `% vs ${before}`, kind: 'signed' }, { key: 'price', label: 'Sale price', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'margin', label: 'Margin', unit: '₹/kWh', kind: 'num', digits: 3 }, ...(product ? [] : [{ key: 'top' as const, label: 'Largest product' }, { key: 'topShare' as const, label: 'Its share', unit: '% of volume', kind: 'num' as const }]),
       ]} />
     ) }]}
   />
@@ -98,9 +101,10 @@ function Analytics() {
   const [left, setLeft] = useState<'activity' | 'share' | 'price' | 'margin'>('activity')
   const [right, setRight] = useState<'buyers' | 'sellers' | 'margins' | 'pairs'>('buyers')
   const wide = useMedia('(min-width: 1280px)'), roomy = useMedia('(min-width: 1700px)')
-  const a = useMemo(() => t.analytics(name), [name]), months = useMemo(() => t.activity(name), [name]), shares = useMemo(() => t.shares(name), [name])
-  const other = against === NONE || against === name ? null : against, theirs = useMemo(() => (other ? { months: t.activity(other), shares: t.shares(other), a: t.analytics(other) } : null), [other])
-  const row = m.licensees.find((l) => l.trader === name)!, buyers = a.buyerCount, sellers = a.sellerCount
+  const { date } = useWhen(), month = t.monthAt(date), on = date && `, ${monthName(date)}`
+  const a = useMemo(() => t.analytics(name), [name]), months = useMemo(() => t.activity(name), [name]), shares = useMemo(() => t.shares(name, month), [name, month]), list12 = useMemo((): { trader: string; volume: number; share: number; margin: number | null }[] => (month === null ? m.licensees : t.league(null, month)), [month])
+  const other = against === NONE || against === name ? null : against, theirs = useMemo(() => (other ? { months: t.activity(other), shares: t.shares(other, month), a: t.analytics(other) } : null), [other, month])
+  const row = list12.find((l) => l.trader === name), buyers = a.buyerCount, sellers = a.sellerCount
   const lefts = <Segmented label="Compare" value={left} onChange={setLeft} options={[{ value: 'activity', label: 'Months' }, { value: 'share', label: 'Share' }, { value: 'price', label: 'Price' }, { value: 'margin', label: 'Margin' }]} />
   const rights = <Segmented label="Show" value={right} onChange={setRight} options={[{ value: 'buyers', label: 'Buyers' }, { value: 'sellers', label: 'Sellers' }, { value: 'margins', label: 'Margins' }, { value: 'pairs', label: 'Pairs' }]} />
   const list = right === 'sellers' ? a.sellers : a.buyers
@@ -109,7 +113,7 @@ function Analytics() {
       filtersInHeader
       filters={<><Select label="Trader" value={name} onChange={setName} options={t.TRADERS.map((v) => ({ value: v, label: v }))} /><Select label="Compare with" value={other ?? NONE} onChange={setAgainst} options={[{ value: NONE, label: 'Compare with none' }, ...t.TRADERS.filter((v) => v !== name).map((v) => ({ value: v, label: `Compare with ${v}` }))]} /></>}
       kpis={[
-        { label: 'Traded volume', value: fmt(row.volume), unit: 'MU', sub: `${ordinal(m.licensees.indexOf(row) + 1)} of ${m.licensees.length}` }, { label: 'Market share', value: fmt(row.share, 1), unit: '%', sub: other ? `${other} ${fmt(m.licensees.find((l) => l.trader === other)!.share, 1)}%` : undefined }, { label: 'Margin', value: fmt(row.margin, 3), unit: '₹/kWh' },
+        { label: 'Traded volume', value: fmt(row?.volume), unit: 'MU', sub: row ? `${ordinal(list12.indexOf(row) + 1)} of ${list12.length}` : 'nothing filed' }, { label: 'Market share', value: fmt(row?.share, 1), unit: '%', sub: other ? `${other} ${fmt(list12.find((l) => l.trader === other)?.share, 1)}%` : undefined }, { label: 'Margin', value: fmt(row?.margin, 3), unit: '₹/kWh' },
         { label: 'Buyers', value: fmt(buyers[0]), sub: `${buyers[1]} new, ${buyers[2]} no longer` }, { label: 'Sellers', value: fmt(sellers[0]), sub: `${sellers[1]} new, ${sellers[2]} no longer` }, { label: 'Largest product', value: shares[0]?.product ?? '—', sub: shares[0] && `${fmt(pct(shares[0].volume, sum(shares.map((s) => s.volume))), 1)}%` },
       ]}
       columns="1fr 1fr"
@@ -118,7 +122,7 @@ function Analytics() {
           <Panel title={theirs ? `${name} and ${other}, volume each month` : `${name}, volume each month`} actions={lefts}><Chart key={`${name}${other}`} label="Volume each month" x="month" unit="MU" digits={1} data={theirs ? months.map((r, i) => ({ month: r.month, a: r.total, b: theirs.months[i].total })) : months}
             series={theirs ? [{ key: 'a', name, color: C[0], type: 'bar' }, { key: 'b', name: other!, color: C[1], type: 'bar' }] : shares.map((s) => ({ key: s.product, name: s.product, color: COLORS[s.product], type: 'bar' as const, stack: true }))} /></Panel>
         ) : left === 'share' ? (
-          <TablePanel key="share" roomy title={`${name}, share of each product`} actions={lefts} search={false} source={TRADER_SOURCE} rows={shares.map((s) => ({ ...s, place: `${ordinal(s.rank)} of ${s.of}`, theirs: theirs?.shares.find((q) => q.product === s.product)?.share ?? null }))} initialSort={{ key: 'volume', dir: -1 }} columns={[
+          <TablePanel key="share" roomy title={`${name}, share of each product${on}`} actions={lefts} search={false} source={TRADER_SOURCE} rows={shares.map((s) => ({ ...s, place: `${ordinal(s.rank)} of ${s.of}`, theirs: theirs?.shares.find((q) => q.product === s.product)?.share ?? null }))} initialSort={{ key: 'volume', dir: -1 }} columns={[
             { key: 'product', label: 'Product' }, { key: 'volume', label: 'Volume', unit: 'MU', kind: 'num', digits: 1 }, { key: 'share', label: 'Share', unit: '%, months filed', kind: 'num', digits: 1, bar: { max: 100, color: (s) => COLORS[s.product] } }, { key: 'place', label: 'Rank' }, ...(other ? [{ key: 'theirs' as const, label: other, unit: '%', kind: 'num' as const, digits: 1 }] : []),
           ]} />
         ) : <TablePanel key={left} roomy title={`${left === 'price' ? 'Sale price' : 'Margin'}, same product and months`} actions={lefts} search={false} source={TRADER_SOURCE} rows={a[left]} columns={versus(name, 'Other traders')} /> },
@@ -144,6 +148,7 @@ function Utilities() {
   const [right, setRight] = useState<'used' | 'partners' | 'change'>('used')
   const wide = useMedia('(min-width: 1280px)'), roomy = useMedia('(min-width: 1700px)')
   const u = useMemo(() => t.company(id), [id]), other = useMemo(() => (against === NONE || against === id ? null : t.company(against)), [against, id])
+  const { date, fits, name: hours } = useWhen(), volumeIn = (c: typeof u) => (date ? c.months[c.months.length - 12 + t.monthAt(date)!].volume : c.volume), slots = u.hours.filter((h) => fits(h.label === 'Round the clock' ? '00:00–24:00' : h.label))
   const options = COMPANY_OPTIONS[side], verb = side === 'buyer' ? 'bought' : 'sold', traders = [...Map.groupBy(u.used, (r) => r.trader)].map(([trader, rows]) => ({ trader, volume: sum(rows.map((r) => r.volume)) })).sort((a, b) => b.volume - a.volume)
   const priced = u.used.filter((r) => r.price !== null), first = u.months.findIndex((r) => r.volume !== null)
   const lefts = <Segmented label="Compare" value={left} onChange={setLeft} options={[{ value: 'months', label: 'Months' }, { value: 'hours', label: 'Hours' }, { value: 'price', label: 'Price' }, { value: 'margin', label: 'Margin' }]} />
@@ -157,14 +162,14 @@ function Utilities() {
         <Select label="Compare with" value={other ? against : NONE} onChange={setAgainst} options={[{ value: NONE, label: 'Compare with none' }, ...options.filter((c) => c.id !== id).map((c) => ({ value: c.id, label: c.name }))]} />
       </>}
       kpis={[
-        { label: `Volume ${verb}`, value: mu(u.volume), unit: 'MU', sub: other ? `${other.name} ${mu(other.volume)}` : m.TRADER_PERIOD }, { label: 'Traders used', value: fmt(traders.length) }, { label: 'Main trader', value: traders[0].trader, sub: `${fmt(pct(traders[0].volume, u.volume), 1)}%` },
+        { label: `Volume ${verb}`, value: fmt(volumeIn(u), 1), unit: 'MU', sub: other ? `${other.name} ${fmt(volumeIn(other), 1)}` : date ? monthName(date) : m.TRADER_PERIOD }, ...(hours ? [{ label: `Hours ${hours}`, value: mu(sum(slots.map((h) => h.value))), unit: 'MU', sub: 'where hours were filed' }] : []), { label: 'Traders used', value: fmt(traders.length) }, { label: 'Main trader', value: traders[0].trader, sub: `${fmt(pct(traders[0].volume, u.volume), 1)}%` },
         { label: 'Average price', value: priced.length ? fmt(sum(priced.map((r) => r.price! * r.volume)) / sum(priced.map((r) => r.volume)), 2) : '—', unit: priced.length ? '₹/kWh' : undefined }, { label: side === 'buyer' ? 'Repeat sellers' : 'Repeat buyers', value: fmt(new Set(u.partners.map((p) => p.name)).size) },
       ]}
       columns="1fr 1fr"
       panes={[
         { id: 'left', label: 'Utility', node: left === 'months' ? (
           <Panel title={`Volume ${verb} each month`} actions={lefts}><Chart key={id + against} label={`Volume ${verb} each month`} x="month" unit="MU" digits={1} data={u.months.slice(first).map((r, i) => ({ month: r.month, a: r.volume, b: other?.months[first + i].volume ?? null }))} series={other ? [{ key: 'a', name: u.name, color: C[0] }, { key: 'b', name: other.name, color: C[1] }] : [{ key: 'a', name: u.name, color: C[0], type: 'bar' }]} /></Panel>
-        ) : left === 'hours' ? <Panel title="Delivery hours" actions={lefts}><BarList unit="MU" items={u.hours.slice(0, 10)} digits={(v) => (v < 10 ? 2 : 0)} total={sum(u.hours.map((h) => h.value))} /></Panel>
+        ) : left === 'hours' ? <Panel title={`Delivery hours${hours && `, ${hours}`}`} actions={lefts}><BarList unit="MU" items={slots.slice(0, 10)} digits={(v) => (v < 10 ? 2 : 0)} total={sum(u.hours.map((h) => h.value))} /></Panel>
           : <TablePanel key={left} roomy title={`${left === 'price' ? 'Price' : 'Trader margin'}, same product and months`} actions={lefts} search={false} source={TRADER_SOURCE} rows={u[left]} columns={versus('This utility', side === 'buyer' ? 'Other buyers' : 'Other sellers')} /> },
         { id: 'right', label: 'Traders', node: right === 'partners' ? (
           <TablePanel key="partners" filters={PRODUCT_FILTERS} title={side === 'buyer' ? 'Repeat sellers' : 'Repeat buyers'} actions={rights} search={roomy} source={TRADER_SOURCE} rows={u.partners} initialSort={{ key: 'volume', dir: -1 }} columns={[{ key: 'name', label: side === 'buyer' ? 'Seller' : 'Buyer' }, { key: 'trader', label: 'Trader' }, ...(wide ? [{ key: 'product' as const, label: 'Product' }] : []), { key: 'months', label: 'Months', unit: 'of 12', kind: 'num' }, { key: 'volume', label: 'Volume', unit: 'MU', kind: 'num', digits: 1 }]} />
