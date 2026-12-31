@@ -24,3 +24,22 @@ python -m http.server 4173 --directory dist
 - `src/data/open-access.ts` and `src/pages/MarketAccess.tsx`: Open Access Summary, Sellers and Buyers, from the Dashboard, Seller_Analysis and Buyer_Analysis sheets of the monthly open access workbook. `python tools/open-access.py workbook.xlsx` turns a new workbook into `src/data/open-access.json` and one file per day in `public/open-access/`; a page fetches only the days picked.
 - `src/components/SinglePage.tsx`: layout of VidyutSanchay (BESS), Billing Desk, IES and EPM. Each is one page with nothing to open. All four are enterprise products (`enterprise` in `src/nav.ts`): locked on every level, with Contact Sales.
 - `src/data/india-map.ts`: state outlines from github.com/udit-001/india-maps-data. That repository states no licence and describes itself as for personal usage, so get a licensed or Survey of India source before public or commercial release.
+
+## Security
+
+In the front end: a Content Security Policy in the built page (`src/lib/security.ts`), no HTML from text, limits on every text field and attached file, no display in a frame of another site, and nothing kept in the browser after logout. `src/lib/security.test.ts` guards these.
+
+GitHub Pages cannot send response headers. On a host that can, send these as well:
+
+```
+Content-Security-Policy: frame-ancestors 'none'
+X-Frame-Options: DENY
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+```
+
+Only a server can do the rest: check passwords and payments, keep the session in an `HttpOnly`, `Secure`, `SameSite` cookie, limit attempts, and hold back Premium data from Basic accounts. Until then every figure in the app is public.

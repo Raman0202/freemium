@@ -49,7 +49,7 @@ export function useAccount() {
   const account = parseAccount(useSyncExternalStore(onStorage, () => localStorage.getItem('account')))
   const save = (a: Account | null) => {
     if (a) localStorage.setItem('account', JSON.stringify(a))
-    else localStorage.removeItem('account')
+    else for (const key of ['account', 'searches', 'read']) localStorage.removeItem(key) // nothing of theirs stays for the next person
     dispatchEvent(new Event('storage')) // browsers send it to other tabs only
   }
   return { account, level: account?.level ?? 1, save }

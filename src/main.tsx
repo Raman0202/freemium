@@ -14,4 +14,6 @@ import './access.css'
 import './home.css'
 import { App } from './App.tsx'
 
-createRoot(document.getElementById('root')!).render(<App />)
+// In a frame of another site a click could be stolen, so the built app only shows a link there.
+const framed = import.meta.env.PROD && self !== top
+createRoot(document.getElementById('root')!).render(framed ? <a className="btn btn-primary" href={location.href} target="_blank" rel="noreferrer">Open GNAi</a> : <App />)

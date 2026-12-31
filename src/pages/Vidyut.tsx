@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowUp, ArrowUpLeft, CalendarClock, Moon, PanelLeft, Plus, Search, SquarePen, Sun, Sunrise, X, Zap } from 'lucide-react'
 import { IconButton } from '../components/index.ts'
 import { useLinkedView, useNow, usePhone } from '../lib/hooks.ts'
+import { FILE_RULE, FILE_TYPES, fileAllowed, MAX, plain } from '../lib/security.ts'
 import { RingMark } from '../mobile/ring.tsx'
 import { SECTIONS } from '../nav.ts'
 
@@ -46,7 +47,7 @@ export function Vidyut({ account }: { account: { initials: string; name: string 
   const [at, setAt] = useState<number | 'scheduled' | null>(() => (asked ? CHATS.length + 1 : null))
   const [find, setFind] = useState<string | null>(null)
   const [text, setText] = useState('')
-  const [file, setFile] = useState('')
+  const [file, setFile] = useState(''), [refused, setRefused] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -57,7 +58,8 @@ export function Vidyut({ account }: { account: { initials: string; name: string 
   useEffect(() => { asked = '' }, [])
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [chat])
 
-  const clearFile = () => { setFile(''); if (picker.current) picker.current.value = '' }
+  const attach = (f?: File) => { if (!f) return; const ok = fileAllowed(f); setRefused(!ok); setFile(ok ? plain(f.name) : ''); if (!ok) picker.current!.value = '' }
+  const clearFile = () => { setFile(''); setRefused(false); if (picker.current) picker.current.value = '' }
   const show = (to: number | 'scheduled' | null) => { setAt(to); setText(''); clearFile(); if (phone) setSide(false) }
   const send = (e?: FormEvent) => {
     e?.preventDefault()
@@ -75,12 +77,13 @@ export function Vidyut({ account }: { account: { initials: string; name: string 
 
   const composer = (
     <form className="v-ask" onSubmit={send}>
-      <textarea ref={input} rows={chat ? 1 : 2} value={text} aria-label="Ask Vidyut AI" placeholder={chat ? 'Ask a follow-up…' : topic ? HINT[about] : 'Ask Vidyut about prices, banking, landed cost…'}
+      <textarea ref={input} maxLength={MAX.chat} rows={chat ? 1 : 2} value={text} aria-label="Ask Vidyut AI" placeholder={chat ? 'Ask a follow-up…' : topic ? HINT[about] : 'Ask Vidyut about prices, banking, landed cost…'}
         onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }} />
       <div>
-        <input ref={picker} type="file" hidden onChange={(e) => setFile(e.target.files?.[0]?.name ?? '')} />
+        <input ref={picker} type="file" accept={FILE_TYPES.join()} hidden onChange={(e) => attach(e.target.files?.[0])} />
         <IconButton label="Attach a file" icon={Plus} onClick={() => picker.current!.click()} />
         {file && <span className="v-file"><span>{file}</span><button type="button" aria-label={`Remove ${file}`} onClick={clearFile}><X size={14} aria-hidden /></button></span>}
+        {refused && <small role="alert">{FILE_RULE}</small>}
         <button type="submit" className="v-send" aria-label="Send" disabled={!text.trim() && !file}><ArrowUp size={18} aria-hidden /></button>
       </div>
     </form>
@@ -94,7 +97,7 @@ export function Vidyut({ account }: { account: { initials: string; name: string 
           <button type="button" className="v-item v-new" onClick={() => { show(null); setTopic(null) }}><SquarePen size={17} aria-hidden />New chat</button>
           {find === null
             ? <button type="button" className="v-item" onClick={() => setFind('')}><Search size={17} aria-hidden />Search chats</button>
-            : <div className="v-item v-find"><Search size={17} aria-hidden /><input autoFocus value={find} placeholder="Search chats" aria-label="Search chats" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setFind(null)} /><button type="button" aria-label="Close search" onClick={() => setFind(null)}><X size={15} aria-hidden /></button></div>}
+            : <div className="v-item v-find"><Search size={17} aria-hidden /><input autoFocus maxLength={MAX.search} value={find} placeholder="Search chats" aria-label="Search chats" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setFind(null)} /><button type="button" aria-label="Close search" onClick={() => setFind(null)}><X size={15} aria-hidden /></button></div>}
           <button type="button" className="v-item" aria-current={at === 'scheduled' || undefined} onClick={() => show('scheduled')}><CalendarClock size={17} aria-hidden />Scheduled</button>
           <nav aria-label="Chat history">
             {[...new Set(shown.map((c) => c.when))].map((when) => (
@@ -158,7 +161,7 @@ export function VidyutButton({ bar, docked }: { bar: boolean; docked?: boolean }
     <form className={docked ? 'v-fab bar docked' : bar ? 'v-fab bar' : 'v-fab'} onSubmit={ask}>
       {docked && <b className="v-name" aria-hidden><i><Zap size={12} /></i><span>Vidyut AI</span></b>}
       {docked && !text && <Prompts />}
-      <input value={text} inert={!bar} placeholder={docked ? undefined : 'Ask VidyutAI'} aria-label="Ask VidyutAI" autoComplete="off" onChange={(e) => setText(e.target.value)} />
+      <input value={text} maxLength={MAX.ask} inert={!bar} placeholder={docked ? undefined : 'Ask VidyutAI'} aria-label="Ask VidyutAI" autoComplete="off" onChange={(e) => setText(e.target.value)} />
       <button type="submit" aria-label={label} title={label}>{docked ? 'Ask' : <Zap size={20} aria-hidden />}</button>
     </form>
   )

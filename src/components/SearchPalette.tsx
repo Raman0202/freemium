@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowRight, Building2, Check, Clock3, Droplets, Factory, FileText, Gavel, History, Link2, ListFilter, Lock, MapPin, Search, SearchX, ShoppingCart, Upload, Users, Waves, X, type LucideIcon } from 'lucide-react'
 import { docsFor, KINDS, loadFull } from '../data/search.ts'
 import { fmt } from '../lib/format.ts'
+import { MAX } from '../lib/security.ts'
 import { useAccount, usePhone } from '../lib/hooks.ts'
 import { buildIndex, completion, explain, marks, NUMS, search, type Doc, type Index, type NumKey, type Plan } from '../lib/search.ts'
 import type { Target } from '../lib/target.ts'
@@ -138,7 +139,7 @@ export default function SearchPalette({ onClose, onGo }: { onClose: () => void; 
         <div className="palette-input">
           <Search size={21} aria-hidden />
           <div>
-            <input ref={input} autoFocus value={q} placeholder={phone ? 'Search anything' : 'Search pages, plants, states, traders, auctions'} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => type(e.target.value)} onKeyDown={keys} role="combobox" aria-expanded aria-controls="hits" aria-autocomplete="list" aria-activedescendant={hits[at] ? `hit${at}` : undefined} aria-label="Search" />
+            <input ref={input} autoFocus maxLength={MAX.search} value={q} placeholder={phone ? 'Search anything' : 'Search pages, plants, states, traders, auctions'} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => type(e.target.value)} onKeyDown={keys} role="combobox" aria-expanded aria-controls="hits" aria-autocomplete="list" aria-activedescendant={hits[at] ? `hit${at}` : undefined} aria-label="Search" />
             {rest && <span className="ghost" aria-hidden>{q}<i>{rest}</i></span>}
           </div>
           {q && <IconButton label="Clear" icon={X} onClick={() => fill('')} />}

@@ -26,7 +26,7 @@ export const toneOf = (status: string): Tone => STATUS_TONE[status] ?? 'secondar
 export const Badge = ({ children, tone }: { children: string; tone?: Tone }) => <span className={`badge badge-${tone ?? toneOf(children)}`}>{children}</span>
 
 export type Option<T extends string> = { value: T; label: string; icon?: LucideIcon }
-/** Segmented toggle with a sliding pill. `variant="bar"` is the full-width top bar. `variant="pages"` is the level under it: a grey toggle with a solid teal pill. */
+/** Segmented toggle with a sliding pill. `variant="bar"` is the full-width top bar. `variant="pages"` is the level under it: it looks like any toggle, but is navigation. */
 type SegmentedProps<T extends string> = { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string; variant?: 'track' | 'bar' | 'pages' }
 /** On phones, five or more long names do not fit side by side: they become a button with a sheet, so none is cut off. */
 export function Segmented<T extends string>(props: SegmentedProps<T>) {
@@ -57,7 +57,7 @@ function Track<T extends string>({ options, value, onChange, label, variant = 't
   }, [value, options.length])
   const nav = variant !== 'track'
   return (
-    <div ref={track} className={`seg seg-${variant}`} role={nav ? 'navigation' : 'group'} aria-label={label}>
+    <div ref={track} className={`seg seg-${variant === 'pages' ? 'track seg-pages' : variant}`} role={nav ? 'navigation' : 'group'} aria-label={label}>
       <span className="seg-pill" style={{ transform: `translateX(${pill.x}px)`, width: pill.w }} aria-hidden />
       {options.map(({ value: v, label: l, icon: Icon }) => {
         const on = v === value

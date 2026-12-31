@@ -18,7 +18,7 @@ const day = (iso: string, year = true) => new Date(iso).toLocaleDateString('en-G
 const RegionTag = ({ id }: { id: string }) => <span className="region-tag" title={REGION_NAME[id as Region] ?? id} style={{ '--c': REGION_COLOR[id as Region] ?? C[4] } as CSSProperties}>{id}</span>
 const TypeTag = ({ id }: { id: string }) => <span className="venue" title={o.TYPES[id].hours} style={{ '--c': o.TYPES[id].color } as CSSProperties}>{id}</span>
 
-/* ---------- What is picked. One choice for the three pages, like the linked buttons of the workbook. ---------- */
+/* ---------- What is picked. One choice of date and blocks for the three pages; the filters are those of the Summary alone. ---------- */
 type Choice = { picks: Picks; span: Span | null; mode: Mode }
 const START: Choice = { picks: { date: [o.LAST_FULL] }, span: null, mode: 'overlap' }
 let kept = START
@@ -45,28 +45,27 @@ const Ticks = ({ close, clear = 'Clear', ...ticks }: Parameters<typeof FilterTic
 )
 const DATE_OPTIONS = o.DATES.map(([value, count]) => ({ value, count, label: day(value) + (value === o.PROVISIONAL ? ', part day' : '') })).reverse()
 
-/** Everything a page needs: its filter bar, and the runs of each side that pass. */
-function useAccess(own: Filter<o.Run>[]) {
+/** Everything a page needs: its bar, and the runs of each side that pass. Without `own` the page has no filters: its table has them. */
+function useAccess(own?: Filter<o.Run>[]) {
   const phone = usePhone()
   const [{ picks, span, mode }, set] = useChoice()
   const dates = picks.date?.length ? picks.date : o.DATES.map(([d]) => d), { got, busy, failed, retry } = useRuns(dates)
   const picked = useMemo(() => (span ? spanOf(span.from, span.to) : null), [span]), blocks = useMemo(() => (picked && mode === 'exclude' ? allBut(picked) : picked), [picked, mode])
   const runs = useMemo(() => (got ? (picked ? o.matching(got.runs, picked, mode) : got.runs) : []), [got, picked, mode])
   const lists = useMemo(() => {
-    const of = (side: Side) => { const rows = o.sideOf(runs, side), filters = [...o.COMMON, ...own.filter((f) => f.id.startsWith(side))]; return { rows, filters, runs: filterRows(rows, filters, picks) } }
+    const of = (side: Side) => { const rows = o.sideOf(runs, side), filters = own ? [...o.COMMON, ...own.filter((f) => f.id.startsWith(side))] : []; return filterRows(rows, filters, picks) }
     return { seller: of('seller'), buyer: of('buyer') }
   }, [runs, picks, own])
   const pick = (id: string, v: string[]) => set({ picks: { ...kept.picks, [id]: v } })
   const dateText = dates.length === o.DATES.length ? 'All dates' : dates.length === 1 ? day(dates[0]) : `${dates.length} dates`
   const date = <Picker label="Date" icon={CalendarDays} on text={dateText}>{(close) => <Ticks label="Date" options={DATE_OPTIONS} value={picks.date ?? []} onChange={(v) => pick('date', v)} close={close} clear="All dates" />}</Picker>
   const time = <BlockPicker span={span} mode={mode} start={START.mode} onChange={(s, m) => set({ span: s, mode: m })} />
-  const filters = [...o.COMMON, ...own], only = (['seller', 'buyer'] as const).filter((s) => own.some((f) => f.side === s)), rows = only.length === 1 ? lists[only[0]].rows : runs
   const change = (v: Picks) => set({ picks: { ...v, date: kept.picks.date } }) // "Clear all" is for the filters, not for the date
-  const buttons = <><FilterButton title="this page" rows={rows} filters={filters} picks={picks} onChange={change} />{date}{time}</>
+  const buttons = <>{own && <FilterButton title="this page" rows={runs} filters={[...o.COMMON, ...own]} picks={picks} onChange={change} />}{date}{time}</>
   const bar = phone ? <div className="oa-pick">{buttons}</div> : <InBarEnd><div className="pages-when">{buttons}</div></InBarEnd>
   const wait = failed ? <p className="empty" role="alert">The schedules could not be loaded. <Button onClick={retry}>Try again</Button></p> : !got ? <p className="empty">Loading…</p> : null
   const notes = [picks.date?.includes(o.PROVISIONAL) || !picks.date?.length ? `${day(o.PROVISIONAL)} is a part day, so its figures will still change.` : '', (got?.days ?? 1) > 1 ? 'MW figures are for the average day of the dates picked.' : ''].filter(Boolean).join(' ')
-  return { bar, wait, busy: busy && !!got, blocks, days: got?.days ?? 1, dateText, notes, runs: { seller: lists.seller.runs, buyer: lists.buyer.runs } }
+  return { bar, wait, busy: busy && !!got, blocks, days: got?.days ?? 1, dateText, notes, runs: lists }
 }
 type Access = ReturnType<typeof useAccess>
 
@@ -187,7 +186,6 @@ export function AccessSummary() {
 
 /* ---------- Sellers and Buyers: the Seller_Analysis and Buyer_Analysis sheets ---------- */
 type Row = { name: string; region: string; state: string; trader: string; type: string; energy: number; share: number; inside: number; peak: number } & Record<`b${number}`, number | null>
-const PARTY_FILTERS = { seller: [o.NAME.seller, ...o.OWN.seller], buyer: [o.NAME.buyer, ...o.OWN.buyer] }
 /** A row for each party, trader and power type: the largest party first, then its largest trader, as in the workbook. */
 function rowsOf(t: Totals, side: Side, days: number, blocks: number[] | null, wide: boolean): Row[] {
   return t.names.flatMap((p) => o.groupBy(p.runs, (r) => r.trader).flatMap((trader) => o.groupBy(trader.runs, (r) => r.type).map((g) => ({
@@ -196,7 +194,7 @@ function rowsOf(t: Totals, side: Side, days: number, blocks: number[] | null, wi
   }))))
 }
 export function AccessParties({ side }: { side: Side }) {
-  const a = useAccess(PARTY_FILTERS[side]), phone = usePhone(), roomy = useMedia('(min-width: 1200px)')
+  const a = useAccess(), phone = usePhone(), roomy = useMedia('(min-width: 1200px)')
   const [show, setShow] = useState<'volume' | 'blocks'>('volume'), [one, setOne] = useState<string | null>(null)
   const runs = a.runs[side], wide = show === 'blocks' && !phone, t = useMemo(() => totalsOf(runs, side, a.days), [runs, side, a.days])
   const rows = useMemo(() => rowsOf(t, side, a.days, a.blocks, wide), [t, side, a.days, a.blocks, wide])

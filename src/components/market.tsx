@@ -6,40 +6,38 @@ import { C, Legend } from './charts.tsx'
 import { Button, IconButton } from './controls.tsx'
 import { boundsOf, type MapRegion } from './IndiaMap.tsx'
 
-export type RegionNet = { id: string; label: string; buy: number; sell: number; net: number; /** Label position in the map's own units. */ at: [number, number] }
-/** India by region: teal sells, orange buys, and a stronger colour is a bigger net position. Pointing at a region, on the map or in the list, brings it out in both. */
+export type RegionNet = { id: string; label: string; color: string; buy: number; sell: number; net: number; /** Label position in the map's own units. */ at: [number, number] }
+/** India by region, each in its own colour, with its net position: plus sells, minus buys. Pointing at a region, on the map or in the list, brings it out in both. */
 export function RegionMap({ regions, regionOf, unit, onOpen }: { regions: RegionNet[]; regionOf: (state: string) => string | undefined; unit: string; onOpen?: (region: string) => void }) {
   const [on, setOn] = useState<string | null>(null)
-  const max = Math.max(...regions.map((r) => Math.abs(r.net))) || 1, most = Math.max(...regions.flatMap((r) => [r.buy, r.sell])) || 1
-  const side = (r: RegionNet) => (r.net < 0 ? C[1] : C[0])
-  const color = (r: RegionNet) => `color-mix(in srgb, ${side(r)} ${28 + (Math.abs(r.net) / max) * 72}%, #fff)`
+  const most = Math.max(...regions.flatMap((r) => [r.buy, r.sell])) || 1
   const states = Object.entries(STATE_PATHS), rest = states.filter(([s]) => !regions.some((r) => r.id === regionOf(s)))
   const point = (id: string) => ({ 'data-off': on !== null && on !== id ? '' : undefined, onPointerEnter: () => setOn(id), onPointerLeave: () => setOn(null) })
   return (
     <div className="chart">
-      <div className="chart-top"><span>Sold minus bought ({unit})</span><Legend series={[{ name: 'Net seller', color: C[0], type: 'bar' }, { name: 'Net buyer', color: C[1], type: 'bar' }]} /></div>
+      <div className="chart-top"><span>Sold minus bought ({unit})</span></div>
       <div className={onOpen ? 'region-map opens' : 'region-map'}>
         <svg viewBox={MAP_VIEWBOX} aria-hidden>
           <g className="land">
             {rest.map(([s, path]) => <path key={s} d={path} fill="#EEF1F5" />)}
             {regions.map((r) => {
               const d = states.filter(([s]) => regionOf(s) === r.id).map(([, path]) => path)
-              return <g key={r.id} {...point(r.id)} onClick={onOpen && (() => onOpen(r.id))}>{d.map((p, i) => <path key={i} className="edge" d={p} />)}{d.map((p, i) => <path key={i} d={p} fill={color(r)} />)}</g>
+              return <g key={r.id} {...point(r.id)} data-on={on === r.id || undefined} style={{ '--c': r.color } as CSSProperties} onClick={onOpen && (() => onOpen(r.id))}>{d.map((p, i) => <path key={i} className="edge" d={p} style={{ stroke: r.color }} />)}{d.map((p, i) => <path key={i} d={p} fill={`color-mix(in srgb, ${r.color} 17%, #fff)`} />)}</g>
             })}
           </g>
           {regions.map((r) => {
             const text = fmtSigned(r.net, 0), w = text.length * 31 + 44
-            return <g key={r.id} className="tag" data-off={point(r.id)['data-off']} transform={`translate(${r.at[0]} ${r.at[1] - 16})`}><rect x={-w / 2} y={-40} width={w} height={80} rx={26} /><text y={19} style={{ fill: `color-mix(in srgb, ${side(r)} 72%, #000)` }}>{text}</text></g>
+            return <g key={r.id} className="tag" data-off={point(r.id)['data-off']} transform={`translate(${r.at[0]} ${r.at[1] - 16})`}><rect x={-w / 2} y={-40} width={w} height={80} rx={26} /><text y={19} style={{ fill: `color-mix(in srgb, ${r.color} 82%, #000)` }}>{text}</text></g>
           })}
         </svg>
         <ul>{regions.map((r) => {
           const Icon = r.net < 0 ? ArrowDownLeft : ArrowUpRight
           return (
-            <li key={r.id} {...point(r.id)} style={{ '--c': side(r) } as CSSProperties}>
+            <li key={r.id} {...point(r.id)} style={{ '--c': r.color } as CSSProperties}>
               <i aria-hidden><Icon size={18} /></i>
               <b>{onOpen ? <button type="button" onClick={() => onOpen(r.id)}>{r.label}</button> : r.label}<small>{r.net < 0 ? 'Net buyer' : 'Net seller'}</small></b>
               <strong>{fmt(Math.abs(r.net), Math.abs(r.net) < 100 ? 1 : 0)} <small>{unit}</small></strong>
-              <dl>{([['Bought', r.buy, C[1]], ['Sold', r.sell, C[0]]] as const).map(([k, v, c]) => <div key={k}><dt>{k}</dt><dd><u style={{ width: `${(v / most) * 100}%`, background: c }} /></dd><dd>{fmt(v)}</dd></div>)}</dl>
+              <dl>{([['Bought', r.buy, `color-mix(in srgb, ${r.color} 45%, #fff)`], ['Sold', r.sell, `color-mix(in srgb, ${r.color} 75%, #fff)`]] as const).map(([k, v, c]) => <div key={k}><dt>{k}</dt><dd><u style={{ width: `${(v / most) * 100}%`, background: c }} /></dd><dd>{fmt(v)}</dd></div>)}</dl>
             </li>
           )
         })}</ul>

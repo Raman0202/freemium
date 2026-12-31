@@ -6,7 +6,7 @@ export type Account = { name: string; email: string; level: Level }
 export function parseAccount(raw: string | null): Account | null {
   try {
     const a = JSON.parse(raw ?? 'null')
-    return typeof a?.name === 'string' && a.name && typeof a.email === 'string' ? { name: a.name, email: a.email, level: a.level === 2 ? 2 : 1 } : null
+    return typeof a?.name === 'string' && a.name && typeof a.email === 'string' ? { name: a.name.slice(0, 80), email: a.email.slice(0, 254), level: a.level === 2 ? 2 : 1 } : null
   } catch {
     return null
   }

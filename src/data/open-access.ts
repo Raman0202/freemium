@@ -58,7 +58,6 @@ export const COMMON: Filter<Run>[] = [
 ]
 const place = (side: Side, what: 'Region' | 'State'): Filter<Run> => ({ id: `${side}${what}`, side, label: `${side === 'seller' ? 'Seller' : 'Buyer'} ${what.toLowerCase()}`, of: (r) => (r[`${side}Region`] === EXCHANGE ? [] : r[`${side}${what}`]) })
 export const OWN: Record<Side, Filter<Run>[]> = { seller: [place('seller', 'Region'), place('seller', 'State')], buyer: [place('buyer', 'Region'), place('buyer', 'State')] }
-export const NAME: Record<Side, Filter<Run>> = { seller: { id: 'seller', side: 'seller', label: 'Seller', of: (r) => r.seller }, buyer: { id: 'buyer', side: 'buyer', label: 'Buyer', of: (r) => r.buyer } }
 
 /** The runs that one side counts: those where it is not an exchange. */
 export const sideOf = (runs: Run[], side: Side) => runs.filter((r) => r[`${side}Region`] !== EXCHANGE)

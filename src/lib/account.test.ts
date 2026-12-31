@@ -8,6 +8,10 @@ test('only a well-formed account counts as signed in, and only level 2 opens lev
   assert.equal(parseAccount('{"name":"A","email":"a@b.c","level":2}')?.level, 2)
 })
 
+test('a stored name cannot grow without limit', () => {
+  assert.equal(parseAccount(JSON.stringify({ name: 'A'.repeat(9999), email: 'a@b.c' }))?.name.length, 80)
+})
+
 test('name and initials from an email address', () => {
   assert.equal(nameFrom('asha.rao@example.com'), 'Asha Rao')
   assert.equal(nameFrom('...@example.com'), '...@example.com')

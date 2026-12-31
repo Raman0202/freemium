@@ -16,7 +16,7 @@ function PageTabs<T extends string>(props: { label: string; options: { value: T;
   return usePhone() ? <Segmented {...props} /> : <InDialogHeader><Segmented variant="pages" {...props} /></InDialogHeader>
 }
 /** Each region's colour, on the map and in tables. */
-export const REGION_COLOR: Record<d.Region, string> = { NR: '#2F6690', WR: '#C8642B', SR: 'var(--region-sr, #2B7A6B)', ER: '#75559F', NER: '#B23A6B' }
+export const REGION_COLOR: Record<d.Region, string> = { NR: '#2F6690', WR: '#F18E52', SR: 'var(--region-sr, #2B7A6B)', ER: '#75559F', NER: '#B23A6B' }
 export const SOURCES = [['thermal', 'Coal and lignite', Factory, C[4]], ['solar', 'Solar', Sun, C[1]], ['wind', 'Wind', Wind, C[3]], ['hydro', 'Hydro', Droplets, C[2]], ['nuclear', 'Nuclear', Atom, '#7C6BC4'], ['gas', 'Gas', Flame, C[0]]] as const
 export const RegionToggle = ({ value, onChange }: { value: RegionFilter; onChange: (r: RegionFilter) => void }) => <PageTabs label="Region" options={REGION_OPTIONS} value={value} onChange={onChange} />
 const inRegion = <R extends { region: string }>(rows: R[], r: RegionFilter) => (r === 'All' ? rows : rows.filter((x) => x.region === r))
