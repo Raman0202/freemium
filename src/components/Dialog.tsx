@@ -55,10 +55,10 @@ export function Dialog({ title, onClose, children, bare, large, wide, side, kind
     return () => el.close()
   }, [])
   useEffect(() => {
-    // Dialogs can stack, so each one closes only when its own history entry is no longer current.
+    // Dialogs can stack, so each entry names all that are open, and one closes only when the current entry no longer names it.
     const id = `${Date.now()}-${Math.random()}`
-    history.pushState({ dialog: id }, '')
-    const pop = () => { if (history.state?.dialog !== id) leave() }
+    history.pushState({ dialog: id, open: [...(history.state?.open ?? []), id] }, '')
+    const pop = () => { if (!history.state?.open?.includes(id)) leave() }
     addEventListener('popstate', pop)
     return () => removeEventListener('popstate', pop)
   }, [])

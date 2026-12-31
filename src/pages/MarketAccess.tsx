@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { CalendarDays, ChartColumn, ChartLine } from 'lucide-react'
-import { BarList, BlockPicker, Button, C, Chart, Dialog, FilterButton, FilterTicks, IconButton, InBarEnd, InDialogHeader, KpiStrip, PageBody, Panel, Picker, Segmented, TablePanel, type Column, type Kpi, type Pane, type Span } from '../components/index.ts'
+import { BarList, BlockPicker, Button, C, Chart, Dialog, FilterButton, FilterPlace, FilterTicks, IconButton, InBarEnd, InDialogHeader, KpiStrip, PageBody, Panel, Picker, Segmented, TablePanel, type Column, type Kpi, type Pane, type Span } from '../components/index.ts'
 import { REGION_NAME, type Region } from '../data/index.ts'
 import * as o from '../data/open-access.ts'
 import { spanHours, spanOf, allBut, type Mode } from '../lib/blocks.ts'
@@ -95,9 +95,9 @@ function Charts({ start, a, totals, onClose }: { start: ChartId; a: Access; tota
     <Dialog large title="Charts" kind={a.dateText} onClose={onClose}>
       <InDialogHeader><Segmented label="Chart" value={at} onChange={setAt} options={[{ value: 'seller', label: 'Top sellers' }, { value: 'buyer', label: 'Top buyers' }, { value: 'regions', label: 'Regions' }, { value: 'india', label: 'All India' }]} /></InDialogHeader>
       <div className="oa-charts" key={at}>
-        {at === 'india' ? <Panel title="All India volume sold, by block"><BlockChart label="All India volume sold in each block" lines={[{ name: 'Sold', mw: totals.seller.mw }]} blocks={a.blocks} /></Panel>
-          : at === 'regions' ? <Panel title="Volume by region"><Chart label="Volume sold and bought in each region" unit="MU" digits={1} x="region" data={regionsOf(a)} series={[{ key: 'sold', name: 'Sold', color: C[0], type: 'bar' }, { key: 'bought', name: 'Bought', color: C[1], type: 'bar' }]} /></Panel>
-          : <Panel title={`Top 5 ${WORD[side].many}, by block`}><BlockChart label={`Top 5 ${WORD[side].many} in each block`} lines={top.map((g) => ({ name: g.key, mw: g.load.map((v) => v / a.days) }))} blocks={a.blocks} /></Panel>}
+        {at === 'india' ? <Panel title="All India volume sold, by block"><FilterPlace value={null}><BlockChart label="All India volume sold in each block" lines={[{ name: 'Sold', mw: totals.seller.mw }]} blocks={a.blocks} /></FilterPlace></Panel>
+          : at === 'regions' ? <Panel title="Volume by region"><FilterPlace value={null}><Chart label="Volume sold and bought in each region" unit="MU" digits={1} x="region" data={regionsOf(a)} series={[{ key: 'sold', name: 'Sold', color: C[0], type: 'bar' }, { key: 'bought', name: 'Bought', color: C[1], type: 'bar' }]} /></FilterPlace></Panel>
+          : <Panel title={`Top 5 ${WORD[side].many}, by block`}><FilterPlace value={null}><BlockChart label={`Top 5 ${WORD[side].many} in each block`} lines={top.map((g) => ({ name: g.key, mw: g.load.map((v) => v / a.days) }))} blocks={a.blocks} /></FilterPlace></Panel>}
       </div>
     </Dialog>
   )

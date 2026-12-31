@@ -26,3 +26,9 @@ test('the months add up to the year', () => {
   near(sum(t.MONTHS.map((_, i) => t.totalsIn(i).volume)), traderTotals.volume, 1)
   for (let i = 0; i < 12; i++) near(sum(t.league(null, i).map((r) => r.volume)), t.totalsIn(i).volume, 0.01)
 })
+
+test('a range of months adds up to its months', () => {
+  near(sum(t.league(null, [2, 6]).map((r) => r.volume)), sum([2, 3, 4, 5, 6].map((i) => t.totalsIn(i).volume)), 0.01)
+  assert.deepEqual(t.league(null, [3, 3]), t.league(null, 3))
+  assert.deepEqual(t.shares('NVVN', [0, 11]), t.shares('NVVN'))
+})

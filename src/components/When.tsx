@@ -159,7 +159,7 @@ export function BlockPicker({ span, mode, start, onChange }: { span: Span | null
 }
 
 /** `period` is what the date button reads while no date is picked. The notes say what a choice cannot change on the page, and show while it is in use. */
-export type Choices = { period: string; what?: string; /** As 2026-12-30, or as 2026-12 for months. */ dates: string[]; /** 'rows' have hours of their own to match; 'figures' have one value for each block. */ blocks: 'rows' | 'figures'; dateNote?: string; blockNote?: string; /** While both are in use. */ bothNote?: string }
+export type Choices = { period: string; what?: string; /** As 2026-12-30, or as 2026-12 for months. Without any, the page has a picker of its own. */ dates: string[]; /** 'rows' have hours of their own to match; 'figures' have one value for each block. */ blocks: 'rows' | 'figures'; dateNote?: string; blockNote?: string; /** While both are in use. */ bothNote?: string }
 /** A page with its date and time block pickers, at the right end of the second bar. */
 export function Narrow({ period, what = 'Date', dates, blocks, dateNote, blockNote, bothNote, children }: Choices & { children: ReactNode }) {
   const phone = usePhone()
@@ -167,15 +167,16 @@ export function Narrow({ period, what = 'Date', dates, blocks, dateNote, blockNo
   const rows = blocks === 'rows', whole = !!span && spanOf(span.from, span.to).length === 96
   const mode = !rows && whole ? 'include' : picked // a page of figures always has a block left
   const when = useMemo((): When => {
-    if (!span) return { ...ALL, date }
+    const base = { ...ALL, date }
+    if (!span) return base
     const chosen = spanOf(span.from, span.to), hours = spanHours(span.from, span.to)
-    return { date, blocks: mode === 'exclude' ? allBut(chosen) : chosen, name: rows ? `${MODES.find((x) => x.id === mode)!.word} ${hours}` : mode === 'exclude' ? `all but ${hours}` : hours, fits: (h) => fits(h, chosen, mode) }
+    return { ...base, blocks: mode === 'exclude' ? allBut(chosen) : chosen, name: rows ? `${MODES.find((x) => x.id === mode)!.word} ${hours}` : mode === 'exclude' ? `all but ${hours}` : hours, fits: (h) => fits(h, chosen, mode) }
   }, [date, span, mode, rows])
   const part = span && PART_OF(span)
   const text = !span ? 'All time blocks' : `${mode === 'include' ? '' : `${MODES.find((x) => x.id === mode)!.label} `}${part ? `${part}, ` : ''}${spanHours(span.from, span.to)}`
   const years = new Set(dates.map((d) => d.slice(0, 4))).size > 1
   const pickers = <>
-    <Picker label={what} icon={CalendarDays} on={!!date} text={date ? inWords(date, { day: date.length === 7 ? undefined : 'numeric', month: 'short', year: years ? 'numeric' : undefined }) : period}>{(close) => <Calendar dates={dates} value={date} period={period} onPick={(d) => { setDate(d); close() }} />}</Picker>
+    {dates.length > 0 && <Picker label={what} icon={CalendarDays} on={!!date} text={date ? inWords(date, { day: date.length === 7 ? undefined : 'numeric', month: 'short', year: years ? 'numeric' : undefined }) : period}>{(close) => <Calendar dates={dates} value={date} period={period} onPick={(d) => { setDate(d); close() }} />}</Picker>}
     <Picker label="Time block" icon={Clock3} on={!!span} text={text}>{(close) => <BlockPanel span={span} mode={mode} rows={rows} onSpan={setSpan} onMode={setMode} onClear={() => { setSpan(null); setMode('include') }} close={close} />}</Picker>
   </>
   const notes = [date && dateNote, span && blockNote, date && span && bothNote].filter(Boolean)

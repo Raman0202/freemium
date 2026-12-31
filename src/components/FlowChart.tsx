@@ -7,7 +7,7 @@ export type Flow = { from: string; to: string; value: number }
 const SELL = C[0], BUY = C[1], BAR = 8
 
 /** Labels sit beside their bar, over the bands, at least `step` apart and inside the plot. */
-function spread(at: number[], step: number, height: number) {
+export function spread(at: number[], step: number, height: number) {
   const y = [...at]
   for (let i = 1; i < y.length; i++) y[i] = Math.max(y[i], y[i - 1] + step)
   y[y.length - 1] = Math.min(y[y.length - 1], height - step / 2)

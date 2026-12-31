@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { ChartColumn, CircleCheck, CircleHelp, Clock3, EyeOff, FileQuestion, IndianRupee, Scale, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react'
-import { BarList, C, Chart, Dialog, InDialogHeader, PageBody, Panel, PLATFORM_COLOR, PlatformTag, Segmented, SubToggles, TablePanel, useFilter, type Column } from '../components/index.ts'
+import { BarList, C, Chart, ChartPopup, Dialog, InDialogHeader, PageBody, Panel, PLATFORM_COLOR, PlatformTag, Segmented, SubToggles, TablePanel, useFilter, type Column } from '../components/index.ts'
 import * as f from '../data/market-full.ts'
 import * as m from '../data/market.ts'
 import { columnFilters, type Filter } from '../lib/filters.ts'
@@ -34,12 +34,24 @@ const coverage = (deals: f.Deal[]) => [
   { label: 'Allocated, sellers published', value: mwOf(deals.filter((x) => x.map !== 'deep' && x.map !== 'pend')) }, { label: 'Found in WBES', value: mwOf(deals.filter((x) => x.steps[2] === 'done')), color: C[2] },
   { label: 'Filed by a trader', value: mwOf(deals.filter((x) => x.trader)), color: C[1] }, { label: 'Seen in schedules', value: mwOf(deals.filter((x) => x.due === 'seen')), color: C[3] },
 ]
+/** MW and price by the first month of delivery, and how far the MW is mapped. In a popup. */
+function DeliveryChart({ deals }: { deals: f.Deal[] }) {
+  const [chart, setChart] = useState<'mw' | 'price' | 'cover'>('mw')
+  const months = useMemo(() => firstMonths(deals), [deals]), covered = coverage(deals)
+  return (
+    <>
+      <InDialogHeader><Segmented label="Figure" value={chart} onChange={setChart} options={[{ value: 'mw', label: 'MW' }, { value: 'price', label: 'Price' }, { value: 'cover', label: 'Mapping' }]} /></InDialogHeader>
+        {chart === 'cover' ? <BarList unit="MW" digits={0} items={covered} total={covered[0].value} />
+          : chart === 'price' ? <Chart key="price" label="Average price by first month of delivery" data={months} x="month" unit="₹/kWh" digits={2} series={[{ key: 'price', name: 'Average price', color: C[1] }]} />
+            : <Chart key="mw" label="Allocated MW by first month of delivery" data={months} x="month" unit="MW" series={m.PLATFORMS.map((p) => ({ key: p, name: p, color: PLATFORM_COLOR[p], type: 'bar' as const, stack: true }))} />}
+    </>
+  )
+}
 function Deals() {
-  const open = useOpen(), roomy = useMedia('(min-width: 1400px)')
+  const open = useOpen(), roomy = useMedia('(min-width: 1024px)')
   const [level, setLevel] = useState<f.Level>('wbes')
   const [status, setStatus] = useState<string | null>(null)
-  const [chart, setChart] = useState<'mw' | 'price' | 'cover'>('mw')
-  const { all, on } = useDeals(level), months = useMemo(() => firstMonths(all), [all]), covered = coverage(all), rows = status ? all.filter((x) => x.status === status) : all
+  const { all, on } = useDeals(level), rows = status ? all.filter((x) => x.status === status) : all
   const auctions = new Set(all.map((x) => x.auction)).size
   return (
     <PageBody
@@ -51,17 +63,9 @@ function Deals() {
         const of = all.filter((x) => x.status === s), [icon, color] = STATUS_LOOK[s]
         return { id: s, label: s, icon, color, value: fmt(of.length), unit: 'allocations', share: pct(of.length, all.length), facts: [['Allocated', fmt(mwOf(of)), 'MW']] }
       })} />}
-      columns="4fr 9fr"
       panes={[
-        { id: 'months', label: 'Months', node: (
-          <Panel title={{ mw: 'By first delivery', price: 'By first delivery', cover: 'MW followed' }[chart]} actions={<Segmented label="Figure" value={chart} onChange={setChart} options={[{ value: 'mw', label: 'MW' }, { value: 'price', label: 'Price' }, { value: 'cover', label: 'Mapping' }]} />}>
-            {chart === 'cover' ? <BarList unit="MW" digits={0} items={covered} total={covered[0].value} />
-              : chart === 'price' ? <Chart key="price" label="Average price by first month of delivery" data={months} x="month" unit="₹/kWh" digits={2} series={[{ key: 'price', name: 'Average price', color: C[1] }]} />
-                : <Chart key="mw" label="Allocated MW by first month of delivery" data={months} x="month" unit="MW" series={m.PLATFORMS.map((p) => ({ key: p, name: p, color: PLATFORM_COLOR[p], type: 'bar' as const, stack: true }))} />}
-          </Panel>
-        ) },
         { id: 'table', label: 'Deals', node: (
-          <TablePanel key={on} filters={DEAL_FILTERS} title={`${status ?? 'All allocations'}${on}`} actions={<LevelToggle value={level} onChange={setLevel} />} source={DEAL_SOURCE} rows={rows} initialSort={{ key: 'date', dir: -1 }} onOpen={(x) => open('deal', String(x.id))} direct openLabel="Open deal"
+          <TablePanel key={on} filters={DEAL_FILTERS} title={`${status ?? 'All allocations'}${on}`} actions={<><ChartPopup title="By first delivery"><DeliveryChart deals={all} /></ChartPopup><LevelToggle value={level} onChange={setLevel} /></>} source={DEAL_SOURCE} rows={rows} initialSort={{ key: 'date', dir: -1 }} onOpen={(x) => open('deal', String(x.id))} direct openLabel="Open deal"
             columns={[...DEAL_COLUMNS.filter((c) => roomy || (c.key !== 'product' && c.key !== 'from')), ...(roomy ? [{ key: 'hours' as const, label: 'Hours' }] : [])]} />
         ) },
       ]}

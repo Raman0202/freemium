@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type CSSProperties, type Key } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, Bar, CartesianGrid, Cell, ComposedChart, LabelList, Line, Pie, PieChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { runsOf } from '../lib/blocks.ts'
 import { chartFilters, filterRows, inUse, type Picks, type Point } from '../lib/filters.ts'
 import { fmt, sum } from '../lib/format.ts'
@@ -21,7 +21,7 @@ const along = (name: string | undefined, unit: string, right?: boolean) => ({ va
 const X_NAME: Record<string, string> = { time: 'Time of day', block: 'Time block (15 min each)', day: 'Date', month: 'Month', region: 'Region', band: 'Price (₹/kWh)' }
 
 export type Series = { key: string; name: string; color: string; type?: 'line' | 'area' | /** One area on its own: a line over a fading fill. */ 'soft' | 'bar' | 'band'; dashed?: boolean; stack?: boolean; /** Round the outer end of a stacked bar. Only where a column shows one series on each side of zero. */ round?: boolean; negative?: string; right?: boolean }
-type Props = { data: object[]; /** Blocks (0-95) to tint, on a 'block' or 'time' axis, and what to call them. */ marks?: number[] | null; markName?: string; /** Axis titles, in place of the usual ones for the unit and for x. The y title is printed with the unit. */ xName?: string; yName?: string; /** 'time' and 'block' (1-96) get a day axis; a row's `title` replaces the x value in the tooltip. */ x: string; series: Series[]; unit: string; digits?: number; domain?: [number | 'auto', number | 'auto']; ticks?: number[]; label: string; refY?: { y: number; label: string }; /** Allowed range on the y-axis: shaded, with a dashed line at each limit. */ band?: [number, number]; /** Shaded parts of a 'time' axis, named at the top. */ zones?: { from: string; to: string; name: string; color: string }[]; step?: boolean; /** Marks this block on a `continuous` axis. */ now?: number; /** Row being pointed at, or null when the pointer leaves. */ onPoint?: (row: number | null) => void; /** A dot where each line ends. */ /** Zoom the 'block' axis to the blocks in `data`. */ cut?: boolean; ends?: boolean; /** Second y-axis, for series marked `right`. Only where two units must share one plot. */ right?: { unit: string; digits: number; domain: [number, number]; ticks: number[]; /** Target value, and the allowed range around it. */ centre: number; band: [number, number]; bandName: string } }
+type Props = { data: object[]; /** Wide bars, each with its value on top. For a few bars of one series. */ values?: boolean; /** Blocks (0-95) to tint, on a 'block' or 'time' axis, and what to call them. */ marks?: number[] | null; markName?: string; /** Axis titles, in place of the usual ones for the unit and for x. The y title is printed with the unit. */ xName?: string; yName?: string; /** 'time' and 'block' (1-96) get a day axis; a row's `title` replaces the x value in the tooltip. */ x: string; series: Series[]; unit: string; digits?: number; domain?: [number | 'auto', number | 'auto']; ticks?: number[]; label: string; refY?: { y: number; label: string }; /** Allowed range on the y-axis: shaded, with a dashed line at each limit. */ band?: [number, number]; /** Shaded parts of a 'time' axis, named at the top. */ zones?: { from: string; to: string; name: string; color: string }[]; step?: boolean; /** Marks this block on a `continuous` axis. */ now?: number; /** Row being pointed at, or null when the pointer leaves. */ onPoint?: (row: number | null) => void; /** A dot where each line ends. */ /** Zoom the 'block' axis to the blocks in `data`. */ cut?: boolean; ends?: boolean; /** Second y-axis, for series marked `right`. Only where two units must share one plot. */ right?: { unit: string; digits: number; domain: [number, number]; ticks: number[]; /** Target value, and the allowed range around it. */ centre: number; band: [number, number]; bandName: string } }
 
 type TipProps = { active?: boolean; label?: string | number; payload?: readonly { payload?: Record<string, unknown> }[] }
 function Tip({ active, label, payload, series, unit, digits, right }: TipProps & Pick<Props, 'series' | 'unit' | 'digits' | 'right'>) {
@@ -86,7 +86,7 @@ function TouchColumns({ data, x, series, unit, digits, label, ticks, refY }: Pro
   return <ColumnChart label={label} unit={unit} digits={digits} ticks={ticks} limit={refY} start={x === 'day' || x === 'month' ? rows.length - 1 : sizes.indexOf(Math.max(...sizes))} names={rows.map((r) => ({ short: String(r[x]), full: String(r.title ?? r[x]) }))}
     series={series.map((s) => ({ name: s.name, color: s.color, dashed: s.dashed, line: s.type !== 'bar', stack: s.stack, below: s.negative, values: rows.map((r) => value(r, s.key)) }))} />
 }
-function PlainChart({ data, x, series, unit, digits = 0, domain, ticks: yTicks, label, refY, band, zones, step, now, marks, markName, onPoint, ends, cut, right, xName = X_NAME[x], yName = Y_NAME[unit] }: Props) {
+function PlainChart({ data, x, series, unit, digits = 0, domain, ticks: yTicks, label, refY, band, zones, step, now, marks, markName, onPoint, ends, cut, right, values, xName = X_NAME[x], yName = Y_NAME[unit] }: Props) {
   const compact = (v: number) => (Math.abs(v) >= 1000 ? `${fmt(v / 1000, Number.isInteger(v / 1000) ? 0 : 1)}k` : fmt(v, Number.isInteger(v) ? 0 : 1))
   const time = x === 'time', id = useId()
   const [from, to] = cut && x === 'block' ? [data[0], data.at(-1)!].map((r) => (r as { block: number }).block) : [1, 96]
@@ -103,12 +103,12 @@ function PlainChart({ data, x, series, unit, digits = 0, domain, ticks: yTicks, 
     <div className="chart" role="group" aria-label={label}>
       <div ref={plot} className="chart-plot">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart onMouseMove={onPoint && ((e) => onPoint(e.isTooltipActive && e.activeTooltipIndex != null ? Number(e.activeTooltipIndex) : null))} onMouseLeave={onPoint && (() => onPoint(null))} data={data} margin={{ top: 8, right: right ? 0 : 8, bottom: 0, left: 0 }} stackOffset="sign" barCategoryGap="18%">
+          <ComposedChart onMouseMove={onPoint && ((e) => onPoint(e.isTooltipActive && e.activeTooltipIndex != null ? Number(e.activeTooltipIndex) : null))} onMouseLeave={onPoint && (() => onPoint(null))} data={data} margin={{ top: values ? 22 : 8, right: right ? 0 : 8, bottom: 0, left: 0 }} stackOffset="sign" barCategoryGap="18%">
             {zones?.map((z) => <ReferenceArea key={z.name} x1={z.from} x2={z.to} fill={z.color} fillOpacity={0.09} label={{ value: z.name, position: 'insideTop', fontSize: 11, fontWeight: 600, fill: z.color }} />)}
             <CartesianGrid vertical={false} stroke={GRID} />
             {x === 'block' ? (
               <XAxis type="number" dataKey="block" domain={[from, to]} ticks={blockTicks} interval={0} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} />
-            ) : <XAxis dataKey={x} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} ticks={ticks} minTickGap={12} {...(!time && { interval: skip, ...((data.length > 6 || tight) && { angle: -35, textAnchor: 'end', height: tight ? 66 : 52 }) })} />}
+            ) : <XAxis dataKey={x} tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} ticks={ticks} minTickGap={12} {...(!time && { interval: skip, ...(((data.length > 6 && !values) || tight) && { angle: -35, textAnchor: 'end', height: tight ? 66 : 52 }) })} />}
             <YAxis label={along(yName, unit)} tick={AXIS} tickLine={false} axisLine={false} width={band ? 60 : 54} tickFormatter={band ? (v: number) => fmt(v, digits) : compact} domain={domain} ticks={yTicks} interval={band ? 0 : undefined} />
             {right && <YAxis yAxisId="right" orientation="right" label={along(Y_NAME[right.unit], right.unit, true)} tickLine={false} axisLine={false} width={60} domain={right.domain} ticks={right.ticks} interval={0}
               tick={({ x, y, payload }) => <text x={x} y={y} dy={4} fontSize={11} fontWeight={600} fill={payload.value === right.centre ? GOOD : payload.value <= right.band[0] || payload.value >= right.band[1] ? BAD : AXIS.fill}>{fmt(payload.value, right.digits)}</text>} />}
@@ -134,7 +134,8 @@ function PlainChart({ data, x, series, unit, digits = 0, domain, ticks: yTicks, 
               if (s.type === 'soft') return <Area {...p} key={s.key} type={curve} stroke={s.color} strokeWidth={2.5} fill={`url(#${id + s.key})`} fillOpacity={1} dot={dot} activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }} />
               if (s.type === 'area') return <Area {...p} key={s.key} type={curve} stackId="a" stroke="#fff" strokeWidth={1} fill={s.color} fillOpacity={0.88} activeDot={false} />
               if (s.type === 'bar') return (
-                <Bar {...p} key={s.key} stackId={s.stack ? 'b' : undefined} fill={s.color} maxBarSize={26} radius={s.stack && !s.round ? 0 : [4, 4, 0, 0]}>
+                <Bar {...p} key={s.key} stackId={s.stack ? 'b' : undefined} fill={s.color} maxBarSize={values ? 56 : 26} radius={s.stack && !s.round ? 0 : [4, 4, 0, 0]}>
+                  {values && <LabelList dataKey={s.key} position="top" fontSize={12} fontWeight={600} fill="var(--headline)" stroke="#fff" strokeWidth={4} style={{ paintOrder: 'stroke' }} formatter={(v) => fmt(Number(v), digits)} />}
                   {s.negative && data.map((d, i) => <Cell key={i} fill={((d as Record<string, number>)[s.key] ?? 0) < 0 ? s.negative : s.color} />)}
                 </Bar>
               )

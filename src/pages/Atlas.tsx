@@ -125,7 +125,7 @@ function StatePanel({ row, panel, onClose }: { row: AtlasRow | null; panel: RefO
   useEffect(() => {
     if (!open) return
     const id = `${Date.now()}-${Math.random()}`
-    history.pushState({ dialog: id }, '')
+    history.pushState({ ...history.state, dialog: id }, '')
     panel.current!.focus({ preventScroll: true })
     const pop = () => { if (history.state?.dialog !== id) latest.current() }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) history.back() }

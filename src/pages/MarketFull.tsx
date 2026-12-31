@@ -1,6 +1,6 @@
 import { createContext, lazy, Suspense, useContext, useMemo, useState, type CSSProperties, type JSX, type ReactNode } from 'react'
 import { Clock3, Gavel, Leaf, MapPin, Moon, Shuffle, Sun, Sunrise, Sunset, Zap, type LucideIcon } from 'lucide-react'
-import { C, Chart, Narrow, PageBody, Panel, PLATFORM_COLOR, PlatformTag, RegionMap, Segmented, TablePanel, useWhen as usePicked, ViewToggle, type Choices, type Column, type TableOrChart } from '../components/index.ts'
+import { C, Chart, ChartPopup, FilterPlace, KpiStrip, Narrow, PageBody, Panel, PLATFORM_COLOR, PlatformTag, RegionMap, Segmented, TablePanel, useWhen as usePicked, ViewToggle, type Choices, type Column, type TableOrChart } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { flowCurves, partyCurves, type Curves } from '../data/market-details.ts'
 import * as f from '../data/market-full.ts'
@@ -142,7 +142,20 @@ function Flow() {
 export const WINDOW_LOOK: Record<string, [LucideIcon, string]> = { Night: [Moon, '#64748B'], Morning: [Sunrise, '#D64545'], Solar: [Sun, '#B7791F'], Evening: [Sunset, '#F18E52'] }
 export const SHAPE_LOOK: Record<string, [LucideIcon, string]> = { 'Round the clock': [Clock3, C[0]], 'Solar hours': WINDOW_LOOK.Solar, 'Mixed hours': [Shuffle, C[4]], Morning: WINDOW_LOOK.Morning, Evening: WINDOW_LOOK.Evening }
 const SCHEDULE_LISTS = { all: f.schedules.slice(0, 100), bilateral: f.schedules.filter((s) => !s.exchange).slice(0, 100), exchange: f.schedules.filter((s) => s.exchange).slice(0, 100), linked: f.schedules.filter((s) => s.linked) }
-const SCHEDULE_TITLES = { all: '100 largest schedules', bilateral: '100 largest bilateral schedules', exchange: '100 largest exchange trades', linked: 'Schedules from reverse auctions' }
+const SCHEDULE_TITLES = { all: 'Top 100 schedules by energy', bilateral: 'Top 100 bilateral schedules', exchange: 'Top 100 exchange schedules', linked: 'Reverse auction schedules' }
+/** Energy of each day, under its total, average, highest and lowest day. */
+function DailyEnergy({ days, digits }: { days: { day: string; energy: number }[]; digits: number }) {
+  const by = days.toSorted((a, b) => b.energy - a.energy), high = by[0], low = by.at(-1)!, total = sum(days.map((x) => x.energy))
+  return (
+    <div className="chart-stack">
+      {days.length > 1 && <KpiStrip items={[
+        { label: 'Total', value: fmt(total, digits), unit: 'MU' }, { label: 'Daily average', value: fmt(total / days.length, digits), unit: 'MU' },
+        { label: 'Highest day', value: fmt(high.energy, digits), unit: 'MU', sub: high.day }, { label: 'Lowest day', value: fmt(low.energy, digits), unit: 'MU', sub: low.day },
+      ]} />}
+      <FilterPlace value={null}><Chart values label="Energy sold each day" data={days} x="day" unit="MU" digits={digits} series={[{ key: 'energy', name: 'Energy sold', color: C[0], type: 'bar' }]} /></FilterPlace>
+    </div>
+  )
+}
 function Schedules() {
   const open = useOpen()
   const [show, setShow] = useState<keyof typeof SCHEDULE_LISTS>('all')
@@ -160,11 +173,9 @@ function Schedules() {
       const rows = listed.filter((x) => (SHAPE_NAME[x.shape] ?? x.shape) === s.name)
       return { id: s.name, label: s.name, icon: SHAPE_LOOK[s.name][0], color: SHAPE_LOOK[s.name][1], value: fmt(energy(rows), 1), unit: 'MU listed', share: pct(energy(rows), energy(listed)), facts: [['Schedules', fmt(rows.length), ''], ['Sellers', fmt(new Set(rows.map((x) => x.seller)).size), '']] }
     }) : f.shapes.map((s): Tile => ({ id: s.name, label: s.name, icon: SHAPE_LOOK[s.name][0], color: SHAPE_LOOK[s.name][1], value: fmt(s.energy, s.energy < 100 ? 1 : 0), share: pct(s.energy, f.access.energy), facts: [['Sellers', fmt(s.sellers), ''], ['Per seller', fmt(s.energy / s.sellers, 1), 'MU']] }))} />}
-    columns="4fr 8fr"
     panes={[
-      { id: 'days', label: 'Days', node: <Panel title={on ? 'Energy of the matching schedules' : 'Energy sold each day'}><Chart label="Energy sold each day" data={on ? TEN_DAYS.filter((x) => !date || x === date).map((x) => ({ day: day(x), energy: energy(listed.filter((s) => s.date === x)) })) : f.accessDays} x="day" unit="MU" digits={on ? 1 : 0} series={[{ key: 'energy', name: 'Energy sold', color: C[0], type: 'bar' }]} /></Panel> },
       { id: 'table', label: 'Schedules', node: (
-        <TablePanel filters={SCHEDULE_FILTERS} key={show + on} title={on && show !== 'linked' ? `Of the ${SCHEDULE_TITLES[show]}${on}` : SCHEDULE_TITLES[show] + on} actions={<Segmented label="Schedules" value={show} onChange={setShow} options={[{ value: 'all', label: 'All' }, { value: 'bilateral', label: 'Bilateral' }, { value: 'exchange', label: 'Exchange' }, { value: 'linked', label: 'From auctions' }]} />} onOpen={(s) => open('schedule', String(f.schedules.indexOf(s)))} direct openLabel="Open schedule" source={ACCESS_SOURCE} rows={on ? SCHEDULE_LISTS[show].filter(ok) : SCHEDULE_LISTS[show]} initialSort={{ key: 'energy', dir: -1 }} columns={[
+        <TablePanel filters={SCHEDULE_FILTERS} key={show + on} title={on && show !== 'linked' ? `Of the ${SCHEDULE_TITLES[show].replace('T', 't')}${on}` : SCHEDULE_TITLES[show] + on} actions={<><ChartPopup title={on ? 'Energy of the matching schedules' : 'Energy sold each day'}><DailyEnergy digits={on ? 1 : 0} days={on ? TEN_DAYS.filter((x) => !date || x === date).map((x) => ({ day: day(x), energy: energy(listed.filter((s) => s.date === x)) })) : f.accessDays} /></ChartPopup><Segmented label="Schedules" value={show} onChange={setShow} options={[{ value: 'all', label: 'All' }, { value: 'bilateral', label: 'Bilateral' }, { value: 'exchange', label: 'Exchange' }, { value: 'linked', label: 'From auctions' }]} /></>} onOpen={(s) => open('schedule', String(f.schedules.indexOf(s)))} direct openLabel="Open schedule" source={ACCESS_SOURCE} rows={on ? SCHEDULE_LISTS[show].filter(ok) : SCHEDULE_LISTS[show]} initialSort={{ key: 'energy', dir: -1 }} columns={[
           { key: 'seller', label: 'Seller' }, { key: 'buyer', label: 'Buyer' }, { key: 'trader', label: 'Trader' }, { key: 'date', label: 'Date', kind: 'mono', render: (s) => day(s.date) }, { key: 'market', label: 'Market', kind: 'mono', render: (s) => <MarketTag id={s.market} /> }, { key: 'hours', label: 'Hours', kind: 'mono' },
           { key: 'energy', label: 'Energy', unit: 'MU', kind: 'num', digits: 1, bar: { max: SCHEDULE_LISTS[show][0].energy, color: (s) => ACCESS_COLOR[s.market] } }, { key: 'peak', label: 'Highest block', unit: 'MW', kind: 'num' },
         ]} />
@@ -325,8 +336,8 @@ const PAGES: Record<string, Omit<Choices, 'period'>> = {
   schedules: { what: 'Delivery date', dates: TEN_DAYS, blocks: 'rows' }, exchange: { what: 'Delivery date', dates: TEN_DAYS, blocks: 'figures' }, auctions: { what: 'Auction date', dates: datesOf(m.auctions.map((a) => a.date)), blocks: 'rows' },
   traders: { what: 'Month', dates: FILED, blocks: 'figures', blockNote: NO_HOURS, dateNote: `The list of states is for ${m.TRADER_PERIOD}.` },
   parties: { what: 'Month', dates: FILED, blocks: 'figures', blockNote: NO_HOURS, dateNote: `Buyers and sellers are only totalled for ${m.TRADER_PERIOD}, so these figures stay the same.` },
-  trader: { what: 'Month', dates: FILED, blocks: 'figures', blockNote: NO_HOURS, dateNote: `Volume, shares and margin are for the month. Buyers, sellers and pairs are for ${m.TRADER_PERIOD}.` },
-  utilities: { what: 'Month', dates: FILED, blocks: 'rows', blockNote: 'Delivery hours follow the time blocks. The rest is for all hours.', dateNote: `Volume is for the month. The lists are for ${m.TRADER_PERIOD}.` },
+  trader: { dates: [], blocks: 'figures', blockNote: NO_HOURS },
+  utilities: { dates: [], blocks: 'rows', blockNote: 'Delivery hours follow the time blocks. The rest is for all hours.' },
   deals: { what: 'Result date', dates: DEAL_DATES, blocks: 'rows' }, prices: { what: 'Result date', dates: DEAL_DATES, blocks: 'rows' },
   patterns: { what: 'Result date', dates: datesOf(f.events.flatMap((e) => e.date ?? [])), blocks: 'rows', blockNote: 'Hours are only known for auctions with an award, so the others are left out.' },
 }
