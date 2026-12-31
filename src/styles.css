@@ -337,7 +337,7 @@ em.now { margin-right: 8px; padding: 2px 8px; border-radius: var(--r-full); back
 /* How much of the block has passed */ .clock-block::after { content: ''; position: absolute; left: 9px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: conic-gradient(var(--primary) var(--done), var(--primary-soft-border) 0); mask: radial-gradient(closest-side, #0000 calc(100% - 4px), #000 calc(100% - 3.5px)); }
 
 /* In the top bar it gives way step by step: the ring, then the block */ @media (max-width: 979px) { .clock-block::after { content: none; } .clock .clock-block { padding-left: 11px; } } @media (max-width: 869px) { .clock .clock-block { display: none; } .clock > div + div::before { content: none; } }
-@media (max-width: 1619px) { .sections a > span { display: none; } .sections a > .short { display: inline; } }
+@media (max-width: 1139px) { .sections a > span { display: none; } .sections a > .short { display: inline; } }
 @media (max-width: 1399px) { .ent a { width: 34px; padding: 0 5px; font-size: 0; gap: 0; } }
 @media (max-width: 1049px) { .sections svg { display: none; } .sections a { padding: 0 8px; } } @media (max-width: 829px) { .sections a { padding: 0 5px; } .sections a + a { margin-left: 3px; } .sections a + a::before { left: -3px; } }
 .seg-bar { flex: 1; min-width: 0; height: 100%; padding: 4px 0; gap: 4px; }
