@@ -173,8 +173,8 @@ export default function Home() {
   const [side, setSide] = useState<Side>('buyer')
   const [popup, setPopup] = useState<PopupId | null>(null)
   const cards: { id: PopupId; title: string; to: string; node: ReactNode }[] = [
-    { id: 'gna', title: 'Top Buyer-Seller', to: '#/market/summary', node: <OpenAccess /> },
     { id: 'sides', title: `Largest on ${market}`, to: '#/market/buyers', node: <Sides market={market} /> },
+    { id: 'gna', title: 'Top Buyer-Seller', to: '#/market/summary', node: <OpenAccess /> },
     { id: 'drivers', title: 'Change Drivers', to: side === 'buyer' ? '#/market/buyers' : '#/market/sellers', node: <Suspense fallback={wait}><Drivers side={side} onSide={setSide} /></Suspense> },
     { id: 'bilateral', title: 'Bilateral', to: '#/market/auctions', node: <Bilateral /> },
     { id: 'hydro', title: 'Hydro Reservoirs', to: '#/atlas/reservoir', node: <Hydro /> },
