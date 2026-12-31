@@ -15,7 +15,7 @@ const PAGE_WORDS: Record<string, string> = {
   home: 'overview start gna tgna collective bilateral reservoir forecast',
   coal: 'thermal stock fuel', solar: 'renewable re', wind: 'renewable re', hydro: 'water dam renewable', bess: 'battery storage', power: 'frequency load generation shortage', regions: 'zone', generation: 'fuel mix thermal nuclear gas', sources: 're solar wind hydro',
   reservoir: 'water dam storage', plants: 'coal thermal stock critical', prices: 'mcp rate dam rtm', exchange: 'iex pxil hpx mcp clearing dam rtm gdam', auctions: 'ra deep tender bid', traders: 'trading licensee margin', trader: 'licensee', utilities: 'discom',
-  deals: 'tracker mapping', flow: 'corridor route interregional', schedules: 'wbes gna', summary: 'gna tgna remc', dam: 'day ahead market price tomorrow', rtm: 'real time market price', billing: 'invoice bill verification dsm', epm: 'enterprise portfolio procurement deviation dsm', ies: 'india energy stack dataset',
+  deals: 'tracker mapping', flow: 'corridor route interregional', schedules: 'wbes gna', summary: 'gna tgna remc', realtime: 'iex mcp rate market price today live dam rtm gdam', forecast: 'dam rtm day ahead spread', dam: 'day ahead market price tomorrow', rtm: 'real time market price', billing: 'invoice bill verification dsm', epm: 'enterprise portfolio procurement deviation dsm', ies: 'india energy stack dataset',
   'landed-cost': 'charges losses', documents: 'pdf regulation order',
 }
 const STATE_CODES: Record<string, string> = {
@@ -49,7 +49,7 @@ export const BASE: Doc[] = [
   ...hydroStations.map((h): Doc => ({ kind: 'hydro', title: h.station, note: list(h.state, h.region), words: 'hydel power plant', facets: place(h.state, h.region), nums: { mw: h.mw, mu: h.gen, change: h.change }, path: '#/atlas/hydro', locked: true })),
   ...licensees.map((t): Doc => ({ kind: 'trader', title: t.trader, note: t.mix.map(([p]) => p).join(', ') || 'Trading licensee', words: 'trading licensee', nums: { mu: t.volume, price: t.price, share: t.share, margin: t.margin, change: t.change }, path: '#/market/traders', target: { kind: 'trader', id: t.trader }, locked: true })),
   ...auctions.map((a): Doc => ({ kind: 'auction', title: a.buyer, note: list(a.platform, a.product, a.delivery, a.no), words: `reverse ra tender ${a.allocated === null ? 'notice upcoming' : 'result'}`, facets: { platform: a.platform, product: a.product, status: a.status, buyer: a.buyer }, nums: { mw: a.required, price: a.price }, path: '#/market/auctions', target: { kind: 'auction', id: a.no }, locked: true })),
-  ...prices.DAM.map((p, b): Doc => ({ kind: 'block', title: `${blockTime(b)} to ${b === 95 ? '24:00' : blockTime(b + 1)}`, note: `Block ${b + 1}`, words: 'dam rtm day ahead real time', facets: { time: blockTime(b) }, nums: { dam: p.forecast, rtm: prices.RTM[b].forecast, price: p.forecast }, path: '#/price/dam', locked: true })),
+  ...prices.DAM.map((p, b): Doc => ({ kind: 'block', title: `${blockTime(b)} to ${b === 95 ? '24:00' : blockTime(b + 1)}`, note: `Block ${b + 1}`, words: 'dam rtm day ahead real time', facets: { time: blockTime(b) }, nums: { dam: p.forecast, rtm: prices.RTM[b].forecast, price: p.forecast }, path: '#/market/dam', locked: true })),
 ]
 
 /** Every open access seller and buyer, utility and deal. Loaded apart: the file is large, and for Level 2 only. */

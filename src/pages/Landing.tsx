@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Activity, ArrowRight, ArrowUp, BatteryFull, Bell, Ellipsis, IndianRupee, Mail, MapPinned, Megaphone, Menu, Network, Pause, Play, ReceiptIndianRupee, Signal, Wifi, Zap, Lock, type LucideIcon } from 'lucide-react'
-import { Breakdown, Button, Dialog, Facts, IconButton, IndiaMap, Logo, RegionDemand, type Part } from '../components/index.ts'
+import { FilterPlace, Breakdown, Button, Dialog, Facts, IconButton, IndiaMap, Logo, RegionDemand, type Part } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { flow } from '../data/market.ts'
 import { avg, blockTime, fmt } from '../lib/format.ts'
@@ -23,7 +23,7 @@ function useScreen(id: Screen) {
   const block = useBlock(), now = DAY[block]
   if (id === 'vidyut') return { section: 'vidyut', title: 'Vidyut AI', view: <VidyutPreview />, kpis: [] }
   return id === 'price'
-    ? { section: 'price', title: 'DAM Price Forecast', view: <PriceChart market="DAM" rows={d.prices.DAM} />, kpis: [['Average DAM', fmt(avg(DAM), 2), '₹/kWh'], ['Maximum DAM', fmt(Math.max(...DAM), 2), '₹/kWh'], ['Average RTM', fmt(avg(RTM), 2), '₹/kWh']] }
+    ? { section: 'market', title: 'DAM Price Forecast', view: <PriceChart market="DAM" rows={d.prices.DAM} />, kpis: [['Average DAM', fmt(avg(DAM), 2), '₹/kWh'], ['Maximum DAM', fmt(Math.max(...DAM), 2), '₹/kWh'], ['Average RTM', fmt(avg(RTM), 2), '₹/kWh']] }
     : { section: 'atlas', title: 'State-wise Demand', view: <IndiaMap values={now.states} name="Demand" unit="MW" />, kpis: [['Demand', fmt(now.demand), 'MW'], ['Generation', fmt(now.totalGeneration), 'MW'], ['Grid frequency', fmt(d.frequencyCurve[block], 2), 'Hz']] }
 }
 const Figures = ({ items }: { items: string[][] }) => <dl>{items.map(([label, value, unit]) => <div key={label}><dt>{label}</dt><dd>{value} <small>{unit}</small></dd></div>)}</dl>
@@ -94,15 +94,15 @@ function Hero({ onStart }: { onStart: () => void }) {
 
 /** Groups with a place of their own on this page. The enterprise products are in the chain, with the last group. */
 const PLACES = GROUPS.filter((g) => g.name !== ENTERPRISE)
-/** The last group's products are introduced by small cards in a moving chain. Price Forecast is the exception: it has a panel, beside the market's. */
-const PAIRS = PLACES.slice(0, -1).map((g) => (g.name === 'Market View' ? { ...g, sections: [SECTIONS.find((s) => s.id === 'price')!, ...g.sections] } : g)), LAST = PLACES[PLACES.length - 1]
+/** The last group's products are introduced by small cards in a moving chain. */
+const PAIRS = PLACES.slice(0, -1), LAST = PLACES[PLACES.length - 1]
 const OTHERS: [id: string, text: string][] = [
   ['epm', 'Your power portfolio on one screen'], ['bess', 'BESS sizing with NPV, IRR and payback'], ['billing', 'Power bills checked for any excess billed'], ['ies', 'Data sharing on the India Energy Stack'],
   ['vidyut', 'Answers on power markets and regulations'],
 ]
 
 /** The panels of each section, by its id: the headline figure, the view, and what the figure is made of. */
-type Step = { title: string; text: string; figure: [value: string, unit: string, note: string]; view: ReactNode; parts?: ReactNode; /** Its own icon, colour and button, where a section has more than one panel. */ own?: { icon: LucideIcon; color: string; cta: string; href: string } }
+type Step = { title: string; text: string; figure: [value: string, unit: string, note: string]; view: ReactNode; parts?: ReactNode; /** Its own icon, colour and button, where a section has more than one panel. */ own?: { icon: LucideIcon; color?: string; cta: string; href: string } }
 
 /** Lowest to highest price of each market, on a scale from zero to the price cap. The line in each bar is the average. */
 function PriceRanges() {
@@ -132,9 +132,9 @@ function useSteps(): Record<string, Step[]> {
     // The full view is for Level 2. The map page shows the same figures on a card to everyone.
     { own: { icon: Activity, color: '#dd6a34', cta: 'View Supply Position', href: level === 2 ? '#/atlas/power' : '#/atlas' }, title: 'Demand Supply Position', text: 'Demand, generation and grid frequency for 96 time blocks, with the CERC band of 49.90–50.05 Hz.', figure: [fmt(now.totalGeneration), 'MW', `All India generation, block ${block + 1}`],
       view: <PowerDay />, parts: <Breakdown name="Generation by source" note={`Block ${block + 1}`} unit="MW" parts={SOURCES.map(([key, label, , color]): Part => [label, now.generation[key], color]).sort((a, b) => b[1] - a[1])} /> }],
-    price: [{ title: 'DAM Price Forecast', text: 'Day-ahead market price for 96 time blocks, with the forecast range and previous day MCP.', figure: [`₹${fmt(avg(DAM), 2)}`, '/kWh', 'Average DAM price'],
-      view: <PriceChart market="DAM" rows={d.prices.DAM} />, parts: <PriceRanges /> }],
-    market: [{ title: 'Power Flow', text: 'Where scheduled power is sold and bought between grid regions, with the largest routes.', figure: [fmt(flow.bilateral), 'MU', `Bilateral flow, ${crossing} crosses regions`],
+    market: [{ own: { icon: IndianRupee, cta: 'Open Price Forecast', href: '#/market/forecast' }, title: 'DAM Price Forecast', text: 'Day-ahead market price for 96 time blocks, with the forecast range and previous day MCP.', figure: [`₹${fmt(avg(DAM), 2)}`, '/kWh', 'Average DAM price'],
+      view: <PriceChart market="DAM" rows={d.prices.DAM} />, parts: <PriceRanges /> },
+    { title: 'Power Flow', text: 'Where scheduled power is sold and bought between grid regions, with the largest routes.', figure: [fmt(flow.bilateral), 'MU', `Bilateral flow, ${crossing} inter-regional`],
       view: <FlowPanel top={8} />, parts: <Facts items={FLOW_FACTS} /> }],
   }
 }
@@ -193,7 +193,7 @@ export function Landing() {
   /** Scrolls to a group, by its name, or to a section's own panel, by its id. */
   const go = (to: string) => document.getElementById(`go-${to}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   return (
-    <div className="land">
+    <FilterPlace value={null}><div className="land">
       <header className="land-top">
         <Logo /><span className="sr">GNAi</span>
         <nav aria-label="Main"><a href="#/" aria-current="page">Home</a>{PLACES.map((g) => <button key={g.name} type="button" onClick={() => go(g.name)}>{g.name}</button>)}</nav>
@@ -217,7 +217,7 @@ export function Landing() {
                 <section key={id} id={`go-${id}`} className="step" style={step.own && { '--tone': step.own.color } as CSSProperties} aria-labelledby={`step-${id}`}>
                   <header>
                     <h3 id={`step-${id}`}><i aria-hidden><Icon size={20} /></i>{step.title}</h3>
-                    <a className="btn btn-primary" href={locked ? `#/login/${s.id}` : step.own?.href ?? pathOf(s)} title={locked ? 'Login needed' : undefined}>{step.own?.cta ?? `Open ${s.label}`}{locked ? <Lock size={15} aria-label="Login needed" /> : <ArrowRight size={16} aria-hidden />}</a>
+                    <a className="btn btn-primary" href={(step.own?.href ?? pathOf(s)).replace('#/', locked ? '#/login/' : '#/')} title={locked ? 'Login needed' : undefined}>{step.own?.cta ?? `Open ${s.label}`}{locked ? <Lock size={15} aria-label="Login needed" /> : <ArrowRight size={16} aria-hidden />}</a>
                     <p>{step.text}</p>
                     <p className="step-figure"><strong>{step.figure[0]}</strong> {step.figure[1]}<span>{step.figure[2]}</span></p>
                   </header>
@@ -231,6 +231,6 @@ export function Landing() {
       </main>
 
       <CompanyFooter />
-    </div>
+    </div></FilterPlace>
   )
 }

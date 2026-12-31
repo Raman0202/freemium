@@ -11,6 +11,13 @@ export function InDialogHeader({ children }: { children: ReactNode }) {
   const tools = useContext(DialogTools)
   return tools && createPortal(children, tools)
 }
+/** The right end of the second bar, for the date and time block of a full view. Null in a dialog and on narrow screens. */
+export const BarEnd = createContext<HTMLElement | null>(null)
+/** Renders its children there, or else beside the view's own controls. */
+export function InBarEnd({ children }: { children: ReactNode }) {
+  const end = useContext(BarEnd)
+  return end ? createPortal(children, end) : <InDialogHeader>{children}</InDialogHeader>
+}
 
 /**
  * Native modal dialog (focus trap, Esc, focus return). On phones it is a bottom sheet:
@@ -86,7 +93,7 @@ export function Dialog({ title, onClose, children, bare, large, wide, side, kind
       onCancel={(e) => { e.preventDefault(); close() }} onClick={(e) => { if (e.target === ref.current) close() }}>
       {!page && <div className="sheet-handle" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} aria-hidden><i /></div>}
       {!bare && <header>{page && <IconButton label="Back" icon={ArrowLeft} onClick={close} />}<h2>{title}</h2><div ref={setTools} className="dialog-tools" />{kind && <small className="dialog-kind">{kind}</small>}{!page && <IconButton label="Close" icon={X} onClick={close} />}</header>}
-      <div className="dialog-body"><DialogTools value={tools}>{children}</DialogTools></div>
+      <div className="dialog-body"><BarEnd value={null}><DialogTools value={tools}>{children}</DialogTools></BarEnd></div>
     </dialog>
   )
 }

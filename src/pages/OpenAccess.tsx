@@ -1,7 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { BarList, Segmented } from '../components/index.ts'
 import { access, buyers, sellers, type AccessMarket, type Party } from '../data/market-full.ts'
-import { PERIOD } from '../data/market.ts'
 import { fmt } from '../lib/format.ts'
 import { usePhone } from '../lib/hooks.ts'
 import { BarRows } from '../mobile/kit.tsx'
@@ -26,10 +25,10 @@ export default function OpenAccess() {
     <div className="gna">
       <div className="gna-kinds" role="group" aria-label="Kind of access">{KINDS.map(([id, name, color]) => (
         <button key={id} type="button" aria-pressed={id === market} style={{ '--c': color } as CSSProperties} onClick={() => setMarket(id)}>
-          <span><b>{id}</b>{name}</span><strong>{fmt(access.sold[id])} <small>MU</small></strong><small>{fmt(ofAll(id), 1)}% of open access</small>
+          <span><b>{id}</b>{name}</span><strong>{fmt(access.sold[id])} <small>MU</small></strong><small>Share {fmt(ofAll(id), 1)}%</small>
         </button>
       ))}</div>
-      <div className="home-row"><p>Largest {side}, mainly on {market}<small>{PERIOD}</small></p><Segmented label="Side" value={side} onChange={setSide} options={[{ value: 'buyers', label: 'Buyers' }, { value: 'sellers', label: 'Sellers' }]} /></div>
+      <div className="home-row"><p>Largest {side}</p><Segmented label="Side" value={side} onChange={setSide} options={[{ value: 'buyers', label: 'Buyers' }, { value: 'sellers', label: 'Sellers' }]} /></div>
       <TopParties market={market} side={side} />
     </div>
   )

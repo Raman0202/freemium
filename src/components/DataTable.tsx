@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react'
-import { filterRows, type Filter, type Picks } from '../lib/filters.ts'
+import { columnFilters, filterRows, type Filter, type Picks } from '../lib/filters.ts'
 import { usePhone, useSize } from '../lib/hooks.ts'
 import { fmt, fmtSigned } from '../lib/format.ts'
 import { sortRows, type Cell, type Sort } from '../lib/sort.ts'
@@ -25,13 +25,13 @@ function CellValue({ c, v }: { c: Column<never>; v: Cell }): ReactNode {
   return text(c, v)
 }
 
-type TableProps<R> = { /** For few columns: taller rows, width shared by all columns, and no pager when every row fits. */ roomy?: boolean; rows: R[]; columns: Column<R>[]; initialSort?: Sort; onOpen?: (r: R) => void; openLabel?: string; /** On phones, a row opens at once and not from a sheet of its values. */ direct?: boolean }
+type TableProps<R> = { /** For few columns: taller rows, width shared by all columns, and no pager when every row fits. */ roomy?: boolean; /** Where there are more pages, stretch the rows so that no gap is left under the last one. */ fill?: boolean; rows: R[]; columns: Column<R>[]; initialSort?: Sort; onOpen?: (r: R) => void; openLabel?: string; /** On phones, a row opens at once and not from a sheet of its values. */ direct?: boolean }
 /** Sortable table that fits its rows to the space it is given. On phones it is a list. */
 export function DataTable<R extends object>(props: TableProps<R>) {
   return usePhone() ? <RecordList {...props} columns={props.columns as unknown as Column<never>[]} /> : <FittedTable {...props} />
 }
 
-function FittedTable<R extends object>({ rows, columns, initialSort, onOpen, openLabel, roomy }: TableProps<R>) {
+function FittedTable<R extends object>({ rows, columns, initialSort, onOpen, openLabel, roomy, fill }: TableProps<R>) {
   const cols = columns as unknown as Column<never>[]
   const [ref, width, height] = useSize<HTMLDivElement>()
   const [sort, setSort] = useState(initialSort)
@@ -71,7 +71,7 @@ function FittedTable<R extends object>({ rows, columns, initialSort, onOpen, ope
             </tr></thead>
             <tbody>
               {shown.map((r, i) => (
-                <tr key={at * fit + i} className={open && 'clickable'} onClick={open && (() => open(r))}>
+                <tr key={at * fit + i} style={fill && pages > 1 ? { height: Math.floor((height - HEAD) / fit) } : undefined} className={open && 'clickable'} onClick={open && (() => open(r))}>
                   {cols.map((c) => <td key={c.key} className={c.kind ?? 'text'} title={c.kind === undefined ? text(c, r[c.key]) : undefined}>{c.bar && r[c.key] != null ? <Meter from={c.bar.span && (c.bar.span(r as never)[0] / c.bar.max) * 100} pct={((c.bar.span?.(r as never)[1] ?? (r[c.key] as number)) / c.bar.max) * 100} color={c.bar.color?.(r as never)} mark={c.bar.mark && (c.bar.mark(r as never) / c.bar.max) * 100}>{text(c, r[c.key])}</Meter> : c.render?.(r as never) ?? <CellValue c={c} v={r[c.key]} />}</td>)}
                   {open && <td className="open"><button type="button" aria-label={`${openLabel}: ${r[first.key]}`} onClick={(e) => { e.stopPropagation(); open(r) }}><ChevronRight size={14} aria-hidden /></button></td>}
                 </tr>
@@ -97,14 +97,14 @@ export function Pager({ at, fit, total, onPage, label = 'Table pages' }: { at: n
   )
 }
 
-/** Panel + table: the standard way to show a record list. It has filters, or a search field when it has none. */
+/** Panel + table: the standard way to show a record list. Without `filters` of its own it gets one for each column, and a search field. */
 export function TablePanel<R extends object>({ title, actions, search = true, filters, ...table }: Parameters<typeof DataTable<R>>[0] & { title: string; actions?: ReactNode; search?: boolean; /** Where the figures come from. Not shown while CSV download is off; its code is in git, before this change. */ source?: string; /** Filters of this table alone. */ filters?: Filter<R>[] }) {
   const [q, setQ] = useState('')
   const [picks, setPicks] = useState<Picks>({})
   const phone = usePhone()
   const { rows, columns } = table
-  const own = useMemo(() => filters?.filter((f) => phone || !f.phoneOnly) ?? [], [filters, phone])
-  const searchable = search && !own.length
+  const own = useMemo(() => filters?.filter((f) => phone || !f.phoneOnly) ?? columnFilters(columns, rows), [filters, phone, columns, rows])
+  const searchable = search && !filters
   const shown = useMemo(() => {
     const needle = searchable ? q.trim().toLowerCase() : ''
     const passed = filterRows(rows, own, picks)
@@ -112,9 +112,9 @@ export function TablePanel<R extends object>({ title, actions, search = true, fi
   }, [q, searchable, rows, columns, own, picks])
   return (
     <Panel flush className="table-panel" title={title} actions={<>
+      {searchable && <SearchField value={q} onChange={setQ} label={`Search ${title}`} />}
       {own.length > 0 && <FilterButton title={title} rows={rows} filters={own} picks={picks} onChange={setPicks} />}
       {actions}
-      {searchable && <SearchField value={q} onChange={setQ} label={`Search ${title}`} />}
     </>}>
       <DataTable {...table} rows={shown} />
     </Panel>

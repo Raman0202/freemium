@@ -1,6 +1,6 @@
 import { lazy, Suspense, useId, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ExternalLink, Leaf, Lock, Activity, Moon, TriangleAlert, Zap } from 'lucide-react'
-import { Badge, Button, Dialog, IconButton, InDialogHeader, KpiStrip, Panel, PlatformTag, Segmented, type Kpi } from '../components/index.ts'
+import { Badge, Button, C, Dialog, FilterPlace, IconButton, InDialogHeader, KpiStrip, Panel, PlatformTag, Segmented, type Kpi } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import type { PopupId } from './HomePopups.tsx'
 import type { Side } from '../data/market-details.ts'
@@ -9,9 +9,9 @@ import { auctionNotices, auctionResults, exchangeBlocks, PERIOD, type Auction } 
 import { lastChange, type DayChange } from '../lib/change.ts'
 import { avg, blockTime, fmt, REPORT_DATE, sum } from '../lib/format.ts'
 import { useAccount, useBlock, usePhone, useSize } from '../lib/hooks.ts'
-import { Card, StatGrid } from '../mobile/kit.tsx'
+import { Card, DayPlot, StatGrid } from '../mobile/kit.tsx'
 import { DAY } from './Atlas.tsx'
-import { mw, priceOf, when } from './Market.tsx'
+import { mw, priceOf } from './Market.tsx'
 import OpenAccess, { partiesOf } from './OpenAccess.tsx'
 import { DAY_MU, POWER, RE_SHARE } from './Supply.tsx'
 import { Greeting } from './Vidyut.tsx'
@@ -25,8 +25,8 @@ const SUPPLY: Kpi[] = [
   { icon: Zap, label: 'Energy met', value: fmt(DAY_MU.demand), unit: 'MU', sub: REPORT_DATE },
   { icon: Activity, label: 'Peak demand', value: fmt(Math.max(...LOAD) / 1000, 1), unit: 'GW', sub: peakAt(LOAD) },
   { icon: Moon, label: 'Evening peak', value: fmt(Math.max(...EVENING) / 1000, 1), unit: 'GW', sub: peakAt(EVENING, 72) },
-  { icon: Leaf, label: 'Renewable share', value: fmt(RE_SHARE, 1), unit: '%', sub: 'of generation' },
-  { icon: TriangleAlert, label: 'Peak shortage', value: fmt(sum(d.demandStates.map((s) => s.shortage))), unit: 'MW', sub: 'sum of states' },
+  { icon: Leaf, label: 'Renewable share', value: fmt(RE_SHARE, 1), unit: '%' },
+  { icon: TriangleAlert, label: 'Peak shortage', value: fmt(sum(d.demandStates.map((s) => s.shortage))), unit: 'MW' },
 ]
 
 /* ---------- Collective: the exchange markets ---------- */
@@ -88,12 +88,30 @@ function PriceCurve({ market }: { market: Product }) {
     </div>
   )
 }
+const MarketToggle = (props: { value: Product; onChange: (p: Product) => void }) => <Segmented label="Market" {...props} options={PRODUCTS.map((x) => ({ value: x, label: x }))} />
 /** The page's lead: the exchange price, its volume, and the shape of the day. */
 function Exchange({ market, onMarket, onOpen }: { market: Product; onMarket: (p: Product) => void; onOpen: () => void }) {
   const price = WEEKS[market].map((x) => x.price), volume = WEEKS[market].map((x) => x.volume), p = lastChange(price)!, v = lastChange(volume)!
+  const phone = usePhone(), pick = <MarketToggle value={market} onChange={onMarket} />
+  if (phone) {
+    const { title, line, before, band } = curveOf(market)
+    return (
+      <Card title="Power Exchange" onOpen={onOpen}>
+        {pick}
+        <dl className="px-tiles">
+          <div><dt>Clearing price (MCP), {dayName(DATES.at(-1)!)}</dt><dd><b>₹{fmt(p.to)}</b> /MWh</dd><dd><By change={p} /> vs {dayName(DATES.at(-2)!)}</dd></div>
+          <div><dt>Cleared volume</dt><dd><b>{fmt(v.to, 1)}</b> MU</dd><dd><By change={v} /> vs {dayName(DATES.at(-2)!)}</dd></div>
+          <div><dt>7-day average</dt><dd><b>₹{fmt(p.average)}</b> /MWh</dd></div>
+        </dl>
+        <h3 className="m-sub">{title}</h3>
+        <DayPlot key={market} label={title} unit="₹/MWh" ticks={[0, 2500, 5000, 7500, CAP_PRICE]} height={230}
+          traces={[...(before ? [{ name: 'Previous day', color: C[4], values: before, dashed: true }] : []), { name: before ? 'Forecast' : 'Average', color: C[1], values: line, band, bandName: 'Range' }]} />
+      </Card>
+    )
+  }
   return (
     <section className="px" aria-label="Power exchange">
-      <header><h2>Power Exchange</h2><Segmented label="Market" value={market} onChange={onMarket} options={PRODUCTS.map((x) => ({ value: x, label: x }))} /><IconButton label="Open Power Exchange" icon={ExternalLink} aria-haspopup="dialog" onClick={onOpen} /></header>
+      <header><h2>Power Exchange</h2>{pick}<IconButton label="Open Power Exchange" icon={ExternalLink} aria-haspopup="dialog" onClick={onOpen} /></header>
       <div className="px-body">
         <dl>
           <div className="px-lead"><dt>Clearing price (MCP), {dayName(DATES.at(-1)!)}</dt><dd><b>₹{fmt(p.to)}</b>/MWh</dd><dd><By change={p} /> vs {dayName(DATES.at(-2)!)}</dd></div>
@@ -133,7 +151,7 @@ function Bilateral() {
   return (
     <div className="home-stack">
       <Tam />
-      <div className="home-row"><p>Reverse auctions<small>{when(rows[0].date).split(',')[0]}</small></p><Segmented label="Reverse auctions" value={show} onChange={setShow} options={[{ value: 'result', label: 'Result' }, { value: 'notice', label: 'Notice' }]} /></div>
+      <div className="home-row"><p>Reverse auctions</p><Segmented label="Reverse auctions" value={show} onChange={setShow} options={[{ value: 'result', label: 'Result' }, { value: 'notice', label: 'Notice' }]} /></div>
       <ul className="home-auctions">{rows.slice(0, 4).map((a) => <AuctionRow key={a.platform + a.no} a={a} />)}</ul>
     </div>
   )
@@ -143,7 +161,7 @@ function Bilateral() {
 const LARGEST = d.reservoirs.toSorted((a, b) => b.live - a.live).slice(0, 5), LIVE = sum(d.reservoirs.map((r) => r.live)), CAP = sum(d.reservoirs.map((r) => r.cap))
 const Hydro = () => (
   <div className="home-stack">
-    <p className="water"><b>{fmt((LIVE / CAP) * 100)}%</b><span>{fmt(LIVE, 1)} of {fmt(CAP, 1)} BCM stored<small>{d.reservoirs.filter((r) => r.departure < 0).length} of {d.reservoirs.length} below normal</small></span></p>
+    <p className="water"><b>{fmt((LIVE / CAP) * 100)}%</b><span>{fmt(LIVE, 1)} of {fmt(CAP, 1)} BCM</span></p>
     <ul className="h-tanks">{LARGEST.map((r) => <li key={r.reservoir} title={`${r.reservoir}, ${r.state}: ${fmt(r.pct)}% full, normal ${fmt(r.normal)}%`}><b>{fmt(r.pct)}%</b><div aria-hidden><i style={{ height: `${r.pct}%` }} /><em style={{ bottom: `${r.normal}%` }} /></div><span>{r.reservoir}</span></li>)}</ul>
   </div>
 )
@@ -155,25 +173,26 @@ export default function Home() {
   const [side, setSide] = useState<Side>('buyer')
   const [popup, setPopup] = useState<PopupId | null>(null)
   const cards: { id: PopupId; title: string; to: string; node: ReactNode }[] = [
-    { id: 'gna', title: 'GNA / T-GNA', to: '#/market/summary', node: <OpenAccess /> },
+    { id: 'gna', title: 'Top Buyer-Seller', to: '#/market/summary', node: <OpenAccess /> },
     { id: 'sides', title: `Largest on ${market}`, to: '#/market/buyers', node: <Sides market={market} /> },
     { id: 'drivers', title: 'Change Drivers', to: side === 'buyer' ? '#/market/buyers' : '#/market/sellers', node: <Suspense fallback={wait}><Drivers side={side} onSide={setSide} /></Suspense> },
     { id: 'bilateral', title: 'Bilateral', to: '#/market/auctions', node: <Bilateral /> },
     { id: 'hydro', title: 'Hydro Reservoirs', to: '#/atlas/reservoir', node: <Hydro /> },
   ]
   const top = <div className="home-top"><Greeting name={name} mark />{!phone && <KpiStrip items={SUPPLY} />}</div>, lead = <Exchange market={market} onMarket={setMarket} onOpen={() => setPopup('exchange')} />
-  const shown = popup === 'exchange' ? { title: `Power Exchange, ${market}`, to: '#/market/exchange' } : cards.find((c) => c.id === popup)
+  const shown = popup === 'exchange' ? { title: 'Power Exchange', to: '#/market/exchange' } : cards.find((c) => c.id === popup)
   const dialog = popup && shown && (
     <Dialog large title={shown.title} onClose={() => setPopup(null)}>
-      <InDialogHeader><Button variant="soft" icon={level === 1 ? Lock : ArrowUpRight} title={level === 1 ? 'Premium' : undefined} onClick={() => { location.replace(shown.to); setPopup(null) }}>Full View</Button></InDialogHeader>
+      <InDialogHeader>{popup === 'exchange' && <MarketToggle value={market} onChange={setMarket} />}<Button variant="soft" icon={level === 1 ? Lock : ArrowUpRight} title={level === 1 ? 'Premium' : undefined} onClick={() => { location.replace(shown.to); setPopup(null) }}>Full View</Button></InDialogHeader>
       <Suspense fallback={wait}><HomePopup id={popup} market={market} side={side} onSide={setSide} /></Suspense>
     </Dialog>
   )
-  if (phone) return <>{top}{lead}{cards.map((c) => <Card key={c.id} title={c.title} onOpen={() => setPopup(c.id)}>{c.node}</Card>)}<Card title="Power Supply Position" onOpen={go('#/atlas')}><StatGrid items={SUPPLY} /></Card>{dialog}</>
+  // On a phone the largest buyers and sellers follow the exchange card, whose market they share.
+  if (phone) return <>{top}{lead}{cards.toSorted((a, b) => +(b.id === 'sides') - +(a.id === 'sides')).map((c) => <Card key={c.id} title={c.title} onOpen={() => setPopup(c.id)}><FilterPlace value={null}>{c.node}</FilterPlace></Card>)}<Card title="Power Supply Position" onOpen={go('#/atlas')}><StatGrid items={SUPPLY} /></Card>{dialog}</>
   return <>
     <div className="home">
       {top}
-      <div className="home-grid">{lead}{cards.map((c) => <Panel key={c.id} className={`h-${c.id}`} title={c.title} actions={<IconButton label={`Open ${c.title}`} icon={ExternalLink} aria-haspopup="dialog" onClick={() => setPopup(c.id)} />}>{c.node}</Panel>)}</div>
+      <div className="home-grid">{lead}{cards.map((c) => <Panel key={c.id} className={`h-${c.id}`} title={c.title} actions={<IconButton label={`Open ${c.title}`} icon={ExternalLink} aria-haspopup="dialog" onClick={() => setPopup(c.id)} />}><FilterPlace value={null}>{c.node}</FilterPlace></Panel>)}</div>
     </div>
     {dialog}
   </>

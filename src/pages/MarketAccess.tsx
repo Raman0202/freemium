@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { CalendarDays, ChartColumn, ChartLine } from 'lucide-react'
-import { BarList, BlockPicker, Button, C, Chart, Dialog, FilterButton, FilterTicks, IconButton, InDialogHeader, KpiStrip, PageBody, Panel, Picker, Segmented, TablePanel, type Column, type Kpi, type Pane, type Span } from '../components/index.ts'
+import { BarList, BlockPicker, Button, C, Chart, Dialog, FilterButton, FilterTicks, IconButton, InBarEnd, InDialogHeader, KpiStrip, PageBody, Panel, Picker, Segmented, TablePanel, type Column, type Kpi, type Pane, type Span } from '../components/index.ts'
 import { REGION_NAME, type Region } from '../data/index.ts'
 import * as o from '../data/open-access.ts'
 import { spanHours, spanOf, allBut, type Mode } from '../lib/blocks.ts'
@@ -63,7 +63,7 @@ function useAccess(own: Filter<o.Run>[]) {
   const filters = [...o.COMMON, ...own], only = (['seller', 'buyer'] as const).filter((s) => own.some((f) => f.side === s)), rows = only.length === 1 ? lists[only[0]].rows : runs
   const change = (v: Picks) => set({ picks: { ...v, date: kept.picks.date } }) // "Clear all" is for the filters, not for the date
   const buttons = <><FilterButton title="this page" rows={rows} filters={filters} picks={picks} onChange={change} />{date}{time}</>
-  const bar = phone ? <div className="oa-pick">{buttons}</div> : <InDialogHeader><div className="pages-when">{buttons}</div></InDialogHeader>
+  const bar = phone ? <div className="oa-pick">{buttons}</div> : <InBarEnd><div className="pages-when">{buttons}</div></InBarEnd>
   const wait = failed ? <p className="empty" role="alert">The schedules could not be loaded. <Button onClick={retry}>Try again</Button></p> : !got ? <p className="empty">Loading…</p> : null
   const notes = [picks.date?.includes(o.PROVISIONAL) || !picks.date?.length ? `${day(o.PROVISIONAL)} is a part day, so its figures will still change.` : '', (got?.days ?? 1) > 1 ? 'MW figures are for the average day of the dates picked.' : ''].filter(Boolean).join(' ')
   return { bar, wait, busy: busy && !!got, blocks, days: got?.days ?? 1, dateText, notes, runs: { seller: lists.seller.runs, buyer: lists.buyer.runs } }
@@ -85,7 +85,7 @@ const maxOf = (load: number[], days: number) => Math.max(...load) / days
 /* ---------- Charts: only in popups ---------- */
 /** MW in each block, one line for each `load`. */
 const BlockChart = ({ label, lines, blocks }: { label: string; lines: { name: string; mw: number[] }[]; blocks: number[] | null }) => (
-  <Chart label={label} unit="MW" x="block" continuous marks={blocks} data={Array.from({ length: 96 }, (_, b) => ({ block: b + 1, title: `Block ${b + 1}, ${spanHours(b, b)}`, ...Object.fromEntries(lines.map((l, i) => [`l${i}`, l.mw[b]])) }))}
+  <Chart label={label} unit="MW" x="block" marks={blocks} data={Array.from({ length: 96 }, (_, b) => ({ block: b + 1, title: `Block ${b + 1}, ${spanHours(b, b)}`, ...Object.fromEntries(lines.map((l, i) => [`l${i}`, l.mw[b]])) }))}
     series={lines.map((l, i) => ({ key: `l${i}`, name: l.name, color: C[i], type: lines.length > 1 ? 'line' as const : 'soft' as const }))} />
 )
 type ChartId = 'seller' | 'buyer' | 'regions' | 'india'
@@ -113,14 +113,16 @@ function Party({ side, name, a, total, onClose }: { side: Side; name: string; a:
     { label: `${WORD[side].done}, ${a.dateText}`, value: fmt(t.energy, small(t.energy)), unit: 'MU', sub: `${fmt(share(t.energy, total), 1)}% of all ${WORD[side].many}` }, ...(a.blocks ? [{ label: 'In the blocks picked', value: fmt(o.energyOf(t.load, a.blocks), 2), unit: 'MU' }] : []),
     peakKpi(t, side), { label: 'Through exchanges', value: fmt(share(t.exchange, t.energy), 1), unit: '%', sub: `${fmt(t.exchange, small(t.exchange))} MU` }, { label: 'State', value: first?.[`${side}State`] ?? '—', sub: first && (REGION_NAME[first[`${side}Region`] as Region] ?? first[`${side}Region`]) },
   ]
+  const cards = (
+    <>
+      <Panel className="wide" title={a.days > 1 ? 'MW in each block, average day' : 'MW in each block'}><BlockChart label={`${name}, MW in each block`} lines={[{ name: WORD[side].done, mw: t.mw }]} blocks={a.blocks} /></Panel>
+      {dates.length > 1 && <Panel className="wide" title="Energy each day"><Chart label="Energy each day" unit="MU" digits={2} x="day" data={dates.map((g) => ({ day: day(g.key, false), energy: g.energy }))} series={[{ key: 'energy', name: WORD[side].done, color: C[1], type: 'bar' }]} /></Panel>}
+      {bars('Trader / Exchange', (r) => r.trader)}{bars(WORD[side].end, (r) => r[other])}{bars('Power type', (r) => r.type, (k) => o.TYPES[k].color)}{bars('Market', (r) => r.market)}
+    </>
+  )
   return (
     <Dialog side title={name} kind={WORD[side].one} onClose={onClose}>
-      {phone ? <StatGrid items={kpis} /> : <KpiStrip items={kpis} twoRows />}
-      <div className="detail"><div className="detail-cards">
-        <Panel className="wide" title={a.days > 1 ? 'MW in each block, average day' : 'MW in each block'}><BlockChart label={`${name}, MW in each block`} lines={[{ name: WORD[side].done, mw: t.mw }]} blocks={a.blocks} /></Panel>
-        {dates.length > 1 && <Panel className="wide" title="Energy each day"><Chart label="Energy each day" unit="MU" digits={2} x="day" data={dates.map((g) => ({ day: day(g.key, false), energy: g.energy }))} series={[{ key: 'energy', name: WORD[side].done, color: C[1], type: 'bar' }]} /></Panel>}
-        {bars('Trader / Exchange', (r) => r.trader)}{bars(WORD[side].end, (r) => r[other])}{bars('Power type', (r) => r.type, (k) => o.TYPES[k].color)}{bars('Market', (r) => r.market)}
-      </div></div>
+      {phone ? <div className="m-stack"><StatGrid items={kpis} />{cards}</div> : <><KpiStrip items={kpis} twoRows /><div className="detail"><div className="detail-cards">{cards}</div></div></>}
     </Dialog>
   )
 }
@@ -173,7 +175,7 @@ export function AccessSummary() {
         <PageBody filters={phone && a.bar} kpis={[
           { label: 'Total sold', value: fmt(s.energy, 1), unit: 'MU', sub: inBlocks(s, a.blocks) ?? split(s) }, { label: 'Total bought', value: fmt(b.energy, 1), unit: 'MU', sub: inBlocks(b, a.blocks) ?? split(b) },
           { label: 'Active sellers', value: fmt(s.names.length), sub: `of ${fmt(o.COUNT.seller)}` }, { label: 'Active buyers', value: fmt(b.names.length), sub: `of ${fmt(o.COUNT.buyer)}` }, peakKpi(s, 'seller'),
-          { label: 'Top 5 seller share', value: fmt(share(s.top5, s.energy), 1), unit: '%' }, { label: 'Exchange share', value: fmt(share(s.exchange, s.energy), 1), unit: '%', sub: 'of volume sold' },
+          { label: 'Top 5 seller share', value: fmt(share(s.top5, s.energy), 1), unit: '%' }, { label: 'Exchange share', value: fmt(share(s.exchange, s.energy), 1), unit: '%' },
         ]} kpiRows={2} panes={phone ? panes : [{ id: 'all', label: 'Summary', node: <div className="oa-grid">{panes.map((p) => <div key={p.id} className="oa-cell">{p.node}</div>)}</div> }]} />
         {a.notes && <p className="oa-note">{a.notes}</p>}
       </div>
@@ -201,11 +203,13 @@ export function AccessParties({ side }: { side: Side }) {
   const { one: word, many, done } = WORD[side]
   if (a.wait) return <>{phone ? <div className="filters">{a.bar}</div> : a.bar}{a.wait}</>
   const type: Column<Row> = { key: 'type', label: 'Power type', kind: 'mono', render: (r) => <TypeTag id={r.type} /> }, volume: Column<Row> = { key: 'energy', label: 'Volume', unit: 'MU', kind: 'num', digits: 2 }
+  const region: Column<Row> = { key: 'region', label: 'Region', kind: 'mono', render: (r) => <RegionTag id={r.region} /> }, state: Column<Row> = { key: 'state', label: 'State' }, trader: Column<Row> = { key: 'trader', label: 'Trader / Exchange' }
   const columns: Column<Row>[] = wide ? [
     { key: 'name', label: word }, { key: 'trader', label: 'Trader / Exchange' }, type, volume,
     ...Array.from({ length: 96 }, (_, b): Column<Row> => ({ key: `b${b}`, label: blockTime(b), unit: 'MW', kind: 'num' })).filter((_, b) => !a.blocks || a.blocks.includes(b)),
   ] : [
-    { key: 'name', label: word }, { key: 'region', label: 'Region', kind: 'mono', render: (r) => <RegionTag id={r.region} /> }, ...(roomy || phone ? [{ key: 'state' as const, label: 'State' }] : []), { key: 'trader', label: 'Trader / Exchange' }, type,
+    // A phone prints the first two under the name: what tells the rows of one party apart.
+    { key: 'name', label: word }, ...(phone ? [trader, type, region, state] : [region, ...(roomy ? [state] : []), trader, type]),
     { ...volume, bar: { max: Math.max(...rows.map((r) => r.energy)), color: (r) => o.TYPES[r.type].color } }, ...(a.blocks ? [{ key: 'inside' as const, label: 'In the blocks', unit: 'MU', kind: 'num' as const, digits: 2 }] : []),
     { key: 'share', label: 'Share', unit: '%', kind: 'num', digits: 1 }, { key: 'peak', label: 'Peak', unit: 'MW', kind: 'num' },
   ]
@@ -217,7 +221,7 @@ export function AccessParties({ side }: { side: Side }) {
           { label: `Active ${many}`, value: fmt(t.names.length), sub: `of ${fmt(o.COUNT[side])}` }, { label: `Total ${done.toLowerCase()}`, value: fmt(t.energy, 1), unit: 'MU', sub: inBlocks(t, a.blocks) ?? split(t) }, peakKpi(t, side),
           { label: 'Top 5 share', value: fmt(share(t.top5, t.energy), 1), unit: '%' }, { label: 'Exchange share', value: fmt(share(t.exchange, t.energy), 1), unit: '%' },
         ]} panes={[{ id: 'table', label: `${word}s`, node: (
-          <TablePanel key={show} title={`All ${many}`} search={false} rows={rows} columns={columns} onOpen={(r) => setOne(r.name)} direct openLabel={`Open ${word.toLowerCase()}`}
+          <TablePanel key={show} title={`All ${many}`} search={false} rows={rows} columns={columns} initialSort={phone ? { key: 'energy', dir: -1 } : undefined} onOpen={(r) => setOne(r.name)} direct openLabel={`Open ${word.toLowerCase()}`}
             actions={!phone && <Segmented label="Columns" value={show} onChange={setShow} options={[{ value: 'volume', label: 'Volume' }, { value: 'blocks', label: '96 blocks' }]} />} />
         ) }]} />
         {a.notes && <p className="oa-note">{a.notes}</p>}

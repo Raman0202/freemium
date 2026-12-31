@@ -4,12 +4,14 @@ import { useCompact, usePhone } from '../lib/hooks.ts'
 import { PhoneBody } from '../mobile/kit.tsx'
 import { KpiStrip, Segmented, type Kpi } from './controls.tsx'
 import { DialogTools } from './Dialog.tsx'
+import { FilterPlace } from './Filters.tsx'
 
 export function Panel({ title, unit, note, actions, children, flush, className = '' }: { title: string; /** Unit of every figure in the panel, after the title. */ unit?: string; /** Main finding, beside the title. */ note?: string; actions?: ReactNode; children: ReactNode; flush?: boolean; className?: string }) {
+  const [place, setPlace] = useState<HTMLElement | null>(null) // the charts inside put their filters here
   return (
     <section className={`panel ${className}`} aria-label={title}>
-      <header><h2>{title}{unit && <small>({unit})</small>}</h2>{note && <p className="panel-note">{note}</p>}{actions && <div className="panel-actions">{actions}</div>}</header>
-      <div className={flush ? 'panel-body flush' : 'panel-body'}>{children}</div>
+      <header><h2>{title}{unit && <small>({unit})</small>}</h2>{note && <p className="panel-note">{note}</p>}<div ref={setPlace} className="panel-actions">{actions}</div></header>
+      <div className={flush ? 'panel-body flush' : 'panel-body'}><FilterPlace value={place}>{children}</FilterPlace></div>
     </section>
   )
 }

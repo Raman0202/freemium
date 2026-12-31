@@ -34,3 +34,27 @@ export function optionsOf<R>(rows: R[], filters: Filter<R>[], picks: Picks, f: F
   return [...counts].map(([value, count]) => ({ value, count, label: nameOf(f, value) }))
     .sort((a, b) => (!f.range && f.inOrder ? a.value.localeCompare(b.value) : b.count - a.count || a.label.localeCompare(b.label)))
 }
+
+const DATE = /^\d{4}-\d{2}-\d{2}/
+const dateName = (v: string) => new Date(v.slice(0, 10)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) + v.slice(10).replace('T', ' ')
+/** One filter for each column that has values, for a table without filters of its own: ticks for words, a range for numbers. */
+export function columnFilters<R extends object>(columns: { key: keyof R & string; label: string; unit?: string; kind?: string }[], rows: R[]): Filter<R>[] {
+  if (rows.length < 2) return []
+  return columns.flatMap(({ key, label, unit, kind }): Filter<R>[] => {
+    const cell = (r: R) => (r as Record<string, unknown>)[key], first = rows.map(cell).find((v) => v != null && v !== '')
+    if (first === undefined || !label) return []
+    if (kind === 'num' || kind === 'signed') return [{ id: key, label: label === '#' ? 'Rank' : label, unit: unit ?? '', range: (r) => { const v = cell(r); return typeof v === 'number' ? v : null } }]
+    return [{ id: key, label, inOrder: kind === 'mono', name: DATE.test(String(first)) ? dateName : undefined, of: (r) => { const v = cell(r); return v == null || v === '' ? null : String(v) } }]
+  })
+}
+
+/** One figure of a chart: its place on the x axis, and its series. */
+export type Point = { at: number; series: number }
+/** The filters of a chart: its blocks of the day or the names along its x axis, and its series. */
+export function chartFilters(series: string[], places: string[], blocks: boolean, axis: string): Filter<Point>[] {
+  const pad = (n: number) => String(n).padStart(4, '0')
+  return [
+    ...(places.length < 2 ? [] : blocks ? [{ id: 'x', label: 'Time block', unit: 'block', range: (p: Point) => p.at + 1 }] : [{ id: 'x', label: axis, inOrder: true, of: (p: Point) => pad(p.at), name: (v: string) => places[+v] }]),
+    ...(series.length < 2 ? [] : [{ id: 'series', label: 'Series', inOrder: true, of: (p: Point) => pad(p.series), name: (v: string) => series[+v] }]),
+  ]
+}

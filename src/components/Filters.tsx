@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from 'react'
+import { createContext, useContext, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { SlidersHorizontal } from 'lucide-react'
 import { filterRows, inUse, optionsOf, type Filter, type Picks } from '../lib/filters.ts'
 import { fmt } from '../lib/format.ts'
@@ -6,7 +7,22 @@ import { usePhone } from '../lib/hooks.ts'
 import { Button, SearchField } from './controls.tsx'
 import { Dialog } from './Dialog.tsx'
 
-type Props<R> = { rows: R[]; filters: Filter<R>[]; picks: Picks; onChange: (p: Picks) => void }
+type Props<R> = { rows: R[]; filters: Filter<R>[]; picks: Picks; onChange: (p: Picks) => void; /** What the rows are, where it is not a table. */ noun?: string }
+
+/** Where a chart puts its Filters button: the header of its panel. Undefined is on the chart itself, and null is nowhere. */
+export const FilterPlace = createContext<HTMLElement | null | undefined>(undefined)
+/** The Filters button of a chart. */
+export function ChartFilter<R>(props: Props<R> & { title: string }) {
+  const place = useContext(FilterPlace)
+  if (!props.filters.length || place === null) return null
+  return place ? createPortal(<FilterButton {...props} />, place) : <div className="chart-filter"><FilterButton {...props} /></div>
+}
+
+/** The rows that the filters leave, and the Filters button, for a table or chart that draws itself. */
+export function useFilter<R>(title: string, rows: R[], filters: Filter<R>[], noun?: string) {
+  const [picks, setPicks] = useState<Picks>({})
+  return [filterRows(rows, filters, picks), <ChartFilter key="filter" title={title} noun={noun} rows={rows} filters={filters} picks={picks} onChange={setPicks} />] as const
+}
 
 const SEARCH_FROM = 10 // more options than this get a search field
 const WIDTH = 300, WIDE = 480 // px, of the popover with one filter and with a list of them
@@ -40,14 +56,14 @@ export function FilterButton<R>({ title, ...props }: Props<R> & { title: string 
   )
 }
 
-function Choices<R>({ rows, filters, picks, onChange, onDone }: Props<R> & { onDone: () => void }) {
+function Choices<R>({ rows, filters, picks, onChange, noun = 'row', onDone }: Props<R> & { onDone: () => void }) {
   const [at, setAt] = useState(filters[0].id)
   const f = filters.find((x) => x.id === at) ?? filters[0]
   const set = (v: string[]) => onChange({ ...picks, [f.id]: v })
   const left = filterRows(rows, filters, picks).length
   return (
     <div className="filter-list">
-      <header><b>{filters.length > 1 ? 'Filters' : f.label}</b><span aria-live="polite">{left === rows.length ? '' : `${fmt(left)} of `}{fmt(rows.length)} {rows.length === 1 ? 'row' : 'rows'}</span></header>
+      <header><b>{filters.length > 1 ? 'Filters' : f.label}</b><span aria-live="polite">{left === rows.length ? '' : `${fmt(left)} of `}{fmt(rows.length)} {noun}{rows.length === 1 ? '' : 's'}</span></header>
       <div className={filters.length > 1 ? 'filter-body many' : 'filter-body'}>
         {filters.length > 1 && <div className="filter-names" role="group" aria-label="Filter by">{filters.map((x) => (
           <button key={x.id} type="button" aria-pressed={x === f} onClick={() => setAt(x.id)}><span>{x.label}</span>{inUse(x, picks) && <em>{x.range ? 1 : picks[x.id].length}</em>}</button>

@@ -22,10 +22,10 @@ export function AccountPanel({ onGo, section }: Go) {
       <header><i className="avatar" aria-hidden>{initialsOf(account.name)}</i><div><b title={account.name}>{account.name}</b><span title={account.email}>{account.email}</span></div></header>
       <section className={premium ? 'plan premium' : 'plan'} aria-label="Plan">
         <i aria-hidden>{premium ? <Crown size={17} /> : <UserRound size={17} />}</i>
-        <div><b>{premium ? 'Premium' : 'Basic'}</b><span>{premium ? 'Every full view is open' : 'Every market page is open'}</span></div>
+        <div><b>{premium ? 'Premium' : 'Basic'}</b></div>
         {!premium && <Button variant="primary" icon={LockOpen} onClick={() => onGo(`#/unlock/${section}`)}>Unlock Premium</Button>}
       </section>
-      <a href={`mailto:${SALES}`}><Mail size={16} aria-hidden /><span>Contact sales<small>For enterprise products</small></span><ChevronRight size={15} aria-hidden /></a>
+      <a href={`mailto:${SALES}`}><Mail size={16} aria-hidden /><span>Contact sales</span><ChevronRight size={15} aria-hidden /></a>
       <button type="button" className="out" onClick={() => { onGo('#/atlas'); save(null) }}><LogOut size={16} aria-hidden />Log out</button>
     </div>
   )

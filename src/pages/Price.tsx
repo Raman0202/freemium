@@ -1,10 +1,8 @@
 import { useState, type CSSProperties } from 'react'
 import { ArrowLeftRight, CalendarClock, Map as MapIcon, Zap, type LucideIcon } from 'lucide-react'
-import { C, Chart, InDialogHeader, Overview, PageBody, PageMenu, Segmented, TablePanel } from '../components/index.ts'
+import { C, Chart, FilterPlace, Overview, PageBody, Panel, Segmented, TablePanel, ViewToggle, type TableOrChart } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { avg, blockTime, fmt, fmtSigned } from '../lib/format.ts'
-import { useFullPage } from '../lib/hooks.ts'
-import { SECTIONS } from '../nav.ts'
 
 type Row = (typeof d.prices)['DAM'][number]
 export const MARKET_COLOR: Record<d.Market, string> = { DAM: C[1], RTM: C[2] }
@@ -13,14 +11,20 @@ const tint = (color: string) => ({ '--c': color }) as CSSProperties
 
 /** Places the day's 96 rows on the block axis. */
 const onBlocks = <R extends object>(rows: R[]) => rows.map((r, i) => ({ ...r, block: i + 1, title: `Block ${i + 1}, ${blockTime(i)}–${blockTime(i + 1)}` }))
-export const PriceChart = ({ market, rows }: { market: d.Market; rows: Row[] }) => (
-  <Chart label={`${market} price forecast`} xName="Time block (15 min each)" yName="Price" data={onBlocks(rows).map((r) => ({ ...r, band: [r.low, r.high] }))} x="block" unit="₹/kWh" digits={2} domain={[0, d.PRICE_CAP]} ticks={[0, 2, 4, 6, 8, 10]} refY={{ y: d.PRICE_CAP, label: 'Price cap ₹10' }}
+export const PriceChart = ({ market, rows, hourly }: { market: d.Market; rows: Omit<Row, 'block'>[]; /** `rows` are the 24 hours, not the 96 blocks. */ hourly?: boolean }) => (
+  <Chart label={`${market} price forecast`} xName={hourly ? 'Time of day' : 'Time block (15 min each)'} yName="Price" data={(hourly ? rows.map((r, i) => ({ ...r, title: `${blockTime(i * 4)}–${blockTime(i * 4 + 4)}` })) : onBlocks(rows)).map((r) => ({ ...r, band: [r.low, r.high] }))} x={hourly ? 'time' : 'block'} unit="₹/kWh" digits={2} domain={[0, d.PRICE_CAP]} ticks={[0, 2, 4, 6, 8, 10]} refY={{ y: d.PRICE_CAP, label: 'Price cap ₹10' }}
     series={[{ key: 'band', name: 'Forecast range', color: MARKET_COLOR[market], type: 'band' }, { key: 'forecast', name: 'Forecast', color: MARKET_COLOR[market] }, { key: 'previous', name: 'Previous day MCP', color: C[0], dashed: true }]} />
 )
 
-const MarketSection = ({ market }: { market: d.Market }) => (
-  <section style={tint(MARKET_COLOR[market])}><h3>{MARKET_NAME[market]}</h3><PriceChart market={market} rows={d.prices[market]} /></section>
-)
+function MarketSection({ market }: { market: d.Market }) {
+  const [place, setPlace] = useState<HTMLElement | null>(null) // two charts in one panel, so each has its filters by its own name
+  return (
+    <section style={tint(MARKET_COLOR[market])}>
+      <header><h3>{MARKET_NAME[market]}</h3><div ref={setPlace} /></header>
+      <FilterPlace value={place}><PriceChart market={market} rows={d.prices[market]} /></FilterPlace>
+    </section>
+  )
+}
 
 /** DAM and RTM prices, and what is worked out from them. */
 export function CapabilityFlow() {
@@ -47,11 +51,12 @@ export function CapabilityFlow() {
   )
 }
 
-/** Full view of one market, with a toggle for the other. `open` is the linked id: dam or rtm. */
-export function Forecast({ open }: { open: string }) {
-  const page = useFullPage() // there the menu row switches between the two
-  const [market, setMarket] = useState<d.Market>(open === 'rtm' ? 'RTM' : 'DAM')
+/** Kept between DAM and RTM, which are pages of their own. */
+let lastView: TableOrChart = 'table'
+/** Forecast of one market, block by block: a table or a chart. */
+export function Forecast({ market }: { market: d.Market }) {
   const [res, setRes] = useState<'15' | '60'>('15')
+  const [view, setView] = useState(lastView), pick = (v: TableOrChart) => { lastView = v; setView(v) }
   const blocks = d.prices[market]
   const size = res === '15' ? 1 : 4 // blocks per row
   const rows = (size === 1 ? blocks : d.hourly(blocks)).map((r, i) => ({
@@ -60,14 +65,15 @@ export function Forecast({ open }: { open: string }) {
   const f = rows.map((r) => r.forecast)
   const max = rows[f.indexOf(Math.max(...f))], min = rows[f.indexOf(Math.min(...f))]
   const mean = avg(f), change = mean - avg(rows.map((r) => r.previous))
+  const title = `${market} ${res === '15' ? 'block-wise' : 'hourly'} forecast`
   const color = MARKET_COLOR[market], soft = `color-mix(in srgb, ${color} 45%, #fff)`
   return (
     <>
-    {!page && <InDialogHeader><Segmented label="Market" value={market} onChange={setMarket} options={[{ value: 'DAM', label: 'DAM' }, { value: 'RTM', label: 'RTM' }]} /></InDialogHeader>}
     <PageBody
       filtersBelow
       filters={<>
-        <ul className="legend range-key"><li><i style={{ color: soft }} />Forecast range</li><li><i className="mark" />Forecast</li></ul>
+        <ul className="legend range-key" style={{ visibility: view === 'chart' ? 'hidden' : undefined }}><li><i style={{ color: soft }} />Forecast range</li><li><i className="mark" />Forecast</li></ul>
+        <ViewToggle value={view} onChange={pick} />
         <Segmented label="Resolution" value={res} onChange={setRes} options={[{ value: '15', label: '15 min' }, { value: '60', label: 'Hourly' }]} />
       </>}
       kpis={[
@@ -77,8 +83,8 @@ export function Forecast({ open }: { open: string }) {
         { label: 'Evening peak (18:00–22:00)', value: fmt(avg(blocks.slice(72, 88).map((r) => r.forecast)), 2), unit: '₹/kWh' },
       ]}
       panes={[
-        { id: 'blocks', label: 'Blocks', node: (
-          <div className="price-table"><TablePanel key={market + res} roomy title={`${market} ${res === '15' ? 'block-wise' : 'hourly'} forecast`} search={false} rows={rows} columns={[
+        { id: 'blocks', label: 'Blocks', node: view === 'chart' ? <Panel title={title}><PriceChart key={res} market={market} rows={rows} hourly={size === 4} /></Panel> : (
+          <div className="price-table"><TablePanel key={market + res} roomy title={title} search={false} rows={rows} columns={[
             { key: 'slot', label: 'Time block' }, { key: 'hours', label: 'Time (IST)' },
             { key: 'forecast', label: 'Forecast', unit: '₹/kWh', kind: 'num', digits: 2, bar: { max: d.PRICE_CAP, span: (r) => [r.low, r.high], mark: (r) => r.forecast, color: () => soft } }, { key: 'low', label: 'Low', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'high', label: 'High', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'previous', label: 'Previous day MCP', unit: '₹/kWh', kind: 'num', digits: 2 }, { key: 'change', label: 'Change vs previous day', unit: '₹/kWh', kind: 'signed', digits: 2 },
           ]} /></div>
@@ -89,25 +95,13 @@ export function Forecast({ open }: { open: string }) {
   )
 }
 
-const VIEWS = SECTIONS.find((s) => s.id === 'price')!.views.map((v) => ({ value: v.id, label: v.label, icon: v.icon }))
-
+/** DAM and RTM side by side, with their spread, for Level 1. */
 export function PriceForecast() {
-  const [dam, rtm] = (['DAM', 'RTM'] as const).map((m) => d.prices[m].map((r) => r.forecast))
-  const at = (a: number[], v: number) => `at ${blockTime(a.indexOf(v))}`
-  const damMax = Math.max(...dam), rtmMax = Math.max(...rtm)
   return (
     <Overview
-      kpis={[
-        { label: 'Average DAM price', value: fmt(avg(dam), 2), unit: '₹/kWh' },
-        { label: 'Maximum DAM price', value: fmt(damMax, 2), unit: '₹/kWh', sub: at(dam, damMax) },
-        { label: 'Average RTM price', value: fmt(avg(rtm), 2), unit: '₹/kWh' },
-        { label: 'Maximum RTM price', value: fmt(rtmMax, 2), unit: '₹/kWh', sub: at(rtm, rtmMax) },
-        { label: 'Average spread', value: fmtSigned(avg(rtm) - avg(dam), 2), unit: '₹/kWh', sub: 'RTM minus DAM' },
-      ]}
       columns="2fr 1fr" areas={['dam other']}
-      menu={(open, setOpen) => <PageMenu value={open} onOpen={setOpen} options={VIEWS} />}
       panels={[
-        { id: 'dam', alias: ['rtm'], title: 'Price Forecast', node: <div className="markets"><MarketSection market="DAM" /><MarketSection market="RTM" /></div>, View: Forecast },
+        { id: 'dam', title: 'Price Forecast', node: <div className="markets"><MarketSection market="DAM" /><MarketSection market="RTM" /></div> },
         { id: 'other', title: 'DAM–RTM Spread and Market Splitting', node: <CapabilityFlow /> },
       ]}
     />

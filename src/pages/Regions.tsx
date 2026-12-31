@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { ChevronRight, MapPinned } from 'lucide-react'
-import { C, Chart, PageBody, Panel, Segmented, TablePanel, useWhen, type Column } from '../components/index.ts'
+import { C, Chart, PageBody, Panel, Segmented, TablePanel, useFilter, useWhen, type Column } from '../components/index.ts'
 import { boundsOf } from '../components/IndiaMap.tsx'
 import * as d from '../data/index.ts'
 import { STATE_PATHS } from '../data/india-map.ts'
@@ -59,14 +59,14 @@ const RegionCards = ({ onOpen, blocks, name }: { onOpen: (r: d.Region) => void; 
 )
 
 /** Each region's energy generated against its energy met. */
-const Balance = ({ blocks }: { blocks: number[] | null }) => { const rows = regionsIn(blocks), top = Math.max(...rows.flatMap((r) => [r.energy, r.gen])); return (
+const Balance = ({ blocks }: { blocks: number[] | null }) => { const [rows, filter] = useFilter('Demand and generation', regionsIn(blocks), [{ id: 'name', label: 'Region', of: (r) => r.name }]), top = Math.max(...rows.flatMap((r) => [r.energy, r.gen])); return <>{filter}
   <ul className="balance">{rows.map((r) => (
     <li key={r.id} style={tint(r.id)}>
       <h3>{r.name}<span title="Generation minus demand">{fmtSigned(r.gen - r.energy)} {blocks ? 'MW' : 'MU'}</span></h3>
       {([['Demand', r.energy], ['Generation', r.gen]] as const).map(([k, v]) => <p key={k} className={k === 'Demand' ? 'light' : undefined}><span>{k}</span><i aria-hidden><i style={{ width: `${(v / top) * 100}%` }} /></i><b>{fmt(v)}</b></p>)}
     </li>
   ))}</ul>
-) }
+</> }
 
 /** All India: the five regions side by side. */
 function AllRegions({ onOpen }: { onOpen: (r: RegionFilter) => void }) {
@@ -82,12 +82,12 @@ function AllRegions({ onOpen }: { onOpen: (r: RegionFilter) => void }) {
         { label: 'Energy met', value: fmt(ALL_ENERGY), unit: 'MU' },
         { label: 'Peak shortage', value: fmt(sum(ALL_SHORT.map((s) => s.shortage))), unit: 'MW', tone: ALL_SHORT.length ? 'bad' : 'good', sub: `${ALL_SHORT.length} ${ALL_SHORT.length === 1 ? 'state' : 'states'}` },
         { label: 'Generation', value: fmt(ALL_GEN), unit: 'MU' },
-        { label: 'RE share', value: fmt(sum(REGION_DAY.map((r) => (r.re * r.gen) / ALL_GEN)), 1), unit: '%', sub: 'solar, wind, hydro' },
+        { label: 'RE share', value: fmt(sum(REGION_DAY.map((r) => (r.re * r.gen) / ALL_GEN)), 1), unit: '%' },
       ]}
       top={<RegionCards onOpen={onOpen} blocks={blocks} name={name} />}
       columns="1fr 1fr"
       panes={[
-        { id: 'curve', label: 'Demand', node: <Panel title="Demand of each region through the day"><Chart label="Demand of each region in each block" data={STACK} x="block" continuous unit="MW" marks={blocks} markName={name} series={RANKED.map((r) => ({ key: r.id, name: r.name, color: REGION_COLOR[r.id], type: 'area' }))} /></Panel> },
+        { id: 'curve', label: 'Demand', node: <Panel title="Demand of each region through the day"><Chart label="Demand of each region in each block" data={STACK} x="block" unit="MW" marks={blocks} markName={name} series={RANKED.map((r) => ({ key: r.id, name: r.name, color: REGION_COLOR[r.id], type: 'area' }))} /></Panel> },
         { id: 'compare', label: 'Compare', node: show === 'regions' ? <Panel title={`Demand and generation${on}`} unit={blocks ? 'MW' : 'MU'} actions={toggle}><Balance blocks={blocks} /></Panel> : (
           <TablePanel title={`State-wise demand${on}`} actions={toggle} search={wide} rows={states} initialSort={{ key: 'peak', dir: -1 }} roomy columns={wide ? columns : columns.slice(0, 5)} />
         ) },
@@ -137,7 +137,7 @@ function OneRegion({ r: day, onOpen }: { r: RegionDay; onOpen: (r: RegionFilter)
   const facts: [label: string, value: string, unit: string, note: string, color: string, tone?: string][] = [
     ['Energy met', fmt(blocks ? (r.energy * blocks.length) / 4000 : r.energy), 'MU', `${fmt((r.energy / (blocks ? meanOf(ALL, blocks).actual : ALL_ENERGY)) * 100, 1)}% of All India`, REGION_COLOR[r.id]],
     ['Generation', fmt(r.gen), unit, `${fmtSigned(r.gen - r.energy)} vs demand`, C[1]],
-    ['Renewable', fmt(r.re, 1), '%', 'solar, wind, hydro', '#2E8B57'],
+    ['Renewable', fmt(r.re, 1), '%', '', '#2E8B57'],
     [blocks ? 'Shortage' : 'Peak shortage', fmt(r.shortage), 'MW', r.short ? `${r.short} ${r.short === 1 ? 'state' : 'states'}` : 'none', r.shortage ? '#D64545' : '#2E8B57', r.shortage ? 'bad' : 'good'],
   ]
   return (
@@ -152,7 +152,7 @@ function OneRegion({ r: day, onOpen }: { r: RegionDay; onOpen: (r: RegionFilter)
             <header><i aria-hidden><MapPinned size={18} /></i><div><h2>{r.name} Region</h2><p>{r.states.length} states and union territories</p></div></header>
             <p className="region-peak"><span>{blocks ? 'Demand met' : 'Peak demand met'}</span><b>{fmt(r.peak)}</b> MW <small>{blocks ? name : `at ${r.at}`}</small></p>
             <RegionMap r={r} on={on} setOn={setOn} />
-            <dl>{facts.map(([k, v, unit, note, color, tone]) => <div key={k} style={{ '--t': color } as CSSProperties}><dt>{k}</dt><dd className={tone}>{v} <small>{unit}</small></dd><dd className="note">{note}</dd></div>)}</dl>
+            <dl>{facts.map(([k, v, unit, note, color, tone]) => <div key={k} style={{ '--t': color } as CSSProperties}><dt>{k}</dt><dd className={tone}>{v} <small>{unit}</small></dd>{note && <dd className="note">{note}</dd>}</div>)}</dl>
           </section>
         ) },
         { id: 'day', label: 'Day and sources', node: (

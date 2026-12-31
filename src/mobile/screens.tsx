@@ -1,9 +1,9 @@
 import { useMemo, useState, type CSSProperties, type JSX } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { Badge, C, IndiaMap, Segmented } from '../components/index.ts'
+import { Badge, C, IndiaMap } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { auctionResults, clearing, licensees, PERIOD } from '../data/market.ts'
-import { avg, blockTime, fmt, fmtSigned } from '../lib/format.ts'
+import { blockTime, fmt } from '../lib/format.ts'
 import { MAP_LAYERS, SECTIONS } from '../nav.ts'
 import { CoalStock, RE_BY_SOURCE, RE_SHARE, ReservoirLevels } from '../pages/Supply.tsx'
 import { useTarget } from '../lib/target.ts'
@@ -14,15 +14,12 @@ import { Epm } from '../pages/Epm.tsx'
 import { HomeLoader } from '../pages/HomeLoader.tsx'
 import { Ies } from '../pages/Ies.tsx'
 import { AUCTION_FACTS, AuctionPlatforms, EXCHANGE_FACTS, MarketFull, METRICS, mw, PartiesPanel, priceOf, PriceCurves, TRADER_FACTS, when } from '../pages/Market.tsx'
-import { CapabilityFlow, Forecast } from '../pages/Price.tsx'
-import { BarRows, BlockLine, Brief, Card, DayChart, Hero, Split, StatGrid, useDetails, useScrub } from './kit.tsx'
+import { BarRows, BlockLine, Card, Hero, Split, StatGrid, useDetails, useScrub } from './kit.tsx'
 import { useGlide } from './motion.ts'
 import { DayRing, RingKey } from './ring.tsx'
 
 const maxAt = (v: number[]) => { const m = Math.max(...v); return { value: m, at: v.indexOf(m) } }
 const whole = (v: number) => fmt(v)
-const two = (v: number) => fmt(v, 2)
-const minAt = (v: number[]) => { const m = Math.min(...v); return { value: m, at: v.indexOf(m) } }
 
 /* ---------- All India Demand Supply ---------- */
 const LAYER_IDS = (Object.keys(LAYERS) as Layer[]).filter((l) => l !== 'demand')
@@ -55,12 +52,10 @@ function AtlasScreen() {
           <div><dt>Peak today</dt><dd>{fmt(peak.value)} <small>MW</small></dd></div>
           <div><dt>Frequency</dt><dd>{fmt(d.frequencyCurve[block], 2)} <small>Hz</small></dd></div>
         </dl>
-        <Brief section="atlas" />
       </section>
-      <Card title={mapName} unit={unit} {...(layer === 'demand' ? {} : to(layer))}>
+      <Card title={mapName} unit={unit} {...to(layer === 'demand' ? 'power' : layer)}>
         <div className="m-chips" role="group" aria-label="Map layer">{MAP_LAYERS.map((v) => <button key={v.id} type="button" aria-pressed={v.id === layer} onClick={() => setLayer(v.id as Layer)}><v.icon size={16} aria-hidden />{v.label}</button>)}</div>
         <div className="m-map"><IndiaMap values={values} name={mapName} unit={unit} digits={digits} regions={layer === 'demand' ? MAP_REGIONS : undefined} onSelect={(s) => setState(rowOf(s))} /></div>
-        <p className="m-hint">Tap a state for its demand, capacity and weather.</p>
       </Card>
       <Card title={`Generation ${when}`} {...to('power')}><Split unit="MW" parts={SOURCES.map(([k, label, , color]) => ({ label, color, value: now.generation[k] }))} /></Card>
       <Card title={`Market prices ${when}`} flush>
@@ -78,48 +73,8 @@ function AtlasScreen() {
   )
 }
 
-/* ---------- Price ---------- */
-const PRICE_DETAILS = [
-  { id: 'dam', alias: ['rtm'], title: 'Price Forecast', View: Forecast },
-  { id: 'other', title: 'What prices feed into', View: () => <CapabilityFlow />, free: true },
-]
-const SPREAD = d.spread.map((s) => s.spread), SPREAD_MAX = Math.ceil(Math.max(...SPREAD.map(Math.abs)) * 2) / 2
-
-function PriceScreen() {
-  const scrub = useScrub()
-  const [market, setMarket] = useState<d.Market>('DAM')
-  const { to, view } = useDetails(PRICE_DETAILS)
-  const rows = d.prices[market], f = rows.map((r) => r.forecast)
-  const max = maxAt(f), min = minAt(f)
-  const color = market === 'DAM' ? C[1] : C[0]
-  return (
-    <>
-      <Hero label={market === 'DAM' ? 'Day-ahead price forecast' : 'Real-time price forecast'} value={f[scrub.at]} show={two} snap={scrub.pinned} unit="₹/kWh" line={<BlockLine scrub={scrub} />}
-        tools={<Segmented label="Market" value={market} onChange={setMarket} options={[{ value: 'DAM', label: 'DAM' }, { value: 'RTM', label: 'RTM' }]} />}>
-        <DayChart label={`${market} price`} unit="₹/kWh" digits={2} ticks={[0, 2.5, 5, 7.5, d.PRICE_CAP]} scrub={scrub} extremes height={240}
-          traces={[{ name: 'Previous day', color: C[4], values: rows.map((r) => r.previous), dashed: true }, { name: 'Forecast', color, values: f, band: rows.map((r) => [r.low, r.high]) }]} />
-        <Brief section="price" />
-      </Hero>
-      <Card title="Block-wise forecast" {...to(market.toLowerCase())}>
-        <StatGrid items={[
-          { label: 'Average', value: fmt(avg(f), 2), unit: '₹/kWh', sub: `${fmtSigned(avg(f) - avg(rows.map((r) => r.previous)), 2)} vs previous day` },
-          { label: 'Evening peak', value: fmt(avg(f.slice(72, 88)), 2), unit: '₹/kWh', sub: '18:00–22:00' },
-          { label: 'Maximum', value: fmt(max.value, 2), unit: '₹/kWh', sub: `at ${blockTime(max.at)}` },
-          { label: 'Minimum', value: fmt(min.value, 2), unit: '₹/kWh', sub: `at ${blockTime(min.at)}` },
-        ]} />
-      </Card>
-      <Card title="DAM–RTM spread" unit="₹/kWh">
-        <DayChart label="RTM minus DAM price" unit="₹/kWh" digits={2} ticks={[-SPREAD_MAX, 0, SPREAD_MAX]} scrub={scrub} height={170} traces={[{ name: 'RTM minus DAM', color: C[0], below: C[1], values: SPREAD, bars: true }]} />
-        <p className="m-hint">Day average {fmtSigned(avg(SPREAD), 2)}. Above zero, RTM costs more than DAM.</p>
-      </Card>
-      <Card title="What prices feed into" {...to('other')}><p className="m-hint">Spread, bid guidance, area clearing price and market splitting.</p></Card>
-      {view}
-    </>
-  )
-}
-
 /* ---------- Market ---------- */
-const MARKET_DETAILS = SECTIONS.find((s) => s.id === 'market')!.views.map((v) => ({ id: v.id, title: 'Market Monitoring', View: MarketFull }))
+const MARKET_DETAILS = SECTIONS.find((s) => s.id === 'market')!.views.map((v) => ({ id: v.id, title: 'Market Monitoring', View: MarketFull, locks: true, free: v.id === 'exchange' }))
 
 function MarketScreen() {
   const { to, view } = useDetails(MARKET_DETAILS)
@@ -130,7 +85,6 @@ function MarketScreen() {
           const auction = tag === 'RA' || tag === 'DEEP', [main, note] = auction ? [b, `${a.value} new results`] : [a, `${b.value} ${b.unit} cleared`]
           return <button key={tag} type="button" style={{ '--c': auction ? C[4] : color } as CSSProperties} onClick={to(auction ? 'auctions' : 'exchange').onOpen}><span>{tag} <small>{auction ? 'allocated' : 'price'}</small><ChevronRight size={16} aria-hidden /></span><b>{main.value} <small>{main.unit}</small></b><small>{note}</small></button>
         })}</div>
-        <Brief section="market" />
       </Hero>
       <Card title="Power Exchange" {...to('exchange')}><div className="m-flow"><PriceCurves /></div><StatGrid items={EXCHANGE_FACTS} /></Card>
       <Card title="Top Buyers and Sellers" unit="MU" {...to('buyers')}><PartiesPanel /></Card>
@@ -149,4 +103,4 @@ function MarketScreen() {
 }
 
 /** Phone screen of each section, by section id. */
-export const SCREENS: Record<string, () => JSX.Element> = { home: HomeLoader, atlas: AtlasScreen, price: PriceScreen, market: MarketScreen, bess: Bess, ies: Ies, billing: Billing, epm: Epm }
+export const SCREENS: Record<string, () => JSX.Element> = { home: HomeLoader, atlas: AtlasScreen, market: MarketScreen, bess: Bess, ies: Ies, billing: Billing, epm: Epm }

@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type CSSProperties } from 'react'
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, X, type LucideIcon } from 'lucide-react'
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, ChevronDown, X, type LucideIcon } from 'lucide-react'
 import { MAP_VIEWBOX, STATE_PATHS } from '../data/india-map.ts'
 import { fmt, fmtSigned } from '../lib/format.ts'
 import { C, Legend } from './charts.tsx'
@@ -17,7 +17,7 @@ export function RegionMap({ regions, regionOf, unit, onOpen }: { regions: Region
   const point = (id: string) => ({ 'data-off': on !== null && on !== id ? '' : undefined, onPointerEnter: () => setOn(id), onPointerLeave: () => setOn(null) })
   return (
     <div className="chart">
-      <div className="chart-top"><span>Sold minus bought ({unit})</span><Legend series={[{ name: 'Sells more', color: C[0], type: 'bar' }, { name: 'Buys more', color: C[1], type: 'bar' }]} /></div>
+      <div className="chart-top"><span>Sold minus bought ({unit})</span><Legend series={[{ name: 'Net seller', color: C[0], type: 'bar' }, { name: 'Net buyer', color: C[1], type: 'bar' }]} /></div>
       <div className={onOpen ? 'region-map opens' : 'region-map'}>
         <svg viewBox={MAP_VIEWBOX} aria-hidden>
           <g className="land">
@@ -37,7 +37,7 @@ export function RegionMap({ regions, regionOf, unit, onOpen }: { regions: Region
           return (
             <li key={r.id} {...point(r.id)} style={{ '--c': side(r) } as CSSProperties}>
               <i aria-hidden><Icon size={18} /></i>
-              <b>{onOpen ? <button type="button" onClick={() => onOpen(r.id)}>{r.label}</button> : r.label}<small>{r.net < 0 ? 'Buys more' : 'Sells more'}</small></b>
+              <b>{onOpen ? <button type="button" onClick={() => onOpen(r.id)}>{r.label}</button> : r.label}<small>{r.net < 0 ? 'Net buyer' : 'Net seller'}</small></b>
               <strong>{fmt(Math.abs(r.net), Math.abs(r.net) < 100 ? 1 : 0)} <small>{unit}</small></strong>
               <dl>{([['Bought', r.buy, C[1]], ['Sold', r.sell, C[0]]] as const).map(([k, v, c]) => <div key={k}><dt>{k}</dt><dd><u style={{ width: `${(v / most) * 100}%`, background: c }} /></dd><dd>{fmt(v)}</dd></div>)}</dl>
             </li>
@@ -49,11 +49,11 @@ export function RegionMap({ regions, regionOf, unit, onOpen }: { regions: Region
 }
 
 /** A few figures in one row, along the foot of a panel. */
-export const Facts = ({ items }: { items: { icon: LucideIcon; label: string; value: string; unit?: string; help?: string }[] }) => (
-  <dl className="panel-facts">{items.map((f) => <div key={f.label} title={f.help}><i aria-hidden><f.icon size={15} /></i><dt>{f.label}</dt><dd><b>{f.value}</b> {f.unit}</dd></div>)}</dl>
+export const Facts = ({ items }: { items: { icon: LucideIcon; label: string; value: string; unit?: string }[] }) => (
+  <dl className="panel-facts">{items.map((f) => <div key={f.label}><i aria-hidden><f.icon size={15} /></i><dt>{f.label}</dt><dd><b>{f.value}</b> {f.unit}</dd></div>)}</dl>
 )
 
-export type Metric = { /** Short name of the market, in its colour. */ tag: string; color: string; figures: { label: string; value: string; unit?: string }[]; /** Opens under the figure. */ title: string; period: string; head: [string, string]; rows: { tag?: string; label: string; note?: string; value: string; unit?: string; sub?: string }[]; more: string; onMore: () => void }
+export type Metric = { /** Short name of the market, in its colour. */ tag: string; color: string; figures: { label: string; value: string; unit?: string }[]; /** Opens under the figure. */ title: string; period: string; head: [string, string]; rows: { tag?: string; label: string; note?: string; value: string; unit?: string; sub?: string }[]; /** More figures, under the rows. */ facts?: { label: string; value: string; unit?: string }[]; more: string; onMore: () => void }
 function MetricCell({ m }: { m: Metric }) {
   const id = useId()
   const btn = useRef<HTMLButtonElement>(null), pop = useRef<HTMLDivElement>(null)
@@ -81,15 +81,15 @@ function MetricCell({ m }: { m: Metric }) {
             <span><b>{r.value}{r.unit && <small> {r.unit}</small>}</b>{r.sub && <small>{r.sub}</small>}</span>
           </li>
         ))}</ul>
+        {m.facts && <dl>{m.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}{f.unit && <small> {f.unit}</small>}</dd></div>)}</dl>}
         <Button variant="primary" onClick={() => { pop.current!.hidePopover(); m.onMore() }}>{m.more}</Button>
       </div>
     </>
   )
 }
-/** Key figures of one period in one strip. Each opens its breakdown. */
-export const MetricStrip = ({ period, items }: { period: string; items: Metric[] }) => (
+/** Key figures in one strip. Each opens its breakdown, with its dates. */
+export const MetricStrip = ({ items }: { items: Metric[] }) => (
   <section className="metrics" aria-label="Key figures">
-    <p><CalendarDays size={14} aria-hidden />{period}</p>
     {items.map((m) => <MetricCell key={m.tag} m={m} />)}
   </section>
 )

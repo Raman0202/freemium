@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type ReactNode, type RefObject } from 'react'
-import { Activity, BatteryCharging, CalendarDays, Cloud, CloudRain, Droplet, Droplets, Factory, Gauge, Leaf, Lock, ExternalLink, Plug, Scale, Sun, Thermometer, TrendingDown, Waves, Wind, X, Zap, type LucideIcon } from 'lucide-react'
-import { C, Button, Chart, Dialog, FullView, IconButton, InDialogHeader, IndiaMap, Narrow, PageBody, PageMenu, Panel, Segmented, TablePanel, useWhen, type Choices } from '../components/index.ts'
+import { Activity, BatteryCharging, CalendarDays, Cloud, CloudRain, Droplet, Droplets, Factory, Gauge, Leaf, Lock, Plug, Scale, Sun, Thermometer, TrendingDown, Waves, Wind, X, Zap, type LucideIcon } from 'lucide-react'
+import { C, Button, Chart, Dialog, FilterPlace, FullView, IconButton, InDialogHeader, IndiaMap, Narrow, PageBody, PageMenu, Panel, Segmented, TablePanel, useWhen, ViewToggle, type Choices, type TableOrChart } from '../components/index.ts'
 import { atlas, blockSnapshot, coalPlants, frequencyCurve, fuels, fuelsOf, REGION_NAME, REGIONS, reservoirs, stateSnapshot, type AtlasRow } from '../data/index.ts'
 import { boundsOf, type MapRegion } from '../components/IndiaMap.tsx'
 import { STATE_PATHS } from '../data/india-map.ts'
 import { HZ_BAND, hzLevel } from '../lib/frequency.ts'
 import { REPORT_DATE, blockTime, fmt, fmtSigned, sum } from '../lib/format.ts'
-import { useAccount, useBlock, useCompact, useFullPage, useLinkedView, useMedia, usePhone } from '../lib/hooks.ts'
+import { useAccount, useBlock, useFullPage, useLinkedView, useMedia, usePhone } from '../lib/hooks.ts'
 import { useTarget } from '../lib/target.ts'
 import { Regions } from './Regions.tsx'
 import { COAL_TONES, coalByRegion, DAY_MU, isRe, Power, PowerChart, REGION_COLOR, reservoirsByRegion, SOURCES, SourceWise, Stocks } from './Supply.tsx'
@@ -229,7 +229,6 @@ const PAGES: Record<string, View> = {
   sources: { title: 'Renewable Generation', wide: true, View: SourceWise },
   reservoir: { title: 'Reservoir and Coal Stock', View: Stocks },
   plants: { title: 'Reservoir and Coal Stock', View: () => <Stocks open="coal" /> },
-  prices: { title: 'Market Price', View: Prices },
 }
 const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10) // in India
 /** What a full view can be narrowed to. There are figures for one day. */
@@ -239,26 +238,28 @@ const choicesOf = (id: string): Choices => ({
 })
 /** Each full view with its date and time block pickers. */
 export const VIEWS: Record<string, View> = Object.fromEntries(Object.entries(PAGES).map(([id, page]) => [id, { ...page, View: (p: { open: string }) => <Narrow {...choicesOf(id)}><page.View {...p} /></Narrow> }]))
+/** Market Price, shown as Real Time under Power Exchange in Market Monitoring. */
+export const RealTimePrices = () => <Narrow {...choicesOf('prices')}><Prices /></Narrow>
 /** On Level 2, one section in the menu row for each card on the map: its view, a shorter name for narrow screens, and further views that belong to it. */
-const PANELS: [id: string, short: string, also?: string][] = [['power', 'Demand Supply'], ['regions', 'Region-wise'], ['generation', 'Source-wise', 'sources'], ['reservoir', 'Reservoir and Coal', 'plants'], ['prices', 'Market Price']]
+const PANELS: [id: string, short: string, also?: string][] = [['power', 'Demand Supply'], ['regions', 'Region-wise'], ['generation', 'Source-wise', 'sources'], ['reservoir', 'Reservoir and Coal', 'plants']]
 function PanelTabs({ open, onOpen }: { open: string | null; onOpen: (id: string | null) => void }) {
   const roomy = useMedia('(min-width: 1440px)')
   return <PageMenu value={open && (PANELS.find(([id, , also]) => id === open || also === open)?.[0] ?? '')} onOpen={onOpen} options={PANELS.map(([id, short]) => ({ value: id, label: roomy ? VIEWS[id].title : short }))} />
 }
 
-/** One card beside the map, with its summary as children. Its button opens `detail` in a popup, which leads on to `full`. On Level 2 there is no button: the menu row has every full view. */
+/** One card beside the map, with its summary as children. On Level 1 a click anywhere on it opens `detail` in a popup, and the button in its header leads to `full`. On Level 2 it has neither: the menu row has every full view. */
 function Card({ title, live, note, full, detail, children }: { title: string; /** Its figures follow the running block. */ live?: boolean; note?: string; full: string; detail: ReactNode; children: ReactNode }) {
   const { level } = useAccount()
   const card = useRef<HTMLElement>(null)
   const [open, setOpen] = useState(false)
   return (
     <section ref={card} className="float" aria-label={title}>
-      <header><h2>{title}</h2>{live && <span className="live"><i aria-hidden />Live</span>}{level === 1 && <IconButton label={`View details: ${title}`} icon={ExternalLink} aria-haspopup="dialog" onClick={() => setOpen(true)} />}</header>
+      <header><h2>{level === 1 ? <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>{title}</button> : title}</h2>{live && <span className="live"><i aria-hidden />Live</span>}{level === 1 && <Button variant="soft" icon={Lock} title="Premium" aria-label={`Full View (Premium): ${title}`} aria-haspopup="dialog" onClick={() => { location.hash = full }}>Full View</Button>}</header>
       {children}
       {open && (
         <Dialog title={title} from={card} onClose={() => setOpen(false)}>
-          <InDialogHeader>{note && <span className="card-note">{note}</span>}<Button variant="soft" icon={Lock} title="Premium" onClick={() => { location.replace(full); setOpen(false) }}>Full View</Button></InDialogHeader>
-          <div className="card-detail">{detail}</div>
+          {note && <InDialogHeader><span className="card-note">{note}</span></InDialogHeader>}
+          <div className="card-detail"><FilterPlace value={null}>{detail}</FilterPlace></div>
         </Dialog>
       )}
     </section>
@@ -278,10 +279,10 @@ function DemandFacts({ block, peak }: { block: number; peak: number }) {
   const past = DAY.slice(0, block + 1).map((d) => d.demand)
   const gap = DAY[block].totalGeneration - DAY[block].demand, low = Math.min(...past), average = sum(past) / past.length
   return <Facts items={[
-    { icon: Scale, label: gap < 0 ? 'Deficit Now' : 'Surplus Now', value: fmt(Math.abs(gap)), unit: 'MW', note: 'Generation against demand', color: gap < 0 ? '#D64545' : '#2E8B57' },
+    { icon: Scale, label: gap < 0 ? 'Deficit Now' : 'Surplus Now', value: fmt(Math.abs(gap)), unit: 'MW', color: gap < 0 ? '#D64545' : '#2E8B57' },
     { icon: Activity, label: 'Average Demand', value: fmt(average), unit: 'MW', note: 'So far today', color: C[0] },
     { icon: TrendingDown, label: 'Lowest Demand', value: fmt(low), unit: 'MW', note: `Block ${past.indexOf(low) + 1}, ${blockTime(past.indexOf(low))}`, color: C[2] },
-    { icon: Gauge, label: 'Load Factor', value: fmt((average / DAY[peak].demand) * 100, 1), unit: '%', note: 'Average against peak, so far', color: C[1] },
+    { icon: Gauge, label: 'Load Factor', value: fmt((average / DAY[peak].demand) * 100, 1), unit: '%', color: C[1] },
   ]} />
 }
 
@@ -301,9 +302,9 @@ const ALL_GEN = sum(REGION_ROWS.map((r) => r.gen)), ALL_RE = sum(REGION_ROWS.map
 /** Energy generated against what the capacity could generate in a day, %. */
 const plf = (mu: number, gw: number) => (mu / (gw * 24)) * 100
 const GEN_FACTS: Fact[] = [
-  { icon: Zap, label: 'Total Generation', value: fmt(ALL_GEN), unit: 'MU', note: 'All India, full day', color: C[0] },
+  { icon: Zap, label: 'Total Generation', value: fmt(ALL_GEN), unit: 'MU', color: C[0] },
   { icon: Leaf, label: 'Renewable', value: fmt(ALL_RE), unit: 'MU', note: `${fmt((ALL_RE / ALL_GEN) * 100, 1)}% of generation`, color: C[3] },
-  { icon: Plug, label: 'Installed Capacity', value: fmt(ALL_GW), unit: 'GW', note: 'All sources', color: C[1] },
+  { icon: Plug, label: 'Installed Capacity', value: fmt(ALL_GW), unit: 'GW', color: C[1] },
 ]
 /** The day's generation as one column for each region, in its colour on the map. Height is the region's total against the largest; the solid base is its renewable (RE) part. */
 const RegionColumns = ({ full }: { /** In the popup: more figures under each column. */ full?: boolean }) => (
@@ -457,7 +458,7 @@ const MarketTiles = ({ block, blocks, markets }: { block: number; /** Averages o
 const MarketDetail = ({ block }: { block: number }) => (
   <>
     <MarketTiles block={block} markets={MAIN_MARKETS} />
-    <div className="atlas-chart"><Chart label="Market clearing price so far today" yName="MCP so far today" data={PRICE_ROWS.slice(0, block + 1)} x="block" continuous unit="₹/MWh" series={MAIN_MARKETS.map(([m]) => ({ key: m, name: m, color: MARKET_COLOR[m] }))} /></div>
+    <div className="atlas-chart"><Chart label="Market clearing price so far today" yName="MCP so far today" data={PRICE_ROWS.slice(0, block + 1)} x="block" unit="₹/MWh" series={MAIN_MARKETS.map(([m]) => ({ key: m, name: m, color: MARKET_COLOR[m] }))} /></div>
   </>
 )
 
@@ -473,34 +474,34 @@ const MARKET_FIGURES = {
 const Heat = ({ m, value, low, high }: { m: MarketId; value: number; low: number; high: number }) => (
   <span className="heat" style={{ '--c': MARKET_COLOR[m], '--a': `${high > low ? 5 + ((value - low) / (high - low)) * 33 : 0}%` } as CSSProperties}>{fmt(value)}</span>
 )
-/** Market Price in full: every market in each block so far today. One switch sets the curve and the table to price or volume. */
+/** Market Price in full: every market in each block so far today. One switch sets price or volume, the other a chart or a table. Phones show both, one under the other. */
 function Prices() {
-  const block = useBlock(), { blocks, name } = useWhen(), phone = usePhone(), compact = useCompact()
-  const [show, setShow] = useState<'price' | 'volume'>('price')
+  const block = useBlock(), { blocks, name } = useWhen(), phone = usePhone()
+  const [show, setShow] = useState<'price' | 'volume'>('price'), [view, setView] = useState<TableOrChart>('table')
   const { title, short, unit, rows: day } = MARKET_FIGURES[show]
   /** The blocks picked that have come. */
   const past = blocks?.filter((b) => b <= block)
   const soFar = day.slice(0, block + 1), rows = past ? soFar.filter((r) => past.includes(r.block - 1)) : soFar, volume = show === 'volume'
   const ranges = MARKETS.map(([m]) => { const all = rows.map((r) => r[m]); return { m, low: Math.min(...all), high: Math.max(...all) } })
-  const toggle = <Segmented label="Figure" value={show} onChange={setShow} options={[{ value: 'price', label: 'Price' }, { value: 'volume', label: 'Volume' }]} />
+  const toggles = <><Segmented label="Figure" value={show} onChange={setShow} options={[{ value: 'price', label: 'Price' }, { value: 'volume', label: 'Volume' }]} />{!phone && <ViewToggle value={view} onChange={setView} />}</>
   return (
     <PageBody
       kpis={phone ? MARKETS.map(([m, title]) => ({ label: `${title} (${m})`, value: fmt(past ? sum(past.map((b) => DAY[b].prices[m])) / past.length * 1000 : DAY[block].prices[m] * 1000), unit: '₹/MWh', sub: past ? `average, ${name}` : `${fmt(DAY[block].volumes[m])} MW cleared` })) : []}
       top={<MarketTiles block={block} blocks={past} markets={MARKETS} />}
       panes={[
-        { id: 'chart', label: 'Curve', node: (
-          <Panel title={title} actions={toggle}>
-            <Chart label={`${title} so far today`} data={soFar} marks={past} markName={name} x="block" continuous ends={!volume} now={block + 1} unit={unit} series={MARKETS.map(([m]) => ({ key: m, name: m === 'TAM' && !volume ? 'TAM (latest)' : m, color: MARKET_COLOR[m], type: volume ? 'area' as const : m === 'RTM' ? 'soft' as const : 'line' as const, dashed: m === 'TAM' }))} />
+        { id: 'chart', label: 'Chart', node: (
+          <Panel title={title} actions={toggles}>
+            <Chart label={`${title} so far today`} data={soFar} marks={past} markName={name} x="block" ends={!volume} now={block + 1} unit={unit} series={MARKETS.map(([m]) => ({ key: m, name: m === 'TAM' && !volume ? 'TAM (latest)' : m, color: MARKET_COLOR[m], type: volume ? 'area' as const : m === 'RTM' ? 'soft' as const : 'line' as const, dashed: m === 'TAM' }))} />
           </Panel>
         ) },
-        { id: 'blocks', label: 'Blocks', node: (
-          <TablePanel key={show} title={`Block-wise ${show}${name && `, ${name}`}`} actions={compact && !phone && toggle} rows={rows} initialSort={{ key: 'block', dir: -1 }} columns={[
+        { id: 'table', label: 'Table', node: (
+          <TablePanel key={show} title={`Block-wise ${show}${name && `, ${name}`}`} actions={!phone && toggles} rows={rows} initialSort={{ key: 'block', dir: -1 }} columns={[
             { key: 'block', label: 'Block', kind: 'num', render: (r) => r.block === block + 1 ? <><em className="now">Now</em>{r.block}</> : r.block }, { key: 'time', label: 'Time', kind: 'mono' },
             ...ranges.map(({ m, low, high }) => ({ key: m, color: MARKET_COLOR[m], render: (r: (typeof rows)[number]) => <Heat m={m} value={r[m]} low={low} high={high} />, label: `${m} ${short}`, unit: m === 'TAM' && !volume ? `${unit}, latest` : unit, kind: 'num' as const })),
             ...(volume ? [{ key: 'total' as const, label: 'Total', unit, kind: 'num' as const }] : []),
           ]} />
         ) },
-      ]}
+      ].filter((p) => phone || p.id === view)}
     />
   )
 }
@@ -538,7 +539,7 @@ export function PowerAtlas() {
     <>
       <Card title="Region Wise Generation" note="Full day, MU" full="#/atlas/generation" detail={<><Facts items={GEN_FACTS} /><SourceDetail /></>}><div className="card-full"><SourceMix /></div></Card>
       <Card title="Reservoir and Coal Stock" note={`${CRITICAL}/${coalPlants.length} plants critical`} full="#/atlas/reservoir" detail={<Stock />}><StockHeadline /></Card>
-      <Card title="Market Price" note={`Block ${block + 1}, ${blockTime(block)}–${blockTime(block + 1)}`} full="#/atlas/prices" detail={<MarketDetail block={block} />}><div className="card-full"><MarketTable block={block} /></div></Card>
+      <Card title="Market Price" note={`Block ${block + 1}, ${blockTime(block)}–${blockTime(block + 1)}`} full="#/market/realtime" detail={<MarketDetail block={block} />}><div className="card-full"><MarketTable block={block} /></div></Card>
     </>,
   ], [block])
   const close = () => setOpen(null)

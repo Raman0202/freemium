@@ -293,17 +293,17 @@ function DealFacts({ q }: { q: ReturnType<typeof x.deal> }) {
       <div className="deal-ends"><p><small>Seller</small><b>{q.seller}</b></p><i aria-hidden><ArrowRight size={16} /></i><p><small>Buyer</small><b>{q.buyer}</b></p></div>
       <dl className="auction-facts">{facts.map(([Icon, k, v, c]) => <div key={k} style={{ '--c': c } as CSSProperties}><i aria-hidden><Icon size={17} /></i><dt>{k}</dt><dd>{v || '—'}</dd></div>)}</dl>
       {mw.length > 1 && <ul className="deal-mw">{mw.map(([k, v], i) => <li key={k}><span>{k}</span><div><i style={{ width: `${(v / max) * 100}%`, background: C[i] }} /></div><b>{fmt(v, 1)} <small>MW</small></b></li>)}</ul>}
-      <p className={q.gapList.length ? 'deal-gaps' : 'deal-gaps none'}>{q.gapList.length ? <TriangleAlert size={16} aria-hidden /> : <CircleCheck size={16} aria-hidden />}<b>{q.gapList.length ? 'Gaps' : 'No gaps'}</b>{q.gapList.map((g) => <span key={g} title={f.GAPS[g][1]}>{f.GAPS[g][0]}</span>)}</p>
+      <p className={q.gapList.length ? 'deal-gaps' : 'deal-gaps none'}>{q.gapList.length ? <TriangleAlert size={16} aria-hidden /> : <CircleCheck size={16} aria-hidden />}<b>{q.gapList.length ? 'Gaps' : 'No gaps'}</b>{q.gapList.map((g) => <span key={g}>{f.GAPS[g][0]}</span>)}</p>
     </div>
   )
 }
 function DealSheet({ id }: { id: string }) {
   const q = x.deal(+id), bids = x.bidsOf(q.auction), rest = x.dealsIn(q.auction).filter((o) => o !== f.deals[+id])
   const notes = [
-    `${q.platform}, result on ${day(q.date, true)}`, `${fmt(q.mw, 1)} MW${q.required ? ` of ${fmt(q.required)} MW asked for` : ''}, ${rest.length ? `one of ${rest.length + 1} awards` : 'the only award'}`,
-    q.map === 'deep' ? 'DEEP does not name the sellers' : q.map === 'pend' ? 'The result is not in the WBES mapping yet' : q.steps[2] === 'done' ? `${q.seller}${q.approvals ? `, ${q.approvals} approval number${q.approvals > 1 ? 's' : ''}` : ''}` : q.unclear ? 'Several sellers fit the allocation' : 'No WBES schedule matches',
-    q.trader ? `${q.trader}${q.filed ? `, ${fmt(q.filed, 1)} MW filed` : ''}` : q.steps[3] === 'none' ? 'Not known yet' : 'No trader filed this sale with CERC',
-    q.due === 'seen' ? `${x.mu(q.seen)} MU on ${fmt(q.schedules)} schedules, ${m.PERIOD}` : q.due === 'notdue' ? `Delivery is outside ${m.PERIOD}` : q.due === 'notseen' ? 'Due by now, but no schedule belongs to it' : 'No approval number to follow',
+    `${q.platform}, result on ${day(q.date, true)}`, `${fmt(q.mw, 1)} MW${q.required ? ` of ${fmt(q.required)} MW asked for` : ''}, ${rest.length ? `one of ${rest.length + 1} awards` : '1 award'}`,
+    q.map === 'deep' ? 'Seller not published' : q.map === 'pend' ? 'WBES mapping pending' : q.steps[2] === 'done' ? `${q.seller}${q.approvals ? `, ${q.approvals} approval number${q.approvals > 1 ? 's' : ''}` : ''}` : q.unclear ? 'Multiple sellers in WBES' : 'No WBES schedule',
+    q.trader ? `${q.trader}${q.filed ? `, ${fmt(q.filed, 1)} MW filed` : ''}` : q.steps[3] === 'none' ? 'Not available' : 'No CERC filing',
+    q.due === 'seen' ? `${x.mu(q.seen)} MU on ${fmt(q.schedules)} schedules, ${m.PERIOD}` : q.due === 'notdue' ? `Delivery is outside ${m.PERIOD}` : q.due === 'notseen' ? 'Not scheduled' : 'No approval number',
   ]
   const licensees = q.trader ? q.trader.split(', ') : []
   return (

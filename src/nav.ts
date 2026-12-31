@@ -24,9 +24,8 @@ export const SECTIONS: Section[] = [
     { id: 'sources', label: 'Renewable Generation', icon: CloudSun },
     { id: 'reservoir', label: 'Reservoir Level', icon: Waves },
     { id: 'plants', label: 'Coal Availability', icon: Factory },
-    { id: 'prices', label: 'Market Price', icon: IndianRupee },
   ] },
-  { id: 'market', label: 'Market Monitoring', short: 'Market', group: 'Market View', icon: Store, deeper: ['Every open access seller, buyer and route', 'Traders, their clients, prices and margins', 'Every auction, its buyers and seller prices'], views: [
+  { id: 'market', label: 'Market Monitoring', short: 'Market', group: 'Market View', icon: Store, deeper: ['Every open access seller, buyer and route', 'Traders, their clients, prices and margins', 'Every auction, its buyers and seller prices', 'DAM and RTM price forecast for all 96 blocks'], views: [
     { id: 'summary', label: 'Open Access Summary', icon: LayoutDashboard },
     { id: 'sellers', label: 'Open Access Sellers', icon: Upload },
     { id: 'buyers', label: 'Open Access Buyers', icon: ShoppingCart },
@@ -37,16 +36,15 @@ export const SECTIONS: Section[] = [
     { id: 'trader', label: 'Trader Analytics', icon: ChartLine },
     { id: 'utilities', label: 'Utility Analytics', icon: Building2 },
     { id: 'exchange', label: 'Power Exchange', icon: Zap },
+    { id: 'realtime', label: 'Power Exchange Real Time', icon: Activity },
+    { id: 'forecast', label: 'Price Forecast', icon: IndianRupee },
+    { id: 'dam', label: 'DAM Forecast', icon: ChartLine },
+    { id: 'rtm', label: 'RTM Forecast', icon: TrendingUp },
     { id: 'auctions', label: 'Reverse Auctions', icon: Gavel },
     { id: 'deals', label: 'Deals', icon: Link2 },
     { id: 'patterns', label: 'Buyer Patterns', icon: CalendarDays },
     { id: 'prices', label: 'Seller Prices', icon: IndianRupee },
   ] },
-  { id: 'price', label: 'Price Forecast', short: 'Price', group: 'GNA Products', icon: IndianRupee, deeper: ['DAM and RTM forecast for all 96 blocks', 'Low to high range of each block'], views: [
-    { id: 'dam', label: 'DAM Forecast', icon: ChartLine },
-    { id: 'rtm', label: 'RTM Forecast', icon: TrendingUp },
-  ] },
-  { id: 'bess', label: 'VidyutSanchay', short: 'Sanchay', group: 'GNA Products', icon: BatteryCharging, views: [] },
   { id: 'vidyut', label: 'Vidyut AI', short: 'Vidyut', group: 'GNA Products', icon: Zap, views: [
     { id: 'market', label: 'Power Market', icon: ChartLine },
     { id: 'banking', label: 'Banking', icon: Landmark },
@@ -56,6 +54,7 @@ export const SECTIONS: Section[] = [
   { id: 'epm', label: 'EPM', short: 'EPM', group: ENTERPRISE, icon: LayoutDashboard, views: [], enterprise: ['Demand, generation and outages, live', 'Power procurement cost', 'Deviation (DSM) and its charges'] },
   { id: 'billing', label: 'Billing Desk', short: 'Billing', group: ENTERPRISE, icon: ReceiptIndianRupee, views: [], enterprise: ['Every power bill verified before you pay', 'Any excess billed, found'] },
   { id: 'ies', label: 'IES', short: 'IES', group: ENTERPRISE, icon: Network, views: [], enterprise: ['Power market datasets, shared and received', 'Built on the India Energy Stack'] },
+  { id: 'bess', label: 'VidyutSanchay', short: 'Sanchay', group: ENTERPRISE, icon: BatteryCharging, views: [], enterprise: ['Optimal BESS size, MW and MWh', 'NPV, IRR, payback period and LCOS', 'Cycles, State of Health (SoH) and round-trip losses'] },
 ]
 /** Where a login leads. Not one of SECTIONS: the landing page and its menus are about the products. */
 export const HOME: Section = { id: 'home', label: 'Home', short: 'Home', group: 'Home', icon: House, views: [] }

@@ -1,6 +1,6 @@
 import { createContext, lazy, Suspense, useContext, useMemo, useState, type CSSProperties, type JSX, type ReactNode } from 'react'
 import { Clock3, Gavel, Leaf, MapPin, Moon, Shuffle, Sun, Sunrise, Sunset, Zap, type LucideIcon } from 'lucide-react'
-import { C, Chart, Narrow, PageBody, Panel, PLATFORM_COLOR, PlatformTag, RegionMap, Segmented, TablePanel, useWhen as usePicked, type Choices, type Column } from '../components/index.ts'
+import { C, Chart, Narrow, PageBody, Panel, PLATFORM_COLOR, PlatformTag, RegionMap, Segmented, TablePanel, useFilter, useWhen as usePicked, ViewToggle, type Choices, type Column, type TableOrChart } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { flowCurves, partyCurves, type Curves } from '../data/market-details.ts'
 import * as f from '../data/market-full.ts'
@@ -10,9 +10,11 @@ import type { Filter } from '../lib/filters.ts'
 import { avg, blockTime, fmt, fmtSigned, sum } from '../lib/format.ts'
 import { useMedia, usePhone } from '../lib/hooks.ts'
 import { useTarget } from '../lib/target.ts'
-import { MAP_REGIONS } from './Atlas.tsx'
+import { PriceScreen } from '../mobile/PriceScreen.tsx'
+import { MAP_REGIONS, RealTimePrices } from './Atlas.tsx'
 import { AccessParties, AccessSummary } from './MarketAccess.tsx'
 import { ALLOCATED, BY_PLATFORM, CURVE_COLOR, periodOf, PriceCurves, REQUIRED, SOURCE } from './Market.tsx'
+import { Forecast, PriceForecast } from './Price.tsx'
 import { REGION_COLOR, SourceTiles, type Tile } from './Supply.tsx'
 
 /** What a side panel can be about. The id is a name, or a place in its list. */
@@ -53,7 +55,7 @@ const SCHEDULE_FILTERS: Filter<(typeof f.schedules)[number]>[] = [
   { id: 'market', label: 'Market', of: (s) => s.market }, { id: 'trader', label: 'Trader', of: (s) => s.trader }, { id: 'shape', label: 'Hours', of: (s) => s.shape, name: (v) => SHAPE_NAME[v] ?? v }, { id: 'date', label: 'Date', of: (s) => s.date, name: (v) => day(v), inOrder: true },
 ]
 const CEILING = m.exchange.ceiling // ₹/MWh
-const BLOCK_FILTERS: Filter<(typeof m.exchangeBlocks)[number]>[] = [{ id: 'window', label: 'Time of day', of: (b) => windowAt(b.time), name: (v) => `${v}, ${f.windows.find((w) => w.name === v)!.hours}` }, { id: 'cap', label: 'DAM price ceiling', of: (b) => (b.DAM >= CEILING ? 'At the ceiling every day' : 'Below it on some days') }]
+const BLOCK_FILTERS: Filter<(typeof m.exchangeBlocks)[number]>[] = [{ id: 'window', label: 'Time of day', of: (b) => windowAt(b.time), name: (v) => `${v}, ${f.windows.find((w) => w.name === v)!.hours}` }, { id: 'cap', label: 'DAM price ceiling', of: (b) => (b.DAM >= CEILING ? 'At ceiling' : 'Below ceiling') }]
 const DAY_FILTERS: Filter<(typeof f.exchangeDays)[number]>[] = [{ id: 'exchange', label: 'Exchange', of: (r) => r.exchange }, { id: 'date', label: 'Date', of: (r) => r.date, name: (v) => day(v), inOrder: true }]
 const AUCTION_FILTERS: Filter<m.Auction>[] = [
   { id: 'platform', label: 'Platform', phoneOnly: true, of: (a) => a.platform }, { id: 'product', label: 'Product', of: (a) => a.product }, { id: 'status', label: 'Status', of: (a) => a.status }, { id: 'buyer', label: 'Buyer', of: (a) => a.buyer },
@@ -88,25 +90,34 @@ function flowIn(date: string, blocks: number[] | null) {
   }
 }
 const endName = (r: string) => (r === 'EX' ? 'Exchanges' : d.REGION_NAME[r as d.Region])
-/** What each region sold to each other one. The darker, the more. Phones print region codes, so that every column fits. */
+const PAIRS = MATRIX_ENDS.flatMap((from) => MATRIX_ENDS.map((to) => ({ from, to })))
+const PAIR_FILTERS: Filter<(typeof PAIRS)[number]>[] = [{ id: 'from', label: 'Seller region', of: (p) => p.from, name: (v) => endName(v) }, { id: 'to', label: 'Buyer region', of: (p) => p.to, name: (v) => endName(v) }]
+/** What each region sold to each other one. The darker, the more. Phones print region codes with the totals under them, so that every column fits. */
 const Matrix = ({ pick, matrix }: { pick: string | null; matrix: Map<string, number> }) => {
   const phone = usePhone(), most = Math.max(1, ...matrix.values())
-  const name = (r: string) => (phone ? <abbr title={endName(r)} aria-label={endName(r)}>{r === 'EX' ? 'Exch.' : r}</abbr> : endName(r))
+  const [pairs, filter] = useFilter('Seller region to buyer region', PAIRS, PAIR_FILTERS, 'value'), froms = [...new Set(pairs.map((p) => p.from))], tos = [...new Set(pairs.map((p) => p.to))]
+  const at = (from: string, to: string) => matrix.get(`${from}|${to}`) ?? 0
+  if (phone) {
+    const head = (r: string, total: number) => <><abbr title={endName(r)} aria-label={endName(r)}>{r === 'EX' ? 'Exch.' : r}</abbr><b>{fmt(total)}</b></>
+    return <div className="m-matrix">{filter}<p><span>Seller, total sold</span><span>Buyer, total bought</span></p><table>
+      <thead><tr><td />{tos.map((to) => <th key={to} scope="col">{head(to, sum(froms.map((from) => at(from, to))))}</th>)}</tr></thead>
+      <tbody>{froms.map((from) => <tr key={from}><th scope="row">{head(from, sum(tos.map((to) => at(from, to))))}</th>{tos.map((to) => <td key={to} className={pick && from !== pick && to !== pick ? 'off' : undefined}>{at(from, to) ? <Heat value={at(from, to)} max={most} /> : <span className="missing">—</span>}</td>)}</tr>)}</tbody>
+    </table></div>
+  }
   return (
-  <div className="heat-table"><p><span className="sell">Seller, down</span><span className="buy">Buyer, across</span></p><table>
-    <thead><tr><td />{MATRIX_ENDS.map((to) => <th key={to} scope="col">{name(to)}</th>)}<th scope="col">Sold</th></tr></thead>
-    <tbody>{MATRIX_ENDS.map((from) => {
-      const row = MATRIX_ENDS.map((to) => matrix.get(`${from}|${to}`) ?? 0)
-      return <tr key={from}><th scope="row">{name(from)}</th>{row.map((v, i) => <td key={i} className={pick && from !== pick && MATRIX_ENDS[i] !== pick ? 'off' : undefined}>{v ? <Heat value={v} max={most} /> : <span className="missing">—</span>}</td>)}<td><b>{fmt(sum(row))}</b></td></tr>
+  <div className="heat-table">{filter}<p><span className="sell">Seller, down</span><span className="buy">Buyer, across</span></p><table>
+    <thead><tr><td />{tos.map((to) => <th key={to} scope="col">{endName(to)}</th>)}<th scope="col">Sold</th></tr></thead>
+    <tbody>{froms.map((from) => {
+      const row = tos.map((to) => at(from, to))
+      return <tr key={from}><th scope="row">{endName(from)}</th>{row.map((v, i) => <td key={i} className={pick && from !== pick && tos[i] !== pick ? 'off' : undefined}>{v ? <Heat value={v} max={most} /> : <span className="missing">—</span>}</td>)}<td><b>{fmt(sum(row))}</b></td></tr>
     })}</tbody>
-    <tfoot><tr><th scope="row">Bought</th>{MATRIX_ENDS.map((to) => <td key={to}><b>{fmt(sum(MATRIX_ENDS.map((from) => matrix.get(`${from}|${to}`) ?? 0)))}</b></td>)}<td /></tr></tfoot>
+    <tfoot><tr><th scope="row">Bought</th>{tos.map((to) => <td key={to}><b>{fmt(sum(froms.map((from) => at(from, to))))}</b></td>)}<td /></tr></tfoot>
   </table></div>
   )
 }
 function Flow() {
   const open = useOpen()
   const [region, setRegion] = useState<string | null>(null)
-  const [net, setNet] = useState<'map' | 'days'>('map')
   const [by, setBy] = useState<'matrix' | 'regions' | 'states'>('matrix')
   const toggle = <Segmented label="Routes as" value={by} onChange={setBy} options={[{ value: 'matrix', label: 'Matrix' }, { value: 'regions', label: 'Regions' }, { value: 'states', label: 'States' }]} />
   const { date, blocks, on, name } = useWhen(), flow = useMemo(() => flowIn(date, blocks), [date, blocks]), unit = blocks ? 'MW' : 'MU', all = sum(flow.trade.map((r) => r.sold)), top = (rows: { value: number }[]) => Math.max(1, ...rows.map((r) => r.value))
@@ -119,7 +130,7 @@ function Flow() {
       ]}
       top={<SourceTiles slim pick={region} onPick={setRegion} items={flow.trade.map((r): Tile => ({ id: r.region, label: d.REGION_NAME[r.region], icon: MapPin, color: REGION_COLOR[r.region], value: fmt(r.sold), unit: `${unit} sold`, share: pct(r.sold, all), facts: [['Bought', fmt(r.bought), unit], [r.bought > r.sold ? 'Net buyer' : 'Net seller', fmt(Math.abs(r.bought - r.sold)), unit], date && blocks ? [`Net, ${day(date)}`, fmtSigned(f.netDays[+date.slice(8) - 1][r.region]), 'MU'] : ['Exchange', fmt(r.exchange), unit]] }))} />}
       panes={[
-        { id: 'map', label: 'Net position', node: <Panel title={net === 'map' ? `Net position by region${on}` : 'Net position each day, sold less bought'} actions={<Segmented label="Net position as" value={net} onChange={setNet} options={[{ value: 'map', label: 'Map' }, { value: 'days', label: 'Days' }]} />}>{net === 'days' ? <Chart label="Net position of each region, each day" data={f.netDays} x="day" unit="MU" series={d.REGIONS.filter((r) => !region || r === region).map((r) => ({ key: r, name: d.REGION_NAME[r], color: REGION_COLOR[r] }))} /> : <RegionMap unit={unit} onOpen={(r) => open('region', r)} regionOf={(s) => MAP_REGIONS.find((r) => r.states.includes(s))?.id} regions={flow.trade.map((r) => ({ id: r.region, label: d.REGION_NAME[r.region], buy: r.bought, sell: r.sold, net: r.sold - r.bought, at: LABEL_AT[r.region] }))} />}</Panel> },
+        { id: 'map', label: 'Net position', node: <Panel title={`Net position by region${on}`}><RegionMap unit={unit} onOpen={(r) => open('region', r)} regionOf={(s) => MAP_REGIONS.find((r) => r.states.includes(s))?.id} regions={flow.trade.map((r) => ({ id: r.region, label: d.REGION_NAME[r.region], buy: r.bought, sell: r.sold, net: r.sold - r.bought, at: LABEL_AT[r.region] }))} /></Panel> },
         { id: 'table', label: 'Routes', node: by === 'matrix' ? <Panel title={`Seller region to buyer region, ${unit}${on}`} actions={toggle}><Matrix pick={region} matrix={flow.matrix} /></Panel> : by === 'regions' ? (
           <TablePanel key={`r${region}`} title={`Routes between regions${on}`} actions={toggle} search={false} onOpen={(r) => open('route', `${r.from}|${r.to}`)} direct openLabel="Open route" source={ACCESS_SOURCE} rows={flow.regions.filter((r) => of(r.from, r.to))} initialSort={{ key: 'value', dir: -1 }} columns={[
             { key: 'seller', label: 'Seller region' }, { key: 'buyer', label: 'Buyer region' }, { key: 'value', label: blocks ? 'Power' : 'Energy', unit, kind: 'num', digits: 1, bar: { max: top(flow.regions), color: (r) => REGION_COLOR[r.from as d.Region] } }, { key: 'share', label: 'Share', unit: '% between regions', kind: 'num', digits: 1 },
@@ -178,7 +189,8 @@ function Exchange() {
   const [product, setProduct] = useState<f.Product>('DAM')
   const [chart, setChart] = useState<'prices' | 'volume'>('prices')
   const [by, setBy] = useState<'blocks' | 'days' | 'peaks'>('blocks')
-  const toggle = <Segmented label="Table of" value={by} onChange={setBy} options={[{ value: 'blocks', label: 'Blocks' }, { value: 'days', label: 'Days' }, { value: 'peaks', label: 'Peaks' }]} />
+  const phone = usePhone(), [view, setView] = useState<TableOrChart>('table'), views = !phone && <ViewToggle value={view} onChange={setView} /> // phones show both
+  const toggle = <><Segmented label="Table of" value={by} onChange={setBy} options={[{ value: 'blocks', label: 'Blocks' }, { value: 'days', label: 'Days' }, { value: 'peaks', label: 'Peaks' }]} />{views}</>
   const prices = (['DAM', 'RTM', 'GDAM'] as const).map((key) => ({ key, label: key, color: CURVE_COLOR[key], unit: '₹/MWh', kind: 'num' as const }))
   const { date, blocks: only, name, on } = useWhen(), at = +date.slice(8) - 1
   /** IEX price of each block picked, on each date shown. */
@@ -191,12 +203,12 @@ function Exchange() {
     <PageBody
       kpis={only ? [
         { label: `IEX ${product} price`, value: fmt(avg(picked.map((x) => x.price))), unit: '₹/MWh', sub: `average, ${name}` },
-        ...(date ? [{ label: 'Whole day', value: fmt(avg(f.heat[product][at])), unit: '₹/MWh', sub: 'average of 96 blocks' }] : []),
+        ...(date ? [{ label: 'Whole-day average', value: fmt(avg(f.heat[product][at])), unit: '₹/MWh' }] : []),
         ...(picked.length > 1 ? [{ label: 'Lowest price', value: fmt(byPrice[0].price), unit: '₹/MWh', sub: byPrice[0].when }, { label: 'Highest price', value: fmt(byPrice.at(-1)!.price), unit: '₹/MWh', sub: byPrice.at(-1)!.when }] : []),
         { label: 'Blocks at the ceiling', value: fmt(picked.filter((x) => x.price >= CEILING).length), sub: `of ${picked.length}` },
-        ...(!date && product === 'DAM' ? [{ label: 'Cleared', value: fmt(meanOf(m.exchangeBlocks, only).cleared), unit: 'MW', sub: 'average day' }] : []),
+        ...(!date && product === 'DAM' ? [{ label: 'Average cleared', value: fmt(meanOf(m.exchangeBlocks, only).cleared), unit: 'MW' }] : []),
       ] : [
-        { label: `IEX ${product} price`, value: fmt(sum(days.map((r) => r.price! * r.cleared)) / of('cleared')), unit: '₹/MWh', sub: 'weighted by volume' }, { label: 'Lowest price', value: fmt(low), unit: '₹/MWh', sub: day(days.find((r) => r.low === low)!.date) }, { label: 'Blocks at the ceiling', value: fmt(of('cap')), sub: `of ${days.length * 96}` },
+        { label: `IEX ${product} price`, value: fmt(sum(days.map((r) => r.price! * r.cleared)) / of('cleared')), unit: '₹/MWh' }, { label: 'Lowest price', value: fmt(low), unit: '₹/MWh', sub: day(days.find((r) => r.low === low)!.date) }, { label: 'Blocks at the ceiling', value: fmt(of('cap')), sub: `of ${days.length * 96}` },
         { label: 'Cleared', value: fmt(of('cleared')), unit: 'MU' }, { label: 'Buy bids', value: fmt(of('buy') / of('sell'), 2), unit: '× sell bids' }, ...(date ? [] : [{ label: 'Peak demand', value: fmt(f.demand[peakAt as 'Night'] / 1000, 1), unit: 'GW', sub: f.demand.at[peakAt] }]),
       ]}
       top={<SourceTiles slim pick={product} onPick={(id) => id && setProduct(id as f.Product)} items={PRODUCT_TILES.map(([k, label, icon]): Tile => {
@@ -211,13 +223,12 @@ function Exchange() {
         }
         return { id: k, label, icon, color: CURVE_COLOR[k], value: fmt(m.clearing[k].volume), unit: 'MU cleared', share: pct(m.clearing[k].volume, CLEARED), facts: [['Price (MCP)', fmt(m.clearing[k].price), '₹/MWh'], ['Cheapest 4 hours', fmt(f.fourHours[k].low), '₹/MWh'], ['Dearest 4 hours', fmt(f.fourHours[k].high), '₹/MWh']],
       } })} />}
-      columns="1fr 1fr"
       panes={[
         { id: 'chart', label: 'Prices', node: (
-          <Panel title={{ prices: only && !date ? `IEX price each day${on}` : date ? `IEX price by time of day, ${day(date)}` : 'Price by time of day', volume: only && product === 'DAM' ? `IEX DAM volume through the average day` : `IEX ${product} volume each day${only ? ', all blocks' : ''}` }[chart]} actions={<Segmented label="Chart of" value={chart} onChange={setChart} options={[{ value: 'prices', label: 'Prices' }, { value: 'volume', label: 'Volume' }]} />}>
+          <Panel title={{ prices: only && !date ? `IEX price each day${on}` : date ? `IEX price by time of day, ${day(date)}` : 'Price by time of day', volume: only && product === 'DAM' ? `IEX DAM volume through the average day` : `IEX ${product} volume each day${only ? ', all blocks' : ''}` }[chart]} actions={<><Segmented label="Chart of" value={chart} onChange={setChart} options={[{ value: 'prices', label: 'Prices' }, { value: 'volume', label: 'Volume' }]} />{views}</>}>
             {chart === 'prices' ? (!only || date ? <PriceCurves key={date} data={blocks} marks={only} markName={name} />
               : <Chart key="block" label={`IEX price each day${on}`} data={TEN_DAYS.map((x, i) => ({ day: day(x), ...Object.fromEntries((['DAM', 'RTM', 'GDAM'] as const).map((p) => [p, avg(only.map((b) => f.heat[p][i][b]))])) }))} x="day" unit="₹/MWh" domain={[0, 12000]} ticks={[0, 4000, 8000, 12000]} refY={{ y: CEILING, label: `Ceiling ₹${fmt(CEILING)}` }} series={(['DAM', 'RTM', 'GDAM'] as const).map((p) => ({ key: p, name: p, color: CURVE_COLOR[p] }))} />)
-              : only && product === 'DAM' ? <Chart key="mw" label="IEX DAM volume in each block of the average day" data={m.exchangeBlocks} marks={only} markName={name} x="block" continuous unit="MW" series={[{ key: 'cleared', name: 'Cleared', color: CURVE_COLOR.DAM, type: 'soft' }, { key: 'buy', name: 'Buy bids', color: C[2] }, { key: 'sell', name: 'Sell bids', color: C[3] }]} />
+              : only && product === 'DAM' ? <Chart key="mw" label="IEX DAM volume in each block of the average day" data={m.exchangeBlocks} marks={only} markName={name} x="block" unit="MW" series={[{ key: 'cleared', name: 'Cleared', color: CURVE_COLOR.DAM, type: 'soft' }, { key: 'buy', name: 'Buy bids', color: C[2] }, { key: 'sell', name: 'Sell bids', color: C[3] }]} />
               : <Chart label={`IEX ${product} volume each day`} data={allDays.map((r) => ({ ...r, day: day(r.date) }))} x="day" unit="MU" digits={1} series={[{ key: 'cleared', name: 'Cleared', color: CURVE_COLOR[product], type: 'bar' }, { key: 'buy', name: 'Buy bids', color: C[1] }, { key: 'sell', name: 'Sell bids', color: C[3] }]} />}
           </Panel>
         ) },
@@ -239,7 +250,7 @@ function Exchange() {
             { key: 'name', label: 'Load' }, { key: 'average', label: 'Average', unit: 'MW', kind: 'num' }, ...f.windows.filter((w) => !only || only.some((b) => blocksOf(w.hours).has(b))).map((w) => ({ key: w.name as 'Night', label: w.name, unit: w.hours, kind: 'num' as const, render: (r: (typeof f)['demand']) => <span className="peak-cell">{fmt(r[w.name as 'Night'])}<small>{r.at[w.name]}</small></span> })),
           ]} />
         ) },
-      ]}
+      ].filter((p) => phone || p.id === view)}
     />
   )
 }
@@ -305,6 +316,7 @@ export const DEAL_COLUMNS: Column<f.Deal>[] = [
 ]
 const Traders = lazy(() => import('./MarketTraders.tsx')), Tracker = lazy(() => import('./MarketDeals.tsx'))
 const VIEWS: Record<string, () => ReactNode> = {
+  realtime: RealTimePrices, forecast: () => (usePhone() ? <PriceScreen /> : <PriceForecast />), dam: () => <Forecast market="DAM" />, rtm: () => <Forecast market="RTM" />,
   summary: AccessSummary, sellers: () => <AccessParties side="seller" />, buyers: () => <AccessParties side="buyer" />, flow: Flow, schedules: Schedules, exchange: Exchange, auctions: Auctions,
   ...Object.fromEntries(['traders', 'parties', 'trader', 'utilities'].map((id) => [id, () => <Traders view={id} />])), ...Object.fromEntries(['deals', 'patterns', 'prices'].map((id) => [id, () => <Tracker view={id} />])),
 }

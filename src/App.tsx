@@ -1,10 +1,10 @@
-import { Fragment, lazy, Suspense, useEffect, useState, type JSX } from 'react'
-import { CalendarDays, Clock3, Bell, House, Lock, Search } from 'lucide-react'
-import { AccountMenu, AccountPanel, Badge, Dialog, DialogTools, IconButton, Logo, SourceStrip } from './components/index.ts'
+import { Fragment, lazy, Suspense, useEffect, useState, type CSSProperties, type JSX } from 'react'
+import { Bell, House, Lock, Search } from 'lucide-react'
+import { AccountMenu, AccountPanel, Badge, BarEnd, Dialog, DialogTools, IconButton, Logo, SourceStrip } from './components/index.ts'
 import { coalPlants, prices } from './data/index.ts'
 import { initialsOf } from './lib/account.ts'
 import { blockAt, blockTime, fmt } from './lib/format.ts'
-import { useAccount, useFullPage, useHash, useNow, usePhone } from './lib/hooks.ts'
+import { UNLOCK, useAccount, useAddress, useFullPage, useHash, useMedia, useNow, usePhone } from './lib/hooks.ts'
 import { aimAt, type Target } from './lib/target.ts'
 import { SCREENS } from './mobile/screens.tsx'
 import { PhoneShell } from './mobile/Shell.tsx'
@@ -17,18 +17,18 @@ import { Epm } from './pages/Epm.tsx'
 import { Ies } from './pages/Ies.tsx'
 import { HomeLoader } from './pages/HomeLoader.tsx'
 import { Landing } from './pages/Landing.tsx'
+import { Unlock } from './pages/Premium.tsx'
 import { MarketMonitoring } from './pages/Market.tsx'
-import { PriceForecast } from './pages/Price.tsx'
 import { Vidyut, VidyutButton } from './pages/Vidyut.tsx'
 
 const loadSearch = () => import('./components/SearchPalette.tsx')
 const SearchPalette = lazy(loadSearch)
 
-const PAGES: Record<string, () => JSX.Element> = { home: HomeLoader, atlas: PowerAtlas, price: PriceForecast, market: MarketMonitoring, bess: Bess, ies: Ies, billing: Billing, epm: Epm }
+const PAGES: Record<string, () => JSX.Element> = { home: HomeLoader, atlas: PowerAtlas, market: MarketMonitoring, bess: Bess, ies: Ies, billing: Billing, epm: Epm }
 
 const peakPrice = Math.max(...prices.DAM.map((p) => p.forecast))
 const ALERTS = [
-  ...(peakPrice >= 8 ? [{ text: `Maximum DAM price forecast: ₹${fmt(peakPrice, 2)}/kWh`, status: 'DAM', path: '#/price/dam' }] : []),
+  ...(peakPrice >= 8 ? [{ text: `Maximum DAM price forecast: ₹${fmt(peakPrice, 2)}/kWh`, status: 'DAM', path: '#/market/dam' }] : []),
   ...coalPlants.filter((p) => p.status === 'Critical').map((p) => ({ text: `${p.plant}: ${fmt(p.days, 1)} days of coal stock`, status: 'Critical', path: '#/atlas/plants' })),
 ]
 /** The same page on desktop and phone. */
@@ -41,24 +41,29 @@ const sectionOf = (hash: string) => PAGES_IN_ORDER.find((s) => s.id === hash.spl
 /** Whether the address asks for one of the section's full views. */
 const hasView = (hash: string) => sectionOf(hash).views.some((v) => v.id === hash.split('/')[2])
 
-/** Takes the place of a page that needs a login. The address after #/login is where to go next, and Back skips the locked page. */
-function ToLogin({ hash }: { hash: string }) {
-  useEffect(() => { location.replace(`#/login/${hash.replace(/^#\//, '')}`) }, [hash])
+/** Takes the place of a page that is somewhere else, or behind the login. Back skips it. */
+function GoTo({ path }: { path: string }) {
+  useEffect(() => { location.replace(path) }, [path])
   return null
 }
 
-/** The bare address is the landing page, #/login and #/unlock the way in, and #/section the app. */
+/** The bare address is the landing page, #/login the way in, #/section the app, and #/unlock/section the Premium popup over it, after a login. */
 export function App() {
   const { account } = useAccount()
-  const hash = useHash()
+  const address = useAddress(), hash = useHash()
   const phone = usePhone()
   const fullPage = useFullPage()
-  if (/^#\/(login|unlock)(\/|$)/.test(hash)) return <Access />
+  const price = /^#\/((?:login|unlock)\/)?price(?:\/(dam|rtm))?(?:\/|$)/.exec(address) // Price Forecast had an address of its own once
+  if (price) return <GoTo path={`#/${price[1] ?? ''}market/${price[2] ?? 'forecast'}`} />
+  const live = /^#\/((?:login|unlock)\/)?atlas\/prices(?:\/|$)/.exec(address) // so did Market Price, under All India
+  if (live) return <GoTo path={`#/${live[1] ?? ''}market/realtime`} />
+  const unlocking = UNLOCK.test(address)
+  if (/^#\/login(\/|$)/.test(address) || (unlocking && !account)) return <Access />
   const home = /^#?\/?$/.test(hash)
   const section = sectionOf(hash), { id } = section
-  if (!home && !account && !isPublic(section)) return <ToLogin hash={hash} />
+  if (!home && !account && !isPublic(section)) return <GoTo path={`#/login/${hash.replace(/^#\//, '')}`} /> // what follows #/login is where to go next
   // One button for every page, so that it can move between its two forms.
-  return <>{home ? <Landing /> : <Shell />}{(home || (!phone && id !== 'vidyut')) && <VidyutButton bar={!home && id === 'atlas' && !(fullPage && hasView(hash))} />}</>
+  return <>{home ? <Landing /> : <Shell />}{(home || (!phone && id !== 'vidyut')) && <VidyutButton bar={!home && id === 'atlas' && !(fullPage && hasView(hash))} />}{unlocking && <Unlock />}</>
 }
 
 function Shell() {
@@ -70,7 +75,8 @@ function Shell() {
   const section = sectionOf(hash)
   const fullPage = useFullPage()
   const menu = fullPage && section.id !== 'vidyut' && section.views.length > 0 // the page fills it, see PageMenu
-  const [tools, setTools] = useState<HTMLElement | null>(null)
+  const [tools, setTools] = useState<HTMLElement | null>(null), [end, setEnd] = useState<HTMLElement | null>(null)
+  const roomy = useMedia('(min-width: 1100px)') // for the pickers beside the tabs
   const Page = section.id === 'vidyut' ? VidyutPage : (phone ? SCREENS : PAGES)[section.id]
 
   const page = <Page />
@@ -95,15 +101,16 @@ function Shell() {
       <header className="top">
         <a className="brand" href={account ? '#/home' : '#/'} aria-label="GNAi home"><Logo /></a>
         <nav className="sections" aria-label="Sections">{(account ? [HOME, ...TABS] : TABS).map((s) => { const Icon = account || isPublic(s) ? s.icon : Lock; return <a key={s.id} href={pathOf(s)} aria-label={s.label} aria-current={s === section ? 'page' : undefined}><Icon size={15} aria-hidden /><span>{s.label}</span><span className="short">{s.short}</span></a> })}</nav>
+        <Clock />
         <nav className="ent" aria-label={ENTERPRISE}>{SECTIONS.filter((s) => s.enterprise).map((s) => <a key={s.id} href={pathOf(s)} aria-current={s === section ? 'page' : undefined} title={`${s.label}: enterprise product, contact sales`}><i><s.icon size={14} aria-hidden /><Lock size={8} strokeWidth={3} aria-label="Locked" /></i>{s.label}</a>)}</nav>
         <IconButton className="search-open" label="Search (Ctrl K)" icon={Search} onPointerEnter={() => void loadSearch()} onClick={() => setOpen('search')} />
         <IconButton className="bell" label={`Alerts, ${ALERTS.length}`} icon={Bell} onClick={() => setOpen('alerts')}>{ALERTS.length > 0 && <em>{ALERTS.length}</em>}</IconButton>
         {account ? <AccountMenu section={section.id} /> : <a className="btn btn-primary login" href="#/login">Login</a>}
       </header>
-      <div className="nav-row">{menu ? <div className="nav-bar"><div ref={setTools} className="full-tools" /></div> : <p className="nav-page"><section.icon size={15} aria-hidden />{section.label}</p>}<Clock /></div>
+      <div className="nav-row">{menu ? <div className="nav-bar"><div ref={setTools} className="full-tools" /><div ref={setEnd} className="bar-end" /></div> : <p className="nav-page"><section.icon size={15} aria-hidden />{section.label}</p>}</div>
 
       <main key={section.id} className="page" aria-label={section.label}>
-        <DialogTools value={menu ? tools : null}>{page}</DialogTools>
+        <BarEnd value={menu && roomy ? end : null}><DialogTools value={menu ? tools : null}>{page}</DialogTools></BarEnd>
       </main>
       <SourceStrip />
       </div>}
@@ -133,10 +140,9 @@ function Clock() {
   const now = useNow()
   const block = blockAt(now)
   return (
-    <dl className="clock" title="Indian Standard Time. The bar shows how much of this 15-minute block has passed.">
-      <div><dt><CalendarDays size={15} strokeWidth={2} aria-hidden /><span className="sr">Current date</span></dt><dd>{new Date(now).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}</dd></div>
-      <div className="clock-time"><dt><Clock3 size={15} strokeWidth={2} aria-hidden /><span className="sr">Current time</span></dt><dd>{new Date(now).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' })} <small>IST</small></dd></div>
-      <div className="clock-block" style={{ backgroundSize: `${((now % 900_000) / 900_000) * 100}% 2px` }}><dt>Block {block + 1}</dt><dd>{blockTime(block)}–{blockTime(block + 1)}</dd></div>
+    <dl className="clock" title="Indian Standard Time. The ring shows how much of this 15-minute block has passed.">
+      <div className="clock-block" style={{ '--done': `${((now % 900_000) / 900_000) * 100}%` } as CSSProperties}><dt>Block {block + 1}</dt><dd>{blockTime(block)}–{blockTime(block + 1)}</dd></div>
+      <div className="clock-time"><dt className="sr">Current time and date</dt><dd>{new Date(now).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' })} <small>IST</small></dd><dd>{new Date(now).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}</dd></div>
     </dl>
   )
 }

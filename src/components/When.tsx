@@ -3,7 +3,7 @@ import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock3, Info, Moo
 import { allBut, fits, spanHours, spanOf, type Mode } from '../lib/blocks.ts'
 import { blockTime, fmt } from '../lib/format.ts'
 import { usePhone } from '../lib/hooks.ts'
-import { Dialog, InDialogHeader } from './Dialog.tsx'
+import { Dialog, InBarEnd } from './Dialog.tsx'
 
 /** What a page is narrowed to. No date is all of them. */
 export type When = {
@@ -160,7 +160,7 @@ export function BlockPicker({ span, mode, start, onChange }: { span: Span | null
 
 /** `period` is what the date button reads while no date is picked. The notes say what a choice cannot change on the page, and show while it is in use. */
 export type Choices = { period: string; what?: string; /** As 2026-12-30, or as 2026-12 for months. */ dates: string[]; /** 'rows' have hours of their own to match; 'figures' have one value for each block. */ blocks: 'rows' | 'figures'; dateNote?: string; blockNote?: string; /** While both are in use. */ bothNote?: string }
-/** A page with its date and time block pickers, at the end of the line of tabs. */
+/** A page with its date and time block pickers, at the right end of the second bar. */
 export function Narrow({ period, what = 'Date', dates, blocks, dateNote, blockNote, bothNote, children }: Choices & { children: ReactNode }) {
   const phone = usePhone()
   const [date, setDate] = useState(''), [span, setSpan] = useState<Span | null>(null), [picked, setMode] = useState<Mode>('include')
@@ -181,7 +181,7 @@ export function Narrow({ period, what = 'Date', dates, blocks, dateNote, blockNo
   const notes = [date && dateNote, span && blockNote, date && span && bothNote].filter(Boolean)
   return (
     <WhenContext value={when}>
-      {phone ? <div className="filters">{pickers}</div> : <InDialogHeader><div className="pages-when">{pickers}</div></InDialogHeader>}
+      {phone ? <div className="filters">{pickers}</div> : <InBarEnd><div className="pages-when">{pickers}</div></InBarEnd>}
       {notes.length > 0 && <p className="when-note" role="status"><Info size={14} aria-hidden />{notes.join(' ')}</p>}
       {children}
     </WhenContext>

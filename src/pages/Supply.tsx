@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Atom, Droplets, Factory, Flame, Leaf, MapPinned, Sun, Wind, type LucideIcon } from 'lucide-react'
-import { C, Chart, Donut, InDialogHeader, Overview, PageBody, Pager, Panel, Segmented, Select, ShareTiles, TablePanel, useWhen, type Column, type Fact } from '../components/index.ts'
+import { C, Chart, Donut, InDialogHeader, Overview, PageBody, Pager, Panel, Segmented, Select, ShareTiles, TablePanel, useWhen, type Column, type Fact, type TableOrChart, ViewToggle } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import { meanOf } from '../lib/blocks.ts'
 import { HZ_BAND } from '../lib/frequency.ts'
@@ -41,8 +41,8 @@ const POWER_TICKS = (() => {
  */
 const HZ = { unit: 'Hz', digits: 2, domain: [49.85, 50.15] as [number, number], ticks: [49.85, 49.9, 49.95, 50, 50.05, 50.1, 50.15], centre: 50, band: HZ_BAND, bandName: 'CERC band' }
 /** MW on the left, Hz on the right. Both have six equal bins, so one set of grid lines serves both and 50 Hz is the centre line. */
-export const PowerChart = ({ frequency = true, marks, markName }: { /** Blocks to tint. */ marks?: number[] | null; markName?: string; /** Also draw grid frequency and its band. Without it the axis runs on, block 1 to 96. */ frequency?: boolean }) => (
-  <Chart label={frequency ? 'Demand, generation and grid frequency' : 'Demand and generation'} data={POWER} x="block" continuous={!frequency} marks={marks} markName={markName} unit="MW" domain={[POWER_TICKS[0], POWER_TICKS[6]]} ticks={POWER_TICKS} right={frequency ? HZ : undefined} series={[
+export const PowerChart = ({ frequency = true, marks, markName }: { /** Blocks to tint. */ marks?: number[] | null; markName?: string; /** Also draw grid frequency and its band. */ frequency?: boolean }) => (
+  <Chart label={frequency ? 'Demand, generation and grid frequency' : 'Demand and generation'} data={POWER} x="block" xName="" marks={marks} markName={markName} unit="MW" domain={[POWER_TICKS[0], POWER_TICKS[6]]} ticks={POWER_TICKS} right={frequency ? HZ : undefined} series={[
     { key: 'actual', name: 'Demand', color: C[0] }, { key: 'generation', name: 'Generation', color: C[1] }, ...(frequency ? [{ key: 'frequency', name: 'Grid frequency', color: C[2], right: true }] : []),
   ]} />
 )
@@ -68,8 +68,8 @@ export function blockFigures(blocks: number[], name: string) {
   const { actual, generation, frequency } = meanOf(POWER, blocks), { solar, wind, hydro } = meanOf(d.generationCurve, blocks), gap = generation - actual
   return [
     { label: 'Demand', value: fmt(actual), unit: 'MW', sub: blocks.length > 1 ? `average, ${name}` : name }, { label: 'Generation', value: fmt(generation), unit: 'MW' },
-    { label: gap < 0 ? 'Deficit' : 'Surplus', value: fmt(Math.abs(gap)), unit: 'MW', tone: gap < 0 ? 'bad' as const : 'good' as const, sub: 'generation against demand' },
-    { label: 'Frequency', value: fmt(frequency, 2), unit: 'Hz' }, { label: 'RE share', value: fmt(((solar + wind + hydro) / generation) * 100, 1), unit: '%', sub: 'solar, wind, hydro' },
+    { label: gap < 0 ? 'Deficit' : 'Surplus', value: fmt(Math.abs(gap)), unit: 'MW', tone: gap < 0 ? 'bad' as const : 'good' as const },
+    { label: 'Frequency', value: fmt(frequency, 2), unit: 'Hz' }, { label: 'RE share', value: fmt(((solar + wind + hydro) / generation) * 100, 1), unit: '%' },
   ]
 }
 const sourceCurves = new Map<RegionFilter, SourceCurve[]>()
@@ -170,7 +170,7 @@ export function RegionWise() {
         { label: 'Energy met', value: fmt(sum((blocks ? blocks.map((b) => curve[b]) : curve).map((c) => c.actual)) / 4000), unit: 'MU' },
         { label: blocks ? 'Shortage' : 'Peak shortage', value: fmt(shortage), unit: 'MW', tone: shortage ? 'bad' : 'good', sub: `${short} ${short === 1 ? 'state' : 'states'}` },
         { label: 'Generation', value: fmt(sum(fuels.map((f) => f.gen))), unit },
-        { label: 'RE share', value: fmt(sum(fuels.filter((f) => isRe(f.fuel)).map((f) => f.share)), 1), unit: '%', sub: 'solar, wind, hydro' },
+        { label: 'RE share', value: fmt(sum(fuels.filter((f) => isRe(f.fuel)).map((f) => f.share)), 1), unit: '%' },
       ]}
       panes={[{ id: 'source', label: 'Generation', node: source }, demand, { id: 'curve', label: 'Curve', node: curves }]}
     />
@@ -440,10 +440,10 @@ const mixByRegion = (blocks: number[] | null) => d.REGIONS.map((r) => ({ region:
 /** Four equal steps, in whole 500s. */
 const MIX_STEP = 500 * Math.ceil(Math.max(...d.REGIONS.map((r) => sum(d.fuelsOf(r).map((f) => f.gen)))) / 2000)
 
-export type Tile = { id: string; label: string; /** Shown when pointed at. */ help?: string; /** MU without it. */ unit?: string; icon: LucideIcon; color: string; value: string; share: number; /** The value is not a part of a whole. */ whole?: boolean; facts: [label: string, value: string, unit: string][] }
+export type Tile = { id: string; label: string; /** MU without it. */ unit?: string; icon: LucideIcon; color: string; value: string; share: number; /** The value is not a part of a whole. */ whole?: boolean; facts: [label: string, value: string, unit: string][] }
 /** One soft tile for each source, or for each part of a market page. With `onPick` they are buttons that narrow the page to one; the same tile again shows all. */
 export const SourceTiles = ({ items, pick, onPick, slim }: { items: Tile[]; /** About half as high. */ slim?: boolean; pick?: string | null; onPick?: (id: string | null) => void }) => (
-  <div className={slim ? 'sw-tiles slim' : 'sw-tiles'} style={{ '--n': items.length } as CSSProperties}>{items.map(({ id, label, help, unit: of = 'MU', icon: Icon, color, value, share, whole, facts }) => {
+  <div className={slim ? 'sw-tiles slim' : 'sw-tiles'} style={{ '--n': items.length } as CSSProperties}>{items.map(({ id, label, unit: of = 'MU', icon: Icon, color, value, share, whole, facts }) => {
     const body = <>
       <span className="sw-head"><i aria-hidden><Icon size={16} /></i><span>{label}</span>{!whole && <b>{fmt(share, 1)}%</b>}</span>
       <span className="sw-value"><b>{value}</b> {of}</span>
@@ -451,7 +451,7 @@ export const SourceTiles = ({ items, pick, onPick, slim }: { items: Tile[]; /** 
       <span className="rc-facts">{facts.map(([k, v, unit]) => <span key={k}>{k}<b>{v} <small>{unit}</small></b></span>)}</span>
     </>
     const style = { '--c': color } as CSSProperties
-    return onPick ? <button key={id} type="button" title={help} style={style} aria-pressed={pick === id} onClick={() => onPick(pick === id ? null : id)}>{body}</button> : <div key={id} style={style}>{body}</div>
+    return onPick ? <button key={id} type="button" style={style} aria-pressed={pick === id} onClick={() => onPick(pick === id ? null : id)}>{body}</button> : <div key={id} style={style}>{body}</div>
   })}</div>
 )
 
@@ -497,7 +497,7 @@ function SourceDay({ curve, fuels, color, lines }: { curve: SourceCurve[]; fuels
   const row = at !== null ? curve[at] : blocks ? meanOf(curve, blocks) : curve[block]
   return (
     <div className="sw-day">
-      <Chart label="Generation in each block" yName={lines ? undefined : 'Total'} data={curve} x="block" continuous unit="MW" now={blocks ? undefined : block + 1} marks={blocks} markName={name} onPoint={setAt} series={[{ key: 'total', name: 'Total', color, type: 'soft' }, ...(lines ? fuels ?? [] : []).map((f) => { const [key, name, , tone] = sourceOf(f.fuel); return { key, name, color: tone } })]} />
+      <Chart label="Generation in each block" yName={lines ? undefined : 'Total'} data={curve} x="block" unit="MW" now={blocks ? undefined : block + 1} marks={blocks} markName={name} onPoint={setAt} series={[{ key: 'total', name: 'Total', color, type: 'soft' }, ...(lines ? fuels ?? [] : []).map((f) => { const [key, name, , tone] = sourceOf(f.fuel); return { key, name, color: tone } })]} />
       <p><span data-now={at == null || undefined}>{at != null ? row.title : blocks ? `${blocks.length > 1 ? 'Average, ' : ''}${name}` : `Now, ${row.title.replace('Block', 'block')}`}</span>Total <b>{fmt(row.total)}</b> MW</p>
       {fuels && <ul aria-label="Output of each source">{fuels.map((f) => {
         const [key, label, Icon, tone] = sourceOf(f.fuel)
@@ -516,7 +516,7 @@ function SourceDay({ curve, fuels, color, lines }: { curve: SourceCurve[]; fuels
 function AllSources({ region, filters }: SourceView) {
   const phone = usePhone(), wide = useMedia('(min-width: 1280px)')
   const [picked, setPick] = useState<string | null>(null)
-  const [right, setRight] = useState<'chart' | 'table'>('chart')
+  const [right, setRight] = useState<'chart' | 'table'>('table')
   const { blocks, name: hours } = useWhen(), on = hours && `, ${hours}`, unit = blocks ? 'MW' : 'MU', digits = blocks ? 0 : 1
   const pick = region === 'All' ? picked : null
   const fuels = fuelsIn(region, blocks).toSorted((a, b) => b.gen - a.gen)
@@ -524,7 +524,7 @@ function AllSources({ region, filters }: SourceView) {
   const stack = STACK.filter((s) => fuels.some((f) => f.fuel === s.name)), shown = stack.filter((s) => !pick || s.key === pick)
   const curve = curveOf(region), used = blocks ? blocks.map((b) => curve[b]) : curve
   const top = fuels[0], name = region === 'All' ? 'All India' : d.REGION_NAME[region]
-  const toggle = !phone && <Segmented label="Show" value={right} onChange={setRight} options={[{ value: 'chart', label: region === 'All' ? 'Regions' : 'Compare' }, { value: 'table', label: 'Table' }]} />
+  const toggle = !phone && <Segmented label="Show" value={right} onChange={setRight} options={[{ value: 'table', label: 'Table' }, { value: 'chart', label: region === 'All' ? 'Regions' : 'Compare' }]} />
   const columns: Column<(typeof fuels)[number]>[] = [
     { key: 'fuel', label: 'Source', render: (f) => <SourceName fuel={f.fuel} /> }, ...(region === 'All' || wide ? [{ key: 'gw', label: 'Installed', unit: 'GW', kind: 'num', digits: 1 }] as const : []), { key: 'gen', label: 'Generation', unit, kind: 'num', digits }, { key: 'share', label: 'Share', unit: '%', kind: 'num', digits: 1, bar: region === 'All' ? { max: 100, color: (f) => sourceOf(f.fuel)[3] } : undefined }, { key: 'plf', label: 'PLF/CUF', unit: '%', kind: 'num', digits: 1 },
   ]
@@ -532,8 +532,8 @@ function AllSources({ region, filters }: SourceView) {
   const only = shown.length === 1 ? shown[0] : null
   const chart = <Panel title={only ? `${only.name} through the day` : 'Generation through the day'}>
     {/* A new chart for each region: the library would stack added sources out of order. */}
-    {phone ? <Chart key={region} label="Generation by source in each block" data={curve} marks={blocks} markName={hours} x="block" continuous unit="MW" series={stack.map((s) => ({ ...s, type: 'area' as const }))} />
-      : pick && only ? <Chart key={pick} label={`${only.name} in each block`} data={curve} x="block" continuous unit="MW" marks={blocks} markName={hours} series={[{ ...only, type: 'soft' }]} />
+    {phone ? <Chart key={region} label="Generation by source in each block" data={curve} marks={blocks} markName={hours} x="block" unit="MW" series={stack.map((s) => ({ ...s, type: 'area' as const }))} />
+      : pick && only ? <Chart key={pick} label={`${only.name} in each block`} data={curve} x="block" unit="MW" marks={blocks} markName={hours} series={[{ ...only, type: 'soft' }]} />
         : <SourceDay curve={curve} fuels={region === 'All' ? undefined : fuels} color={region === 'All' ? C[0] : REGION_COLOR[region]} />}
   </Panel>
   if (phone) return (
@@ -577,13 +577,13 @@ function AllSources({ region, filters }: SourceView) {
       panes={[
         { id: 'region', label: 'Region', node: (
           <section className="region-hero" style={{ '--c': REGION_COLOR[region] } as CSSProperties} aria-label={`${name} region`}>
-            <header><i aria-hidden><MapPinned size={18} /></i><div><h2>{name} Region</h2><p>{fuels.length} sources, {top.fuel.toLowerCase()} the largest</p></div></header>
+            <header><i aria-hidden><MapPinned size={18} /></i><div><h2>{name} Region</h2><p>{fuels.length} sources</p></div></header>
             <p className="region-peak"><span>Generation</span><b>{fmt(gen, digits)}</b> {unit} <small>{hours || 'full day'}</small></p>
             <div className="sw-ring">
               <svg viewBox="0 0 120 120" aria-hidden>{fuels.map((f, n) => <circle key={f.fuel} transform="rotate(-90 60 60)" cx="60" cy="60" r="48" pathLength="100" stroke={sourceOf(f.fuel)[3]} strokeDasharray={`${Math.max(f.share - 0.7, 0.3)} 100`} strokeDashoffset={-sum(fuels.slice(0, n).map((x) => x.share))} />)}</svg>
               <p><b>{fmt((re / gen) * 100, 1)}%</b>Renewable</p>
             </div>
-            <dl>{([['Of All India', fmt((gen / sum(fuelsIn('All', blocks).map((f) => f.gen))) * 100, 1), '%', 'by generation', REGION_COLOR[region]], ['Installed', fmt(gw, 1), 'GW', 'all sources', C[1]], ['Renewable', fmt(re, digits), unit, 'solar, wind, hydro', '#2E8B57'], ['Conventional', fmt(gen - re, digits), unit, `${fmt(100 - (re / gen) * 100, 1)}%`, '#64748B']] as const).map(([k, v, unit, note, color]) => <div key={k} style={{ '--t': color } as CSSProperties}><dt>{k}</dt><dd>{v} <small>{unit}</small></dd><dd className="note">{note}</dd></div>)}</dl>
+            <dl>{([['Of All India', fmt((gen / sum(fuelsIn('All', blocks).map((f) => f.gen))) * 100, 1), '%', '', REGION_COLOR[region]], ['Installed', fmt(gw, 1), 'GW', '', C[1]], ['Renewable', fmt(re, digits), unit, '', '#2E8B57'], ['Conventional', fmt(gen - re, digits), unit, `${fmt(100 - (re / gen) * 100, 1)}%`, '#64748B']] as const).map(([k, v, unit, note, color]) => <div key={k} style={{ '--t': color } as CSSProperties}><dt>{k}</dt><dd>{v} <small>{unit}</small></dd>{note && <dd className="note">{note}</dd>}</div>)}</dl>
           </section>
         ) },
         { id: 'curve', label: 'Through the day', node: chart },
@@ -614,7 +614,7 @@ function ReStates({ rows }: { rows: typeof RE_STATES }) {
 }
 
 function Renewable({ region, filters }: SourceView) {
-  const [right, setRight] = useState<'chart' | 'table'>('chart')
+  const [right, setRight] = useState<TableOrChart>('table')
   const { blocks, name: hours } = useWhen(), on = hours && `, ${hours}`, unit = blocks ? 'MW' : 'MU', digits = blocks ? 0 : 1
   const [solar, wind, hydro] = [0, 1, 2].map((i) => sum((region === 'All' ? d.REGIONS : [region]).map((r) => reOf(r)[i])))
   const total = solar + wind + hydro
@@ -631,7 +631,7 @@ function Renewable({ region, filters }: SourceView) {
   /** A tile's figure: MU of the day, or the average MW in the blocks picked. */
   const figure = (key: 'total' | 'solar' | 'wind' | 'hydro', mu: number, of: number) => (row ? { value: fmt(row[key] ?? 0), unit, share: pctOf(row[key] ?? 0, key === 'total' ? sum(fuels.map((f) => f.gen)) : row.total) } : { value: fmt(mu, 1), unit, share: (mu / of) * 100 })
   const phone = usePhone()
-  const toggle = <Segmented label="Show" value={right} onChange={setRight} options={[{ value: 'chart', label: 'Chart' }, { value: 'table', label: 'Table' }]} />
+  const toggle = <ViewToggle value={right} onChange={setRight} />
   const reGw = sum(fuels.filter((f) => isRe(f.fuel)).map((f) => f.gw)), allRe = sum(fuelsIn('All', blocks).filter((f) => isRe(f.fuel)).map((f) => f.gen))
   const tiles: Tile[] = [
     { id: 'all', label: `${region === 'All' ? 'All' : region} renewable`, icon: Leaf, color: region === 'All' ? '#2E8B57' : REGION_COLOR[region], ...figure('total', total, sum(fuels.map((f) => f.gen))), facts: [['Installed', fmt(reGw, 1), 'GW'], ['CUF', fmt(row ? now / (reGw * 10) : (total / (reGw * 24)) * 100, 1), '%'], ...(region === 'All' ? [] : [['Of All India RE', fmt((now / allRe) * 100, 1), '%']] as Tile['facts'])] },
@@ -650,7 +650,7 @@ function Renewable({ region, filters }: SourceView) {
         { label: 'Solar', ...figure('solar', solar, 1), sub: peak('solar') },
         { label: 'Wind', ...figure('wind', wind, 1), sub: peak('wind') },
         { label: 'Hydro', ...figure('hydro', hydro, 1), sub: peak('hydro') },
-        { label: 'Installed RE', value: fmt(sum(d.fuelsOf(region).filter((f) => isRe(f.fuel)).map((f) => f.gw)), 1), unit: 'GW', sub: 'solar, wind, hydro' },
+        { label: 'Installed RE', value: fmt(sum(d.fuelsOf(region).filter((f) => isRe(f.fuel)).map((f) => f.gw)), 1), unit: 'GW' },
       ]}
       kpiRows={2}
       columns="11fr 9fr"
@@ -702,22 +702,15 @@ export const DAY_MU = { demand: sum(POWER.map((p) => p.actual)) / 4000, generati
 /** All India on one page: demand and supply, renewable generation, reservoirs and coal. The last two panels open their own full views, by their link ids. */
 function AllIndia() {
   const { blocks, name } = useWhen(), unit = blocks ? 'MW' : 'MU', digits = blocks ? 0 : 1
-  const peak = peakOf(POWER, (c) => c.actual)
-  const [stock, norm] = (['stock', 'norm'] as const).map((k) => sum(d.coalPlants.map((p) => p[k])))
+  const block = useBlock(), figures = blockFigures(blocks ?? [block], name)
+  /** Figures of the running block, or the average of the blocks picked, which is not live. */
+  const pill = (...labels: string[]) => <p className="live live-figures">{!blocks && <i aria-hidden />}{figures.filter((f) => labels.includes(f.label)).map((f) => <span key={f.label}>{f.label} <b>{f.value} {f.unit}</b></span>)}</p>
   return (
     <Overview
-      kpis={blocks ? blockFigures(blocks, name) : [
-        { label: 'Demand', value: fmt(sum(POWER.map((p) => p.actual)) / 4000), unit: 'MU' },
-        { label: 'Generation', value: fmt(sum(d.fuels.map((f) => f.gen))), unit: 'MU' },
-        { label: 'Peak demand', value: fmt(peak.actual), unit: 'MW', sub: `Block ${peak.block}, ${peak.time}` },
-        { label: 'Frequency', value: fmt(avg(d.frequencyCurve), 2), unit: 'Hz', sub: 'average' },
-        { label: 'RE share', value: fmt(RE_SHARE, 1), unit: '%', sub: 'solar, wind, hydro' },
-        { label: 'Coal stock', value: fmt(stock / 1000, 1), unit: 'Mt', sub: `${fmt((stock / norm) * 100)}% of normative` },
-      ]}
       columns="65fr 35fr" areas={['demand sources', 'reservoir sources']}
       panels={[
-        { id: 'demand', title: 'Demand Supply Position', node: <PowerChart marks={blocks} markName={name} /> },
-        { id: 'sources', title: `Renewable Generation${name && `, ${name}`}`, View: SourceWise, wide: true, node: (
+        { id: 'demand', title: 'Demand Supply Position', actions: pill('Demand', 'Generation', 'Frequency'), node: <PowerChart marks={blocks} markName={name} /> },
+        { id: 'sources', title: `Renewable Generation${name && `, ${name}`}`, actions: pill('RE share'), View: SourceWise, wide: true, node: (
           <div className="shares">
             <section><h3>Region-wise share</h3><Donut items={reByRegion(blocks)} name="Region" valueName="Generation" unit={unit} digits={digits} /></section>
             <section><h3>Source-wise share</h3><ShareTiles items={reBySource(blocks)} unit={unit} digits={digits} /></section>

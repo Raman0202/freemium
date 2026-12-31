@@ -17,6 +17,8 @@ const PHONE = '(max-width: 767px), (max-height: 500px) and (pointer: coarse)'
 /** Too small for two panels side by side: show one at a time */
 export const useCompact = () => useMedia('(max-width: 1099px), (max-height: 520px)')
 
+/** #/unlock/section/view: the way to Premium, a popup over the section's page. */
+export const UNLOCK = /^#\/unlock(?:\/([^/]*))?(?:\/.*)?$/
 /** The address on screen while the browser takes its picture of the old page for a transition; null the rest of the time. */
 let held: string | null = null
 let latest: ViewTransition | undefined
@@ -27,7 +29,7 @@ addEventListener('hashchange', (e) => {
   const from = held ?? new URL(e.oldURL).hash, way = wayOf(from, location.hash, PAGES_IN_ORDER.map((s) => s.id))
   const root = document.documentElement
   // Tabs and full views only slide the menu's highlight: moving the page as well looks like a reload.
-  const still = way === 'tab' || way === 'open' || way === 'close'
+  const still = way === 'tab' || way === 'open' || way === 'close' || UNLOCK.test(from) || UNLOCK.test(location.hash) // the last two: a popup over the page
   if (still || !document.startViewTransition || matchMedia(`${PHONE}, (prefers-reduced-motion: reduce)`).matches) return showPage()
   held = from
   root.dataset.way = way
@@ -36,7 +38,10 @@ addEventListener('hashchange', (e) => {
   move.ready.catch(() => {}) // skipped, for a newer page change or a hidden tab
   move.finished.finally(() => { if (latest === move) delete root.dataset.way })
 })
-export const useHash = () => useSyncExternalStore((cb) => { readers.add(cb); return () => { readers.delete(cb) } }, () => held ?? location.hash)
+/** The address as it is. */
+export const useAddress = () => useSyncExternalStore((cb) => { readers.add(cb); return () => { readers.delete(cb) } }, () => held ?? location.hash)
+/** The address of the page on screen: under the Premium popup, that of its section. */
+export const useHash = () => useAddress().replace(UNLOCK, (_, id?: string) => `#/${id || 'home'}`)
 
 const onStorage = (cb: () => void) => { addEventListener('storage', cb); return () => removeEventListener('storage', cb) }
 /** Who is signed in and what they may open, kept in this browser. A stand-in: take it from the session once sign-in and payment exist, and enforce it on the server. */

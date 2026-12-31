@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
-import { Check, ChevronDown, Search, type LucideIcon } from 'lucide-react'
+import { ChartSpline, Check, ChevronDown, Search, Table2, type LucideIcon } from 'lucide-react'
 import { usePhone } from '../lib/hooks.ts'
 import { PickSheet } from '../mobile/kit.tsx'
 
@@ -27,7 +27,18 @@ export const Badge = ({ children, tone }: { children: string; tone?: Tone }) => 
 
 export type Option<T extends string> = { value: T; label: string; icon?: LucideIcon }
 /** Segmented toggle with a sliding pill. `variant="bar"` is the full-width top bar. `variant="pages"` is the level under it: a grey toggle with a solid teal pill. */
-export function Segmented<T extends string>({ options, value, onChange, label, variant = 'track' }: { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string; variant?: 'track' | 'bar' | 'pages' }) {
+type SegmentedProps<T extends string> = { options: Option<T>[]; value: T; onChange: (v: T) => void; label: string; variant?: 'track' | 'bar' | 'pages' }
+/** On phones, five or more long names do not fit side by side: they become a button with a sheet, so none is cut off. */
+export function Segmented<T extends string>(props: SegmentedProps<T>) {
+  const { options, value, onChange, label } = props, letters = options.reduce((n, o) => n + o.label.length, 0)
+  return usePhone() && options.length > 4 && letters > 32 ? <PickSheet label={label} options={options} value={value} onChange={onChange} /> : <Track {...props} />
+}
+/** Toggles that only apply to some choices of the toggle after them. They slide in and out on its left, so that one stays in place; on phones they go under it. */
+export const SubToggles = ({ open, children }: { open: boolean; children: ReactNode }) => <div className="sub-toggles" inert={!open}><div>{children}</div></div>
+export type TableOrChart = 'table' | 'chart'
+/** Switches a panel between its table, which comes first, and its chart. */
+export const ViewToggle = ({ value, onChange }: { value: TableOrChart; onChange: (v: TableOrChart) => void }) => <Segmented label="View" value={value} onChange={onChange} options={[{ value: 'table', label: 'Table', icon: Table2 }, { value: 'chart', label: 'Chart', icon: ChartSpline }]} />
+function Track<T extends string>({ options, value, onChange, label, variant = 'track' }: SegmentedProps<T>) {
   const track = useRef<HTMLDivElement>(null)
   const [pill, setPill] = useState({ x: 0, w: 0 })
   useLayoutEffect(() => {

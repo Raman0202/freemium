@@ -1,17 +1,17 @@
-import { useId, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check, ChevronDown, ChevronRight, Flame, Gauge, IndianRupee, Lock, RotateCcw, Scale, ShoppingCart, TrendingDown, Users, Waves, Zap, type LucideIcon } from 'lucide-react'
+import { useId, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check, ChevronDown, ChevronRight, Lock, RotateCcw } from 'lucide-react'
 import type { Column } from '../components/DataTable.tsx'
 import { Badge, type Kpi } from '../components/controls.tsx'
 import { Dialog } from '../components/Dialog.tsx'
 import { LevelTwo } from '../components/Overview.tsx'
 import type { Pane } from '../components/layout.tsx'
+import { runsOf } from '../lib/blocks.ts'
 import { roundTicks } from '../lib/ticks.ts'
 import { curve, type Point } from '../lib/curve.ts'
 import { blockTime, dateText, fmt, fmtSigned, sum } from '../lib/format.ts'
 import { useAccount, useBlock, useLinkedView, useSize } from '../lib/hooks.ts'
 import { sortRows, type Cell, type Sort } from '../lib/sort.ts'
-import { brief, type Finding } from './brief.ts'
-import { slideTo, useGlide } from './motion.ts'
+import { useGlide } from './motion.ts'
 
 /* ---------- Day chart ---------- */
 
@@ -24,27 +24,48 @@ export function useScrub() {
 export type Scrub = ReturnType<typeof useScrub>
 export const blockSpan = (b: number) => `${blockTime(b)}–${blockTime(b + 1)}`
 
-export type Trace = { name: string; color: string; values: number[]; dashed?: boolean; /** Columns from zero, for values with a sign. */ bars?: boolean; /** Colour of columns below zero. */ below?: string; /** Low and high of each block, shaded behind the line. */ band?: [number, number][]; /** Printed above the chart only, for a line that would hide under another. */ quiet?: boolean }
-type DayChartProps = { label: string; traces: Trace[]; scrub: Scrub; unit: string; digits?: number; /** Values with a grid line. The plot runs from the first to the last, or over `domain`. */ ticks: number[]; domain?: [number, number]; /** Range that values should stay in: shaded, and the line turns red outside it. */ target?: [number, number]; /** Areas one on top of the other, first at the bottom. */ stack?: boolean; /** Mark the day's highest and lowest value. */ extremes?: boolean; height?: number }
+export type Trace = { name: string; color: string; values: number[]; dashed?: boolean; /** Columns from zero, for values with a sign. */ bars?: boolean; /** Colour of columns below zero. */ below?: string; /** Low and high of each block, shaded behind the line. */ band?: [number, number][]; /** Prints the band above the chart under this name. */ bandName?: string; /** Printed above the chart only, for a line that would hide under another. */ quiet?: boolean }
+type DayChartProps = { label: string; traces: Trace[]; scrub: Scrub; unit: string; digits?: number; /** Values with a grid line. The plot runs from the first to the last, or over `domain`. */ ticks: number[]; domain?: [number, number]; /** Range that values should stay in: shaded, and the line turns red outside it. */ target?: [number, number]; /** Areas one on top of the other, first at the bottom. */ stack?: boolean; /** Mark the day's highest and lowest value. */ extremes?: boolean; height?: number; /** Shaded parts of the day, from and to in blocks. */ zones?: { from: number; to: number; name: string; color: string }[]; /** A line that values cannot pass, such as a price cap. */ limit?: { y: number; label: string }; /** Blocks picked on the page: tinted. */ marks?: number[] | null }
 
 const PAD = { top: 26, bottom: 22, left: 2, right: 38 }
 const RED = '#D64545'
-const short = (v: number, digits: number) => (Math.abs(v) >= 1000 ? `${fmt(v / 1000)}k` : fmt(v, digits))
+const short = (v: number, digits: number) => (Math.abs(v) >= 1000 ? `${fmt(v / 1000, Number.isInteger(v / 1000) ? 0 : 1)}k` : fmt(v, digits))
+/** What makes a plot a slider: a sideways drag, a tap or the arrow keys pick one of `count` places. Up and down still scrolls the page. */
+function pickBy(from: RefObject<number | null>, { count, last = count - 1, at, wide, page, set }: { count: number; /** The last place with a value. */ last?: number; at: number; wide: number; page: number; set: (i: number) => void }) {
+  const put = (i: number) => set(Math.max(0, Math.min(last, i)))
+  const pick = (e: PointerEvent<HTMLElement>) => put(Math.floor(((e.clientX - e.currentTarget.getBoundingClientRect().left - PAD.left) / wide) * count))
+  const lift = () => { from.current = null }
+  return {
+    className: 'm-plot', role: 'slider', tabIndex: 0, 'aria-valuemin': 1, 'aria-valuemax': last + 1, 'aria-valuenow': at + 1,
+    onKeyDown: (e: KeyboardEvent) => {
+      const next = { ArrowRight: at + 1, ArrowLeft: at - 1, PageUp: at + page, PageDown: at - page, Home: 0, End: last }[e.key]
+      if (next === undefined) return
+      e.preventDefault()
+      put(next)
+    },
+    onPointerDown: (e: PointerEvent<HTMLElement>) => { from.current = e.clientX },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => { if (from.current !== null && Math.abs(e.clientX - from.current) > 5) pick(e) },
+    onPointerUp: (e: PointerEvent<HTMLElement>) => { if (from.current !== null) pick(e); lift() },
+    onPointerCancel: lift, onPointerLeave: lift,
+  }
+}
+const tickDigits = (ticks: number[]) => (ticks.every(Number.isInteger) ? 0 : ticks.every((n) => Number.isInteger(+(n * 10).toFixed(6))) ? 1 : 2)
+
 /**
- * One day of 96 blocks, read by touch. Drag sideways (or use arrow keys) and the figures above follow;
+ * One day of 96 blocks, or the part of it so far, read by touch. Drag sideways (or use arrow keys) and the figures above follow;
  * dragging up or down still scrolls the page.
  */
-export function DayChart({ label, traces: given, scrub, unit, digits = 0, ticks, domain, target, stack, extremes, height = 200 }: DayChartProps) {
+export function DayChart({ label, traces: given, scrub, unit, digits = 0, ticks, domain, target, stack, extremes, height = 200, zones, limit, marks }: DayChartProps) {
   const id = useId()
   const [ref, w] = useSize<HTMLDivElement>()
   const from = useRef<number | null>(null) // where the finger went down
-  const { at, now, setPin } = scrub
+  const { now, setPin } = scrub, last = given[0].values.length - 1, at = Math.min(scrub.at, last)
   // Lines and bands move to a new market or battery together; the figures printed above are always the real ones.
   const drawn = useGlide(given.flatMap((t) => [...t.values, ...(t.band?.flat() ?? [])]))
   let used = 0
   const traces = given.map((t) => {
-    const values = drawn.slice(used, (used += 96))
-    const flat = t.band && drawn.slice(used, (used += 192))
+    const values = drawn.slice(used, (used += t.values.length))
+    const flat = t.band && drawn.slice(used, (used += t.band.length * 2))
     return { ...t, values, band: flat && t.band!.map((_, i): [number, number] => [flat[i * 2], flat[i * 2 + 1]]) }
   }).filter((t) => !t.quiet)
   const [low, high] = domain ?? [ticks[0], ticks.at(-1)!]
@@ -54,37 +75,29 @@ export function DayChart({ label, traces: given, scrub, unit, digits = 0, ticks,
   const points = (v: number[]) => v.map((n, i): Point => [x(i), y(n)])
   const between = (top: number[], bottom: number[]) => `${curve(points(top))}${curve(points(bottom).reverse()).replace('M', 'L')}Z`
   // Top edge of each stacked area.
-  const tops = traces.map((_, i) => Array.from({ length: 96 }, (_, b) => sum(traces.slice(0, i + 1).map((t) => t.values[b]))))
+  const tops = traces.map((_, i) => Array.from({ length: last + 1 }, (_, b) => sum(traces.slice(0, i + 1).map((t) => t.values[b]))))
   const edge = (i: number) => (stack ? tops[i] : traces[i].values)
   const main = traces.findIndex((t) => !t.dashed)
   const peaks = extremes ? [Math.max, Math.min].map((of, i) => { const v = traces[main].values, value = of(...v); return { b: v.indexOf(value), value, dy: i ? 17 : -9 } }) : []
-  const pick = (e: PointerEvent<HTMLElement>) => {
-    const left = e.currentTarget.getBoundingClientRect().left + PAD.left
-    setPin(Math.max(0, Math.min(95, Math.floor(((e.clientX - left) / wide) * 96))))
-  }
-  const keys = (e: KeyboardEvent) => {
-    const next = { ArrowRight: at + 1, ArrowLeft: at - 1, PageUp: at + 4, PageDown: at - 4, Home: 0, End: 95 }[e.key]
-    if (next === undefined) return
-    e.preventDefault()
-    setPin(Math.max(0, Math.min(95, next)))
-  }
   const time = Math.max(22, Math.min(w - 22, x(at)))
   return (
     <div className={stack ? 'm-day stack' : 'm-day'}>
-      <ul className="m-read">{given.map((t) => <li key={t.name}><i className={t.dashed ? 'dash' : ''} style={{ color: t.below && t.values[at] < 0 ? t.below : t.color }} /><span>{t.name}</span><b>{fmt(t.values[at], digits)}</b></li>)}</ul>
-      <div ref={ref} className="m-plot" style={{ height }} role="slider" tabIndex={0} aria-label={`${label}, by 15-minute block`} aria-valuemin={1} aria-valuemax={96} aria-valuenow={at + 1}
-        aria-valuetext={`${blockSpan(at)}. ${given.map((t) => `${t.name} ${fmt(t.values[at], digits)} ${unit}`).join(', ')}`} onKeyDown={keys}
-        onPointerDown={(e) => { from.current = e.clientX }} onPointerMove={(e) => from.current !== null && Math.abs(e.clientX - from.current) > 5 && pick(e)}
-        onPointerUp={(e) => { if (from.current !== null) pick(e); from.current = null }} onPointerCancel={() => { from.current = null }} onPointerLeave={() => { from.current = null }}>
+      <ul className="m-read">{given.map((t) => <li key={t.name}><i className={t.dashed ? 'dash' : ''} style={{ color: t.below && t.values[at] < 0 ? t.below : t.color }} /><span>{t.name}</span><b>{fmt(t.values[at], digits)}</b></li>)}
+        {given.map((t) => t.band && t.bandName && <li key={t.bandName}><i className="range" style={{ color: t.color }} /><span>{t.bandName}</span><b>{t.band[at].map((v) => fmt(v, digits)).join('–')}</b></li>)}</ul>
+      <div ref={ref} style={{ height }} aria-label={`${label}, by 15-minute block`} {...pickBy(from, { count: 96, last, at, wide, page: 4, set: setPin })}
+        aria-valuetext={`${blockSpan(at)}. ${given.map((t) => `${t.name} ${fmt(t.values[at], digits)} ${unit}`).join(', ')}`}>
         {w > 0 && (
           <svg width={w} height={height} aria-hidden>
             <defs>
               {traces.map((t, i) => <linearGradient key={t.name} id={`${id}f${i}`} x1="0" x2="0" y1="0" y2="1"><stop stopColor={t.color} stopOpacity=".26" /><stop offset="1" stopColor={t.color} stopOpacity="0" /></linearGradient>)}
               {target && <clipPath id={`${id}out`}><rect width={w} height={y(target[1])} /><rect y={y(target[0])} width={w} height={height} /></clipPath>}
             </defs>
+            {zones?.map((z) => <g key={z.name}><rect x={PAD.left + (z.from / 96) * wide} width={((z.to - z.from) / 96) * wide} y={PAD.top} height={base - PAD.top} fill={z.color} opacity={0.08} /><text className="zone" x={PAD.left + ((z.from + z.to) / 192) * wide} y={PAD.top + 14} textAnchor="middle" style={{ fill: z.color }}>{z.name}</text></g>)}
+            {marks && marks.length < 96 && runsOf(marks).map(([a, b]) => <rect key={a} className="marked" x={PAD.left + (a / 96) * wide} width={((b - a + 1) / 96) * wide} y={PAD.top} height={base - PAD.top} />)}
             {target && <rect className="target" x={PAD.left} width={wide} y={y(target[1])} height={y(target[0]) - y(target[1])} rx={4} />}
-            {ticks.map((t) => <g key={t}><line className="grid" x1={PAD.left} x2={PAD.left + wide} y1={y(t)} y2={y(t)} /><text x={w} y={y(t) + 4} textAnchor="end">{short(t, ticks.every(Number.isInteger) ? 0 : ticks.every((n) => Number.isInteger(n * 10)) ? 1 : 2)}</text></g>)}
-            {[0, 24, 48, 72, 96].map((b) => <text key={b} x={PAD.left + (b / 96) * wide} y={height - 4} textAnchor={b === 0 ? 'start' : 'middle'}>{b === 96 ? '24:00' : blockTime(b)}</text>)}
+            {ticks.map((t) => <g key={t}><line className="grid" x1={PAD.left} x2={PAD.left + wide} y1={y(t)} y2={y(t)} /><text x={w} y={y(t) + 4} textAnchor="end">{short(t, tickDigits(ticks))}</text></g>)}
+            {[0, 24, 48, 72, 96].filter((b) => wide > 240 || b % 48 === 0).map((b) => <text key={b} x={PAD.left + (b / 96) * wide} y={height - 4} textAnchor={b === 0 ? 'start' : 'middle'}>{b === 96 ? '24:00' : blockTime(b)}</text>)}
+            {limit && <g><line className="limit" x1={PAD.left} x2={PAD.left + wide} y1={y(limit.y)} y2={y(limit.y)} /><text x={PAD.left + 2} y={y(limit.y) + (y(limit.y) < PAD.top + 14 ? 13 : -5)}>{limit.label}</text></g>}
             <g className="draw">
               {traces.map((t, i) => {
                 const path = curve(points(edge(i)))
@@ -93,7 +106,7 @@ export function DayChart({ label, traces: given, scrub, unit, digits = 0, ticks,
                   <g key={t.name}>
                     {t.band && <path d={between(t.band.map((b) => b[1]), t.band.map((b) => b[0]))} fill={t.color} opacity={0.14} />}
                     {stack && <path d={between(tops[i], i ? tops[i - 1] : tops[0].map(() => low))} fill={t.color} opacity={0.88} />}
-                    {!stack && i === main && !t.band && !target && <path d={`${path}L${x(95)} ${base}L${x(0)} ${base}Z`} fill={`url(#${id}f${i})`} />}
+                    {!stack && i === main && !t.band && !target && <path d={`${path}L${x(last)} ${base}L${x(0)} ${base}Z`} fill={`url(#${id}f${i})`} />}
                     <path className={i === main ? 'main' : undefined} d={path} fill="none" stroke={stack ? '#fff' : t.color} strokeWidth={stack ? 1 : t.dashed ? 1.5 : 2.25} strokeDasharray={t.dashed ? '2 5' : undefined} strokeLinejoin="round" strokeLinecap="round" />
                     {target && <path d={path} fill="none" stroke={RED} strokeWidth={2.25} strokeLinecap="round" clipPath={`url(#${id}out)`} />}
                   </g>
@@ -101,7 +114,7 @@ export function DayChart({ label, traces: given, scrub, unit, digits = 0, ticks,
               })}
             </g>
             {peaks.map((p) => Math.abs(p.b - at) > 9 && <g key={p.dy}><circle className="peak" cx={x(p.b)} cy={y(p.value)} r={3} stroke={traces[main].color} /><text className="value" x={Math.max(26, Math.min(PAD.left + wide - 26, x(p.b)))} y={y(p.value) + p.dy} textAnchor="middle">{fmt(p.value, digits)}</text></g>)}
-            {at !== now && <line className="now" x1={x(now)} x2={x(now)} y1={PAD.top} y2={base} />}
+            {at !== now && now <= last && <line className="now" x1={x(now)} x2={x(now)} y1={PAD.top} y2={base} />}
             <line className="cursor" x1={x(at)} x2={x(at)} y1={18} y2={base} />
             <g className="time" transform={`translate(${time} 9)`}><rect x={-21} y={-9} width={42} height={18} rx={9} /><text y={4} textAnchor="middle">{blockTime(at)}</text></g>
             {traces.map((t, i) => {
@@ -116,15 +129,64 @@ export function DayChart({ label, traces: given, scrub, unit, digits = 0, ticks,
   )
 }
 /** Day chart with a block reading of its own, for full views. A stack starts at zero and adds its total to the reading. */
-export function DayPlot({ fit, ...props }: Omit<DayChartProps, 'scrub' | 'ticks'> & { /** Lines only: start near the lowest value, not at zero. */ fit?: boolean }) {
-  const scrub = useScrub(), { traces, stack, digits = 0, unit } = props
-  const totals = Array.from({ length: 96 }, (_, b) => sum(traces.map((t) => t.values[b]))), all = stack ? totals : traces.flatMap((t) => t.values)
-  const ticks = roundTicks(fit && !stack ? Math.min(...all) : Math.min(0, ...all), Math.max(...all) || 1)
-  return <>
+export function DayPlot({ fit, ...props }: Omit<DayChartProps, 'scrub' | 'ticks'> & { ticks?: number[]; /** Lines only: start near the lowest value, not at zero. */ fit?: boolean }) {
+  const day = useScrub(), { traces, stack, digits = 0, unit } = props, count = traces[0].values.length
+  const scrub = { ...day, at: Math.min(day.at, count - 1) }
+  const totals = Array.from({ length: count }, (_, b) => sum(traces.map((t) => t.values[b]))), all = stack ? totals : traces.flatMap((t) => [...t.values, ...(t.band?.flat() ?? [])])
+  const ticks = props.ticks ?? roundTicks(fit && !stack ? Math.min(...all) : Math.min(0, ...all), Math.max(...all) || 1)
+  return <div className="m-dayplot">
     <BlockLine scrub={scrub} />
     {stack && traces.length > 1 && <p className="m-total"><b>{fmt(totals[scrub.at], digits)}</b> {unit}</p>}
     <DayChart {...props} scrub={scrub} ticks={ticks} />
-  </>
+  </div>
+}
+export type ColumnSeries = { name: string; color: string; values: (number | null)[]; /** A line, not columns. */ line?: boolean; dashed?: boolean; /** One on top of the other; below zero, one under the other. */ stack?: boolean; /** Colour of columns below zero. */ below?: string }
+/** Days, months or regions side by side, read by touch like a day: the figures of the column picked stand above the plot. */
+export function ColumnChart({ label, names, series, unit, digits = 0, ticks: given, limit, start, height = 240 }: { label: string; names: { /** Under the axis. */ short: string; full: string }[]; series: ColumnSeries[]; unit: string; digits?: number; ticks?: number[]; limit?: { y: number; label: string }; /** Column read at first. */ start: number; height?: number }) {
+  const [ref, w] = useSize<HTMLDivElement>(), from = useRef<number | null>(null)
+  const [pin, setPin] = useState<number | null>(null)
+  const count = names.length, at = Math.min(pin ?? start, count - 1), wide = w - PAD.left - PAD.right, slot = wide / count
+  const stacked = series.filter((s) => s.stack), side = series.filter((s) => !s.stack && !s.line), lines = series.filter((s) => s.line)
+  const total = (i: number, sign: 1 | -1) => sum(stacked.map((s) => Math.max(0, (s.values[i] ?? 0) * sign))) * sign
+  const all = [...names.flatMap((_, i) => [total(i, 1), total(i, -1)]), ...[...side, ...lines].flatMap((s) => s.values.filter((v) => v !== null))]
+  const ticks = given ?? roundTicks(Math.min(0, ...all), Math.max(0, ...all) || 1), low = ticks[0], high = ticks.at(-1)!
+  // Names stay level. Few and long: on two lines. Many: every second, third... counted from the last.
+  const width = (s: string) => s.length * 6.2 + 8, longest = Math.max(...names.map((n) => width(n.short)))
+  const broken = count <= 7 && longest > slot, every = broken ? 1 : Math.max(1, Math.ceil(longest / slot))
+  const base = height - PAD.bottom - (broken ? 13 : 0)
+  const x = (i: number) => PAD.left + (i + 0.5) * slot, y = (v: number) => PAD.top + (1 - (Math.min(high, Math.max(low, v)) - low) / (high - low)) * (base - PAD.top)
+  const groups = side.length + (stacked.length ? 1 : 0), thick = Math.min(30, (slot * (groups > 1 ? 0.8 : 0.68)) / Math.max(1, groups))
+  const left = (i: number, g: number) => x(i) + (g - groups / 2) * thick
+  const bar = (key: string, i: number, g: number, a: number, b: number, fill: string) => <rect key={key} className="bar" x={left(i, g)} width={Math.max(1.5, thick - (groups > 1 ? 1 : 0))} y={Math.min(y(a), y(b))} height={Math.max(1, Math.abs(y(a) - y(b)))} rx={stacked.length ? 0 : Math.min(4, thick / 4)} fill={fill} opacity={i === at ? 1 : 0.5} />
+  const pile = (i: number) => { let up = 0, down = 0; return stacked.map((s) => { const v = s.values[i] ?? 0, a = v < 0 ? down : up; if (v < 0) down += v; else up += v; return v !== 0 && bar(s.name, i, 0, a, a + v, v < 0 && s.below ? s.below : s.color) }) }
+  const runs = (s: ColumnSeries) => s.values.reduce<Point[][]>((r, v, i) => { if (v === null) r.push([]); else r.at(-1)!.push([x(i), y(v)]); return r }, [[]]).filter((r) => r.length > 1)
+  const read = (s: ColumnSeries) => (s.values[at] === null ? '—' : fmt(s.values[at], digits)), name = names[at].full, pill = width(names[at].short) + 6
+  const sums = stacked.length > 1 && stacked.length === series.length && all.every((v) => v >= 0)
+  return (
+    <div className={series.length > 2 ? 'm-day stack' : 'm-day'}>
+      <p className="m-block"><span>{name}</span></p>
+      {sums && <p className="m-total"><b>{fmt(total(at, 1), digits)}</b> {unit}</p>}
+      <ul className="m-read">{series.map((s) => <li key={s.name}><i className={s.dashed ? 'dash' : s.line ? '' : 'box'} style={{ color: s.below && (s.values[at] ?? 0) < 0 ? s.below : s.color }} /><span>{s.name}</span><b>{read(s)}</b>{series.length < 3 && unit}</li>)}</ul>
+      <div ref={ref} style={{ height }} aria-label={label} aria-valuetext={`${name}. ${series.map((s) => `${s.name} ${read(s)} ${unit}`).join(', ')}`} {...pickBy(from, { count, at, wide, page: 5, set: setPin })}>
+        {w > 0 && (
+          <svg width={w} height={height} aria-hidden>
+            <rect className="slot" x={x(at) - slot / 2} width={slot} y={PAD.top - 4} height={base - PAD.top + 4} rx={Math.min(8, slot / 3)} />
+            {ticks.map((t) => <g key={t}><line className="grid" x1={PAD.left} x2={PAD.left + wide} y1={y(t)} y2={y(t)} /><text x={w} y={y(t) + 4} textAnchor="end">{short(t, tickDigits(ticks))}</text></g>)}
+            {limit && <g><line className="limit" x1={PAD.left} x2={PAD.left + wide} y1={y(limit.y)} y2={y(limit.y)} /><text x={PAD.left + 2} y={y(limit.y) - 5}>{limit.label}</text></g>}
+            <g className="draw">
+              {names.map((_, i) => <g key={i}>{pile(i)}{side.map((s, g) => { const v = s.values[i]; return v !== null && bar(s.name, i, g + (stacked.length ? 1 : 0), 0, v, v < 0 && s.below ? s.below : s.color) })}</g>)}
+              {lines.map((s) => <g key={s.name}>{runs(s).map((p) => <path key={p[0][0]} d={curve(p)} fill="none" stroke={s.color} strokeWidth={2.25} strokeDasharray={s.dashed ? '2 5' : undefined} strokeLinejoin="round" strokeLinecap="round" />)}</g>)}
+            </g>
+            {names.map((n, i) => (count - 1 - i) % every === 0 && (
+              <text key={i} className={i === at ? 'on' : undefined} x={Math.max(width(n.short) / 2 - 4, x(i))} y={base + 18} textAnchor="middle">{broken ? n.short.split(/(?<=-)| /).map((part, j) => <tspan key={j} x={x(i)} dy={j && 13}>{part}</tspan>) : n.short}</text>
+            ))}
+            {every > 1 && <g className="time" transform={`translate(${Math.max(pill / 2 + 1, Math.min(w - pill / 2 - 1, x(at)))} 10)`}><rect x={-pill / 2} y={-9} width={pill} height={18} rx={9} /><text y={4} textAnchor="middle">{names[at].short}</text></g>}
+            {lines.map((s) => { const v = s.values[at]; return v !== null && <g key={s.name}><circle className="halo" cx={x(at)} cy={y(v)} r={10} fill={s.color} /><circle className="dot" cx={x(at)} cy={y(v)} r={4.5} fill={s.color} /></g> })}
+          </svg>
+        )}
+      </div>
+    </div>
+  )
 }
 /** Block being read, with the way back to the running one. */
 export const BlockLine = ({ scrub: { at, pinned, setPin } }: { scrub: Scrub }) => (
@@ -144,22 +206,7 @@ export const Hero = ({ label, value, show, snap, unit, line, tools, children }: 
   </section>
 )
 
-const KIND: Record<Finding['kind'], LucideIcon> = { demand: Gauge, price: IndianRupee, low: TrendingDown, spread: Scale, coal: Flame, water: Waves, traders: Users, buyer: ShoppingCart }
-/** What stands out right now, each finding a link to its figures. Closes the hero of a section. */
-export function Brief({ section }: { section: string }) {
-  const block = useBlock()
-  return (
-    <section className="m-brief" aria-label="What stands out">
-      <header><h3>What stands out</h3><a href="#/vidyut" onClick={(e) => { e.preventDefault(); slideTo('#/vidyut') }}><Zap size={14} aria-hidden />Ask Vidyut</a></header>
-      <ul>{brief(section, block).map((f) => {
-        const Icon = KIND[f.kind], elsewhere = f.path.split('/').length === 2 // another section, not a full view of this one
-        return <li key={f.kind}><a href={f.path} className={f.watch ? 'watch' : undefined} onClick={(e) => { if (elsewhere) { e.preventDefault(); slideTo(f.path) } }}><i aria-hidden><Icon size={18} /></i><span><b>{f.head}</b><small>{f.note}</small></span><ChevronRight size={18} aria-hidden /></a></li>
-      })}</ul>
-    </section>
-  )
-}
-
-export type Detail = { id: string; alias?: string[]; title: string; /** Open on Level 1 too. */ free?: boolean; View: (p: { open: string }) => JSX.Element }
+export type Detail = { id: string; alias?: string[]; title: string; /** Open on Level 1 too. */ free?: boolean; /** It locks its own pages on Level 1. */ locks?: boolean; View: (p: { open: string }) => JSX.Element }
 /** Full-screen views of a page. A link such as #/market/traders opens one, and so does a card given `to(id)`. */
 export function useDetails(details: Detail[]) {
   const [id, open] = useLinkedView()
@@ -167,7 +214,7 @@ export function useDetails(details: Detail[]) {
   const it = details.find((d) => id && (d.id === id || d.alias?.includes(id)))
   return {
     to: (d: string) => ({ onOpen: () => open(d), locked: level === 1 && !details.find((x) => x.id === d)?.free }),
-    view: id && it && <Dialog key={id} large title={it.title} onClose={() => open(null)}>{it.free ? <it.View open={id} /> : <LevelTwo title={it.title} view={id}><it.View open={id} /></LevelTwo>}</Dialog>,
+    view: id && it && <Dialog key={id} large title={it.title} onClose={() => open(null)}>{it.free || it.locks ? <it.View open={id} /> : <LevelTwo title={it.title} view={id}><it.View open={id} /></LevelTwo>}</Dialog>,
   }
 }
 
@@ -183,7 +230,7 @@ export const Card = ({ title, unit, onOpen, locked, children, flush }: { title: 
 }
 
 export const StatGrid = ({ items }: { items: Kpi[] }) => (
-  <dl className="m-stats">{items.map((k) => <div key={k.label}><dt>{k.label}</dt><dd><b className={k.tone}>{k.value}</b> {k.unit}</dd>{k.sub && <dd className="note">{k.sub}</dd>}</div>)}</dl>
+  <dl className="m-stats">{items.map((k) => <div key={k.label}><dt>{k.label}</dt><dd><b className={/^[a-z]{2}/i.test(String(k.value)) ? 'words' : k.tone}>{k.value}</b> {k.unit}</dd>{k.sub && <dd className="note">{k.sub}</dd>}</div>)}</dl>
 )
 
 export type BarRow = { label: string; note?: ReactNode; value: number; text: string; color?: string; /** Line on the bar, on the same scale. */ mark?: number }
@@ -274,12 +321,12 @@ const STEP = 12
  * another sort also chooses what to read. Tap a row for every value.
  */
 export function RecordList({ rows, columns, initialSort, onOpen, openLabel, direct }: { rows: object[]; columns: Col[]; initialSort?: Sort; onOpen?: (r: never) => void; openLabel?: string; direct?: boolean }) {
-  const [name, ...rest] = columns
+  const [name, ...rest] = columns.filter((c) => c.label !== '#') // a rank is not a name, and the order of the list says it
   const numbers = rest.filter(isNumber)
   const [sort, setSort] = useState<Sort | undefined>(initialSort)
   const [count, setCount] = useState(STEP)
   const [detail, setDetail] = useState<Row | null>(null)
-  if (!rows.length) return <p className="empty">No results found.</p>
+  if (!rows.length) return <p className="empty">No results found. Pick another date or remove a filter.</p>
   const sorted = sortRows(rows as Row[], sort)
   const shown = numbers.find((c) => c.key === sort?.key) ?? numbers[0]
   const badge = rest.find((c) => c.kind === 'badge')

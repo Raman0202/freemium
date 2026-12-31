@@ -70,7 +70,7 @@ function Parties() {
     <PageBody
       kpis={[
         { label: 'Buyers', value: fmt(t.totals.buyer[1]), sub: `bought ${fmt(t.totals.buyer[0])} MU` }, { label: 'Sellers', value: fmt(t.totals.seller[1]), sub: `sold ${fmt(t.totals.seller[0])} MU` }, { label: 'Largest buyer', value: fmt(pct(t.parties.buyer[0].volume, t.totals.buyer[0]), 1), unit: '%', sub: t.parties.buyer[0].name },
-        { label: 'Largest seller', value: fmt(pct(t.parties.seller[0].volume, t.totals.seller[0]), 1), unit: '%', sub: t.parties.seller[0].name }, { label: 'Banking pairs', value: fmt(t.banking.length), sub: 'since 2018' },
+        { label: 'Largest seller', value: fmt(pct(t.parties.seller[0].volume, t.totals.seller[0]), 1), unit: '%', sub: t.parties.seller[0].name }, { label: 'Banking pairs', value: fmt(t.banking.length) },
       ]}
       top={<SourceTiles slim pick={type} onPick={list ? setType : undefined} items={t.types[side].slice(0, 6).map((k): Tile => ({ id: k.type, label: `${k.type}, ${side}s`, icon: TYPE_LOOK[k.type][0], color: TYPE_LOOK[k.type][1], value: fmt(k.volume), share: pct(k.volume, volume), facts: [[side === 'buyer' ? 'Buyers' : 'Sellers', fmt(k.n), '']] }))} />}
       panes={[{ id: 'table', label: 'List', node: show === 'states' ? (

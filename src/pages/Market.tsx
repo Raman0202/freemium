@@ -1,10 +1,10 @@
 import { useEffect, lazy, Suspense, useState } from 'react'
-import { ArrowLeftRight, ArrowUpToLine, CalendarClock, ChartPie, Clock3, Coins, Gavel, IndianRupee, Link2, Route, Scale, ShoppingCart, Trophy, Users, Zap } from 'lucide-react'
-import { Badge, C, Chart, Facts, FlowChart, FlowMap, InDialogHeader, Legend, MetricStrip, Overview, PageMenu, PLATFORM_COLOR, PlatformTag, RouteList, Segmented, Select, type Metric } from '../components/index.ts'
+import { ArrowLeftRight, ArrowUpToLine, CalendarClock, ChartPie, Clock3, Coins, Gavel, IndianRupee, Link2, Lock, Route, Scale, ShoppingCart, Trophy, Users, Zap } from 'lucide-react'
+import { Badge, C, Chart, Facts, FlowChart, FlowMap, InDialogHeader, Legend, LevelTwo, MetricStrip, Overview, PageMenu, PLATFORM_COLOR, PlatformTag, RouteList, Segmented, Select, SubToggles, type Metric } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import * as m from '../data/market.ts'
 import { fmt, fmtSigned, sum } from '../lib/format.ts'
-import { useFullPage, usePhone } from '../lib/hooks.ts'
+import { useAccount, useFullPage, usePhone } from '../lib/hooks.ts'
 import { SECTIONS } from '../nav.ts'
 import { MAP_REGIONS } from './Atlas.tsx'
 import { MARKET_COLOR } from './Price.tsx'
@@ -41,9 +41,9 @@ export const PriceCurves = ({ data = m.exchangeBlocks, marks, markName }: { /** 
     series={[{ key: 'DAM', name: 'DAM', color: MARKET_COLOR.DAM }, { key: 'RTM', name: 'RTM', color: MARKET_COLOR.RTM }, { key: 'GDAM', name: 'GDAM', color: CURVE_COLOR.GDAM }]} />
 )
 export const EXCHANGE_FACTS = [
-  { icon: ArrowUpToLine, label: 'DAM ceiling blocks', value: fmt(m.exchange.ceilingBlocks), unit: `of ${m.exchange.blocks}`, help: `DAM blocks that cleared at the ${rupee(m.exchange.ceiling)}/MWh ceiling` },
-  { icon: Clock3, label: 'Cheapest 4 hours', value: m.exchange.cheapest, help: `DAM averages ${rupee(m.exchange.cheapestPrice)}/MWh` },
-  { icon: ShoppingCart, label: 'DAM buy bids', value: `${fmt(m.exchange.buyBids / m.exchange.sellBids, 2)}×`, unit: 'sell bids', help: `${fmt(m.exchange.buyBids)} MU of buy bids, ${fmt(m.exchange.sellBids)} MU of sell bids` },
+  { icon: ArrowUpToLine, label: 'DAM ceiling blocks', value: fmt(m.exchange.ceilingBlocks), unit: `of ${m.exchange.blocks}` },
+  { icon: Clock3, label: 'Cheapest 4 hours', value: m.exchange.cheapest },
+  { icon: ShoppingCart, label: 'DAM buy bids', value: `${fmt(m.exchange.buyBids / m.exchange.sellBids, 2)}×`, unit: 'sell bids' },
 ]
 /* ---------- Power flow ---------- */
 const HUBS = m.regionTrade.map((r) => ({ id: r.region, gross: r.sold + r.bought, net: r.bought - r.sold, exchange: r.exchange }))
@@ -53,17 +53,17 @@ export const FlowPanel = ({ top = 5 }: { /** How many routes to list. */ top?: n
   <div className="flow-panel">
     <FlowMap hubs={HUBS} routes={m.corridors} regions={MAP_REGIONS} />
     <div>
-      <p><span>Bilateral flow</span><b>{fmt(m.flow.bilateral)}</b> MU<small>{crossing} crosses regions</small></p>
+      <p><span>Bilateral flow</span><b>{fmt(m.flow.bilateral)}</b> MU<small>{crossing} inter-regional</small></p>
       <h3>Largest routes<small>MU</small></h3>
       <RouteList routes={m.corridors.slice(0, top)} regions={MAP_REGIONS} />
     </div>
   </div>
 )
 export const FLOW_FACTS = [
-  { icon: ArrowLeftRight, label: 'Between regions', value: fmt(m.flow.interRegional), unit: 'MU', help: 'Bilateral energy scheduled between different grid regions' },
-  { icon: Scale, label: 'Exchange trades', value: fmt(m.flow.exchangeLegs), unit: 'MU', help: 'Sold to and bought from IEX, PXIL and HPX by open access parties' },
-  { icon: Trophy, label: 'Largest net buyer', value: TOP_BUYER.id, unit: `${fmtSigned(TOP_BUYER.net, 0)} MU`, help: 'Bought minus sold, exchange trades included' },
-  { icon: Route, label: 'State routes', value: fmt(m.flow.stateRoutes), help: 'Seller state to buyer state routes with bilateral schedules' },
+  { icon: ArrowLeftRight, label: 'Between regions', value: fmt(m.flow.interRegional), unit: 'MU' },
+  { icon: Scale, label: 'Exchange trades', value: fmt(m.flow.exchangeLegs), unit: 'MU' },
+  { icon: Trophy, label: 'Largest net buyer', value: TOP_BUYER.id, unit: `${fmtSigned(TOP_BUYER.net, 0)} MU` },
+  { icon: Route, label: 'State routes', value: fmt(m.flow.stateRoutes) },
 ]
 /* ---------- Top buyers and sellers ---------- */
 const TopParties = lazy(() => import('./TopParties.tsx'))
@@ -91,11 +91,11 @@ export const AuctionPanel = () => (
   </div>
 )
 export const AUCTION_FACTS = [
-  { icon: Gavel, label: 'Since 23 Nov', value: fmt(m.auctions.length), unit: 'auctions', help: m.AUCTION_PERIOD },
+  { icon: Gavel, label: 'Since 23 Nov', value: fmt(m.auctions.length), unit: 'auctions' },
   { icon: Zap, label: 'Allocated', value: fmt(ALLOCATED), unit: 'MW' },
-  { icon: ChartPie, label: 'Fill rate', value: `${fmt((ALLOCATED / REQUIRED) * 100, 1)}%`, help: `Allocated out of ${fmt(REQUIRED)} MW asked for in auctions with a result` },
-  { icon: IndianRupee, label: 'Average price', value: rupee(m.auctionPrice.All, 2), unit: '/kWh', help: 'Accepted price weighted by allocated MW' },
-  { icon: CalendarClock, label: 'Upcoming', value: fmt(m.auctionNotices.length), unit: 'notices', help: 'Exchange auctions with no decision yet' },
+  { icon: ChartPie, label: 'Fill rate', value: `${fmt((ALLOCATED / REQUIRED) * 100, 1)}%` },
+  { icon: IndianRupee, label: 'Average price', value: rupee(m.auctionPrice.All, 2), unit: '/kWh' },
+  { icon: CalendarClock, label: 'Upcoming', value: fmt(m.auctionNotices.length), unit: 'notices' },
 ]
 /* ---------- Traders ---------- */
 export const PRODUCT_COLOR: Record<string, string> = { 'Long Term': C[0], DAM: MARKET_COLOR.DAM, RTM: MARKET_COLOR.RTM, 'Short Term': '#73A1A8', 'Intra State': '#C2557A', TAM: '#8B6FC0', OTC: '#8A6A4F', Other: '#CBD5E1' }
@@ -118,40 +118,54 @@ export const TraderPanel = () => (
   </div>
 )
 export const TRADER_FACTS = [
-  { icon: Zap, label: 'Volume, 12 months', value: fmt(m.traderTotals.volume), unit: 'MU', help: m.TRADER_PERIOD },
-  { icon: IndianRupee, label: 'Average sale price', value: rupee(m.traderTotals.price, 2), unit: '/kWh', help: 'Weighted by volume, filed on 57% of it' },
-  { icon: ChartPie, label: 'Exchange share', value: `${fmt(m.traderTotals.exchangeShare, 1)}%`, help: 'Volume traded on the power exchanges' },
-  { icon: Coins, label: 'Margin earned', value: rupee(m.traderTotals.marginEarned), unit: 'crore', help: `Average ₹${fmt(m.traderTotals.margin, 3)}/kWh, filed on 72% of the volume` },
+  { icon: Zap, label: 'Volume, 12 months', value: fmt(m.traderTotals.volume), unit: 'MU' },
+  { icon: IndianRupee, label: 'Average sale price', value: rupee(m.traderTotals.price, 2), unit: '/kWh' },
+  { icon: ChartPie, label: 'Exchange share', value: `${fmt(m.traderTotals.exchangeShare, 1)}%` },
+  { icon: Coins, label: 'Margin earned', value: rupee(m.traderTotals.marginEarned), unit: 'crore' },
 ]
 /* ---------- Full view: four tabs, each with its pages ---------- */
 const TABS = [
+  { value: 'markets', label: 'Markets', icon: Zap, pages: [['exchange', 'Power Exchange'], ['auctions', 'Reverse Auctions']] },
   { value: 'access', label: 'Open Access', icon: ArrowLeftRight, pages: [['summary', 'Summary'], ['sellers', 'Sellers'], ['buyers', 'Buyers'], ['flow', 'Power Flow'], ['schedules', 'Schedules']] },
   { value: 'traders', label: 'Traders', icon: Users, pages: [['traders', 'Traders'], ['parties', 'Buyers & Sellers'], ['trader', 'Trader Analytics'], ['utilities', 'Utility Analytics']] },
-  { value: 'markets', label: 'Markets', icon: Zap, pages: [['exchange', 'Power Exchange'], ['auctions', 'Reverse Auctions']] },
   { value: 'tracker', label: 'Deal Tracker', icon: Link2, pages: [['deals', 'Deals'], ['patterns', 'Buyer Patterns'], ['prices', 'Seller Prices']] },
 ]
-const tabOf = (id: string) => TABS.find((t) => t.pages.some(([p]) => p === id))!
+/** The pages of Power Exchange, under a toggle of their own, and those of its Forecast. */
+const EXCHANGE = [['exchange', 'Summary'], ['realtime', 'Real Time'], ['forecast', 'Forecast']], FORECAST = [['dam', 'DAM Forecast'], ['rtm', 'RTM Forecast']]
+const has = (pages: string[][], id: string) => pages.some(([p]) => p === id)
+/** The page of a tab that a link id belongs to. */
+const pageOf = (id: string) => (has(EXCHANGE, id) || has(FORECAST, id) ? 'exchange' : id)
+const optionsOf = (pages: string[][]) => pages.map(([value, label]) => ({ value, label }))
+const tabOf = (id: string) => TABS.find((t) => has(t.pages, pageOf(id)))!
 /** The dates that a page's figures cover. */
 export const periodOf = (id: string) => ({ access: m.PERIOD, traders: m.TRADER_PERIOD, markets: id === 'auctions' ? m.AUCTION_PERIOD : m.PERIOD, tracker: m.DEAL_PERIOD }[tabOf(id).value])
 const show = (id: string) => { location.hash = `#/market/${id}` }
 const loadView = () => import('./MarketFull.tsx')
 const View = lazy(loadView)
-/** One page of the full view, under a switch between the pages of its tab. Phones choose from all pages at once. */
+/** One page of the full view, under a switch between the pages of its tab. Phones choose from all pages at once. Level 1 gets the one page it asked for, locked. Its Power Exchange starts on the Price Forecast, which is free. */
 export function MarketFull({ open }: { open: string }) {
-  const phone = usePhone()
-  const [picked, setPicked] = useState(open)
-  const id = phone ? picked : open
+  const phone = usePhone(), linked = useFullPage(), { level } = useAccount() // a dialog keeps its page to itself
+  const [picked, setPicked] = useState(level === 1 && open === 'exchange' ? 'forecast' : open)
+  const asked = linked ? open : picked, id = level === 2 && asked === 'forecast' ? 'dam' : asked // both markets on one page are for Level 1
+  const go = linked ? show : setPicked, page = pageOf(id)
+  const view = <Suspense fallback={<p className="empty">Loading…</p>}><View key={id} id={id} /></Suspense>
+  const exchange = page === 'exchange' && <>
+    <SubToggles open={has(FORECAST, id)}><Segmented label="Price Forecast" value={id} onChange={go} options={optionsOf(FORECAST)} /></SubToggles>
+    <Segmented label="Power Exchange" value={has(FORECAST, id) ? 'forecast' : id} onChange={go} options={optionsOf(EXCHANGE)} />
+  </>
+  const basic = page === 'exchange' && <Segmented label="Power Exchange" value={id === 'forecast' ? id : 'exchange'} onChange={go} options={[{ value: 'forecast', label: 'Price Forecast' }, { value: 'exchange', label: 'Power Exchange', icon: Lock }]} />
   return (
     <>
-      {phone ? <div className="filters"><Select label="Page" value={id} onChange={setPicked} options={TABS.flatMap((t) => t.pages.map(([value, label]) => ({ value, label: `${t.label}: ${label}` })))} /></div>
-        : <InDialogHeader><Segmented variant="pages" label="Pages" value={id} onChange={show} options={tabOf(id).pages.map(([value, label]) => ({ value, label }))} /></InDialogHeader>}
-      <Suspense fallback={<p className="empty">Loading…</p>}><View key={id} id={id} /></Suspense>
+      {level === 1 ? basic && (phone ? <div className="filters">{basic}</div> : <InDialogHeader>{basic}</InDialogHeader>) : phone ? <div className="filters"><Select label="Page" value={page} onChange={go} options={TABS.flatMap((t) => t.pages.map(([value, label]) => ({ value, label: `${t.label}: ${label}` })))} />{exchange}</div>
+        : <InDialogHeader><Segmented variant="pages" label="Pages" value={page} onChange={go} options={optionsOf(tabOf(id).pages)} />{exchange}</InDialogHeader>}
+      {id === 'forecast' ? view : <LevelTwo key={id} title={FULL.titleOf(id) ?? 'Market Monitoring'} view={id}>{view}</LevelTwo>}
     </>
   )
 }
 const FULL = {
   titleOf: (id: string) => SECTIONS.find((s) => s.id === 'market')!.views.find((v) => v.id === id)?.label,
   View: MarketFull,
+  locks: true, free: ['exchange'],
 }
 
 export function MarketMonitoring() {
@@ -159,13 +173,13 @@ export function MarketMonitoring() {
   useEffect(() => { if (page) void loadView() }, [page]) // fetched ahead, so that a full view opens with its content
   return (
     <Overview
-      kpis={<MetricStrip period={m.PERIOD} items={METRICS.map((x, i) => ({ ...x, onMore: () => { location.hash = `#/market/${VIEW_OF[i]}` } }))} />}
+      kpis={<MetricStrip items={METRICS.map((x, i) => ({ ...x, facts: x.tag === 'DAM' ? EXCHANGE_FACTS : undefined, onMore: () => { location.hash = `#/market/${VIEW_OF[i]}` } }))} />}
       full={FULL}
       menu={(open, setOpen) => <PageMenu value={open && tabOf(open).value} onOpen={(t) => setOpen(t && TABS.find((x) => x.value === t)!.pages[0][0])} options={TABS} />}
       columns="1fr 1fr" areas={['exchange buyers', 'auctions traders']}
       panels={[
-        { id: 'exchange', title: 'Power Exchange', node: <><PriceCurves /><Facts items={EXCHANGE_FACTS} /></> },
-        { id: 'buyers', title: 'Top Buyers and Sellers', unit: 'MU', note: m.PERIOD, node: <PartiesPanel /> },
+        { id: 'exchange', title: 'Power Exchange', node: <PriceCurves /> },
+        { id: 'buyers', title: 'Top Buyers and Sellers', unit: 'MU', node: <PartiesPanel /> },
         { id: 'auctions', title: 'Reverse Auctions', node: <><AuctionPanel /><Facts items={AUCTION_FACTS} /></> },
         { id: 'traders', title: 'Traders', node: <><TraderPanel /><Facts items={TRADER_FACTS} /></> },
       ]}
