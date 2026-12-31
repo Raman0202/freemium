@@ -12,7 +12,7 @@ export function AccountPanel({ onGo, section }: Go) {
   const { account, level, save } = useAccount()
   if (!account) return (
     <div className="account">
-      <p>All India Demand Supply is open to everyone. Log in for your Home, markets, price forecast and Vidyut AI.</p>
+      <p>Demand Supply Position is open to everyone. Log in for your Home, markets, price forecast and Vidyut AI.</p>
       <Button variant="primary" onClick={() => onGo('#/login')}>Login</Button>
     </div>
   )

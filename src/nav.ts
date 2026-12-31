@@ -16,7 +16,7 @@ export const MAP_LAYERS: View[] = [
 ]
 
 export const SECTIONS: Section[] = [
-  { id: 'atlas', label: 'All India Demand Supply', short: 'All India', group: 'Demand Supply', icon: MapPinned, deeper: ['Demand, coal, solar, wind, hydro and BESS for every state', 'Every reservoir and coal plant'], views: [
+  { id: 'atlas', label: 'Demand Supply Position', short: 'Demand Supply', group: 'Demand Supply', icon: MapPinned, deeper: ['Demand, coal, solar, wind, hydro and BESS for every state', 'Every reservoir and coal plant'], views: [
     ...MAP_LAYERS.filter((l) => l.id !== 'demand'),
     { id: 'power', label: 'Demand Supply Position', icon: Activity },
     { id: 'regions', label: 'Region wise Position', icon: Map },
@@ -64,7 +64,7 @@ export const PAGES_IN_ORDER = [HOME, ...SECTIONS]
 export const GROUPS = [...new Set(SECTIONS.map((s) => s.group))].map((name) => ({ name, sections: SECTIONS.filter((s) => s.group === name) }))
 /** Sections in the desktop tab bar. Vidyut AI is opened by its floating button instead, and the enterprise products are beside the search. */
 export const TABS = SECTIONS.filter((s) => s.id !== 'vidyut' && !s.enterprise)
-/** Open without a login: All India Demand Supply, and the enterprise pages, which only lead to sales. */
+/** Open without a login: Demand Supply Position, and the enterprise pages, which only lead to sales. */
 export const isPublic = (s: Section) => s.id === 'atlas' || !!s.enterprise
 export const pathOf = (s: Section, v?: View) => (v ? `#/${s.id}/${v.id}` : `#/${s.id}`)
 /** Links to list for a section: its panels, or the page itself when it is a single page. */

@@ -27,6 +27,7 @@ const CHATS: Chat[] = [
 ]
 const REPLY = 'This is a design preview. Vidyut AI is not connected yet, so there is no answer to show.'
 
+const PROMPTS = Object.values(EXAMPLES).map(([first]) => first)
 /** Question typed in the bar on another page. The chat page opens with it. */
 let asked = ''
 
@@ -134,8 +135,18 @@ export function Vidyut({ account }: { account: { initials: string; name: string 
   )
 }
 
-/** Round button in the bottom right corner that opens Vidyut AI from any page. As a `bar` it widens to take a question. */
-export function VidyutButton({ bar }: { bar: boolean }) {
+/** An example question from each topic, one after the other. It holds still under the pointer or the cursor, and for reduced motion. */
+function Prompts() {
+  const [at, setAt] = useState(0), box = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = setInterval(() => { if (!box.current?.closest('form')?.matches(':hover, :focus-within')) setAt((i) => (i + 1) % PROMPTS.length) }, 4000)
+    return () => clearInterval(timer)
+  }, [])
+  return <span ref={box} className="v-prompt" aria-hidden><span key={at}>{PROMPTS[at]}</span></span>
+}
+/** Round button in the bottom right corner that opens Vidyut AI from any page. As a `bar` it widens to take a question; `docked`, that bar is part of a row and not over the page. */
+export function VidyutButton({ bar, docked }: { bar: boolean; docked?: boolean }) {
   const [text, setText] = useState('')
   const ask = (e: FormEvent) => {
     e.preventDefault()
@@ -144,9 +155,11 @@ export function VidyutButton({ bar }: { bar: boolean }) {
   }
   const label = bar && text.trim() ? 'Ask VidyutAI' : 'Open Vidyut AI'
   return (
-    <form className={bar ? 'v-fab bar' : 'v-fab'} onSubmit={ask}>
-      <input value={text} inert={!bar} placeholder="Ask VidyutAI" aria-label="Ask VidyutAI" autoComplete="off" onChange={(e) => setText(e.target.value)} />
-      <button type="submit" aria-label={label} title={label}><Zap size={20} aria-hidden /></button>
+    <form className={docked ? 'v-fab bar docked' : bar ? 'v-fab bar' : 'v-fab'} onSubmit={ask}>
+      {docked && <b className="v-name" aria-hidden><i><Zap size={12} /></i><span>Vidyut AI</span></b>}
+      {docked && !text && <Prompts />}
+      <input value={text} inert={!bar} placeholder={docked ? undefined : 'Ask VidyutAI'} aria-label="Ask VidyutAI" autoComplete="off" onChange={(e) => setText(e.target.value)} />
+      <button type="submit" aria-label={label} title={label}>{docked ? 'Ask' : <Zap size={20} aria-hidden />}</button>
     </form>
   )
 }

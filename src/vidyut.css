@@ -4,7 +4,7 @@
 .app ~ .v-fab { bottom: 3px; } .app ~ .v-fab.bar { bottom: 40px; }
 .v-fab:not(.bar) { animation: v-float 4s ease-in-out infinite; } .app ~ .v-fab:not(.bar) { animation: none; scale: .86; transform-origin: 100% 100%; } .v-fab:not(.bar):is(:hover, :focus-within) { animation-play-state: paused; scale: 1.06; } .v-fab:not(.bar):active { scale: .96; }
 .v-fab button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #22323a; color: #f18e52; transition: width var(--grow) var(--ease), height var(--grow) var(--ease), margin var(--grow) var(--ease); }
-/* On All India Demand Supply it is a glowing bar for a question. On every other page it closes back to the round button. */
+/* On Demand Supply Position it is a glowing bar for a question. On every other page it closes back to the round button. */
 .v-fab.bar { width: clamp(200px, 14vw, 250px); height: 40px; box-shadow: 0 2px 8px rgb(36 73 79 / .1); } .v-fab.bar button { width: 30px; height: 30px; margin: 5px; } .v-fab.bar svg { width: 16px; }
 .v-fab input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--value); font: 500 14px var(--font-sans); opacity: 0; transition: opacity var(--dur) var(--ease), padding var(--grow) var(--ease); } .v-fab.bar input { padding: 0 4px 0 16px; opacity: 1; }
 .v-fab input::placeholder { opacity: 1; color: #b4501d; animation: v-text-glow 2.4s ease-in-out infinite alternate; } @keyframes v-text-glow { from { text-shadow: none; } to { text-shadow: 0 0 6px rgb(241 142 82 / .35); } }
@@ -74,3 +74,10 @@
 :is(.v-fab, .v-side header i, .v-a i, .v-preview > i) svg { fill: currentColor; }
 /* A table's page arrows sit left of the floating button, so both can be clicked */
 .app .page .pager { padding-right: 68px; }
+/* In the row under the top bar: its name, a question to try, and Ask */
+.v-fab.bar.docked { position: relative; right: auto; bottom: auto; flex: none; align-items: center; width: clamp(440px, 31vw, 480px); height: 30px; border-radius: var(--r-md); background: linear-gradient(90deg, #fdeadf, #fff 45%); box-shadow: 0 2px 10px -2px rgb(241 142 82 / .4); }
+.v-name { flex: none; display: flex; align-items: center; gap: 7px; padding-left: 4px; font-size: 13px; font-weight: 600; color: #a5470f; } .v-name i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: #22323a; color: #f18e52; } .v-fab.docked .v-name svg { width: 12px; fill: currentColor; }
+.v-name::after { content: ''; width: 1px; height: 16px; margin-left: 3px; background: var(--primary-soft-border); }
+.v-fab:focus-within .v-prompt { visibility: hidden; } .v-prompt { position: absolute; left: 108px; right: 54px; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; pointer-events: none; font-size: 13px; color: var(--gray-600); } .v-prompt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: v-prompt var(--sheet) var(--ease); } @keyframes v-prompt { from { opacity: 0; translate: 0 10px; } }
+.v-fab.bar.docked input { height: 100%; padding: 0 8px 0 11px; font-size: 13px; } .v-fab.bar.docked button { width: auto; height: 22px; margin: 4px; padding: 0 12px; border-radius: 7px; background: #22323a; font-size: 12px; font-weight: 600; color: #fff; } .v-fab.bar.docked button:hover { background: #b4501d; }
+@media (max-width: 1099px) { .v-name span { display: none; } .v-prompt { left: 48px; } }

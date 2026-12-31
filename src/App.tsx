@@ -1,9 +1,8 @@
 import { Fragment, lazy, Suspense, useEffect, useState, type CSSProperties, type JSX } from 'react'
 import { Bell, House, Lock, Search } from 'lucide-react'
-import { AccountMenu, AccountPanel, Badge, BarEnd, Dialog, DialogTools, IconButton, Logo, SourceStrip } from './components/index.ts'
-import { coalPlants, prices } from './data/index.ts'
+import { AccountMenu, AccountPanel, BarEnd, Dialog, DialogTools, IconButton, Logo, Notifications, SourceStrip, useRead } from './components/index.ts'
 import { initialsOf } from './lib/account.ts'
-import { blockAt, blockTime, fmt } from './lib/format.ts'
+import { blockAt, blockTime } from './lib/format.ts'
 import { UNLOCK, useAccount, useAddress, useFullPage, useHash, useMedia, useNow, usePhone } from './lib/hooks.ts'
 import { aimAt, type Target } from './lib/target.ts'
 import { SCREENS } from './mobile/screens.tsx'
@@ -26,11 +25,6 @@ const SearchPalette = lazy(loadSearch)
 
 const PAGES: Record<string, () => JSX.Element> = { home: HomeLoader, atlas: PowerAtlas, market: MarketMonitoring, bess: Bess, ies: Ies, billing: Billing, epm: Epm }
 
-const peakPrice = Math.max(...prices.DAM.map((p) => p.forecast))
-const ALERTS = [
-  ...(peakPrice >= 8 ? [{ text: `Maximum DAM price forecast: ₹${fmt(peakPrice, 2)}/kWh`, status: 'DAM', path: '#/market/dam' }] : []),
-  ...coalPlants.filter((p) => p.status === 'Critical').map((p) => ({ text: `${p.plant}: ${fmt(p.days, 1)} days of coal stock`, status: 'Critical', path: '#/atlas/plants' })),
-]
 /** The same page on desktop and phone. */
 function VidyutPage() {
   const name = useAccount().account?.name ?? 'Guest'
@@ -63,7 +57,7 @@ export function App() {
   const section = sectionOf(hash), { id } = section
   if (!home && !account && !isPublic(section)) return <GoTo path={`#/login/${hash.replace(/^#\//, '')}`} /> // what follows #/login is where to go next
   // One button for every page, so that it can move between its two forms.
-  return <>{home ? <Landing /> : <Shell />}{(home || (!phone && id !== 'vidyut')) && <VidyutButton bar={!home && id === 'atlas' && !(fullPage && hasView(hash))} />}{unlocking && <Unlock />}</>
+  return <>{home ? <Landing /> : <Shell />}{(home || (!phone && id !== 'vidyut' && id !== 'home')) && <VidyutButton bar={!home && id === 'atlas' && !(fullPage && hasView(hash))} />}{unlocking && <Unlock />}</>
 }
 
 function Shell() {
@@ -71,7 +65,8 @@ function Shell() {
   const phone = usePhone()
   const { account } = useAccount()
   const initials = initialsOf(account?.name ?? 'Guest')
-  const [open, setOpen] = useState<'search' | 'alerts' | 'more' | 'account' | null>(null)
+  const [open, setOpen] = useState<'search' | 'notifications' | 'more' | 'account' | null>(null)
+  const notes = useRead()
   const section = sectionOf(hash)
   const fullPage = useFullPage()
   const menu = fullPage && section.id !== 'vidyut' && section.views.length > 0 // the page fills it, see PageMenu
@@ -97,17 +92,17 @@ function Shell() {
 
   return (
     <>
-      {phone ? <PhoneShell section={section} alerts={ALERTS.length} initials={initials} onOpen={setOpen}>{page}</PhoneShell> : <div className="app">
+      {phone ? <PhoneShell section={section} unread={notes.unread} initials={initials} onOpen={setOpen}>{page}</PhoneShell> : <div className="app">
       <header className="top">
         <a className="brand" href={account ? '#/home' : '#/'} aria-label="GNAi home"><Logo /></a>
         <nav className="sections" aria-label="Sections">{(account ? [HOME, ...TABS] : TABS).map((s) => { const Icon = account || isPublic(s) ? s.icon : Lock; return <a key={s.id} href={pathOf(s)} aria-label={s.label} aria-current={s === section ? 'page' : undefined}><Icon size={15} aria-hidden /><span>{s.label}</span><span className="short">{s.short}</span></a> })}</nav>
         <Clock />
         <nav className="ent" aria-label={ENTERPRISE}>{SECTIONS.filter((s) => s.enterprise).map((s) => <a key={s.id} href={pathOf(s)} aria-current={s === section ? 'page' : undefined} title={`${s.label}: enterprise product, contact sales`}><i><s.icon size={14} aria-hidden /><Lock size={8} strokeWidth={3} aria-label="Locked" /></i>{s.label}</a>)}</nav>
         <IconButton className="search-open" label="Search (Ctrl K)" icon={Search} onPointerEnter={() => void loadSearch()} onClick={() => setOpen('search')} />
-        <IconButton className="bell" label={`Alerts, ${ALERTS.length}`} icon={Bell} onClick={() => setOpen('alerts')}>{ALERTS.length > 0 && <em>{ALERTS.length}</em>}</IconButton>
+        <IconButton className="bell" label={`Notifications, ${notes.unread} unread`} icon={Bell} onClick={() => setOpen('notifications')}>{notes.unread > 0 && <em>{notes.unread}</em>}</IconButton>
         {account ? <AccountMenu section={section.id} /> : <a className="btn btn-primary login" href="#/login">Login</a>}
       </header>
-      <div className="nav-row">{menu ? <div className="nav-bar"><div ref={setTools} className="full-tools" /><div ref={setEnd} className="bar-end" /></div> : <p className="nav-page"><section.icon size={15} aria-hidden />{section.label}</p>}</div>
+      <div className="nav-row">{menu ? <div className="nav-bar"><div ref={setTools} className="full-tools" /><div ref={setEnd} className="bar-end" /></div> : <><p className="nav-page"><section.icon size={15} aria-hidden />{section.label}</p>{section.id === 'home' && <VidyutButton bar docked />}</>}</div>
 
       <main key={section.id} className="page" aria-label={section.label}>
         <BarEnd value={menu && roomy ? end : null}><DialogTools value={menu ? tools : null}>{page}</DialogTools></BarEnd>
@@ -116,9 +111,9 @@ function Shell() {
       </div>}
 
       {open === 'search' && <Suspense fallback={null}><SearchPalette onClose={() => setOpen(null)} onGo={goFromDialog} /></Suspense>}
-      {open === 'alerts' && (
-        <Dialog title="Alerts" onClose={() => setOpen(null)}>
-          <ul className="alerts">{ALERTS.map((a) => <li key={a.text}><button type="button" onClick={() => goFromDialog(a.path)}><span>{a.text}</span><Badge tone={a.status === 'DAM' ? 'warning' : undefined}>{a.status}</Badge></button></li>)}</ul>
+      {open === 'notifications' && (
+        <Dialog side title="Notifications" onClose={() => setOpen(null)}>
+          <Notifications {...notes} onGo={goFromDialog} />
         </Dialog>
       )}
       {open === 'account' && (

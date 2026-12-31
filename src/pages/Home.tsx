@@ -1,6 +1,6 @@
 import { lazy, Suspense, useId, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ExternalLink, Leaf, Lock, Activity, Moon, TriangleAlert, Zap } from 'lucide-react'
-import { Badge, Button, C, Dialog, FilterPlace, IconButton, InDialogHeader, KpiStrip, Panel, PlatformTag, Segmented, type Kpi } from '../components/index.ts'
+import { Badge, Button, C, Dialog, DialogTools, FilterPlace, IconButton, InCardHeader, InDialogHeader, KpiStrip, Panel, PlatformTag, Segmented, type Kpi } from '../components/index.ts'
 import * as d from '../data/index.ts'
 import type { PopupId } from './HomePopups.tsx'
 import type { Side } from '../data/market-details.ts'
@@ -125,8 +125,8 @@ function Exchange({ market, onMarket, onOpen }: { market: Product; onMarket: (p:
 }
 /** Largest buyers to the left and sellers to the right of one middle line. */
 function Sides({ market }: { market: Product }) {
-  const buy = partiesOf(market, 'buyers', 4), sell = partiesOf(market, 'sellers', 4), top = Math.max(...[...buy, ...sell].map((p) => p.energy))
-  const side = (name: string, rows: typeof buy) => <section aria-label={name}><h3>{name}, MU</h3><ul>{rows.map((p) => <li key={p.name}><p title={p.name}>{p.name}</p><b>{fmt(p.energy, p.energy < 10 ? 1 : 0)}</b><div aria-hidden><i style={{ width: `${(p.energy / top) * 100}%` }} /></div></li>)}</ul></section>
+  const buy = partiesOf(market, 'buyers', 5), sell = partiesOf(market, 'sellers', 5), top = Math.max(...[...buy, ...sell].map((p) => p.energy))
+  const side = (name: string, rows: typeof buy) => <section aria-label={name}><h3>{name} <small>MU</small></h3><ul>{rows.map((p) => <li key={p.name}><i style={{ width: `${(p.energy / top) * 100}%` }} aria-hidden /><p title={p.name}>{p.name}</p><b>{fmt(p.energy, p.energy < 10 ? 1 : 0)}</b></li>)}</ul></section>
   return <div className="sides">{side('Buyers', buy)}{side('Sellers', sell)}</div>
 }
 
@@ -151,7 +151,7 @@ function Bilateral() {
   return (
     <div className="home-stack">
       <Tam />
-      <div className="home-row"><p>Reverse auctions</p><Segmented label="Reverse auctions" value={show} onChange={setShow} options={[{ value: 'result', label: 'Result' }, { value: 'notice', label: 'Notice' }]} /></div>
+      <div className="home-row"><p>Reverse auctions</p><InCardHeader><Segmented label="Reverse auctions" value={show} onChange={setShow} options={[{ value: 'result', label: 'Result' }, { value: 'notice', label: 'Notice' }]} /></InCardHeader></div>
       <ul className="home-auctions">{rows.slice(0, 4).map((a) => <AuctionRow key={a.platform + a.no} a={a} />)}</ul>
     </div>
   )
@@ -166,6 +166,16 @@ const Hydro = () => (
   </div>
 )
 
+/** A card with its toggle in its header, beside the button that opens it. */
+function HomePanel({ id, title, onOpen, children }: { id: string; title: string; onOpen: () => void; children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  return (
+    <Panel className={`h-${id}`} title={title} actions={<><div ref={setSlot} className="home-slot" /><IconButton label={`Open ${title}`} icon={ExternalLink} aria-haspopup="dialog" onClick={onOpen} /></>}>
+      <DialogTools value={slot}><FilterPlace value={null}>{children}</FilterPlace></DialogTools>
+    </Panel>
+  )
+}
+
 /** Where a login leads: the day in the power market on one screen. Every card opens the page behind it. */
 export default function Home() {
   const phone = usePhone(), { account, level } = useAccount(), name = account?.name ?? 'Guest'
@@ -173,7 +183,7 @@ export default function Home() {
   const [side, setSide] = useState<Side>('buyer')
   const [popup, setPopup] = useState<PopupId | null>(null)
   const cards: { id: PopupId; title: string; to: string; node: ReactNode }[] = [
-    { id: 'sides', title: `Largest on ${market}`, to: '#/market/buyers', node: <Sides market={market} /> },
+    { id: 'sides', title: `Top ${market} Buyers and Sellers`, to: '#/market/buyers', node: <Sides market={market} /> },
     { id: 'gna', title: 'Top Buyer-Seller', to: '#/market/summary', node: <OpenAccess /> },
     { id: 'drivers', title: 'Change Drivers', to: side === 'buyer' ? '#/market/buyers' : '#/market/sellers', node: <Suspense fallback={wait}><Drivers side={side} onSide={setSide} /></Suspense> },
     { id: 'bilateral', title: 'Bilateral', to: '#/market/auctions', node: <Bilateral /> },
@@ -192,7 +202,7 @@ export default function Home() {
   return <>
     <div className="home">
       {top}
-      <div className="home-grid">{lead}{cards.map((c) => <Panel key={c.id} className={`h-${c.id}`} title={c.title} actions={<IconButton label={`Open ${c.title}`} icon={ExternalLink} aria-haspopup="dialog" onClick={() => setPopup(c.id)} />}><FilterPlace value={null}>{c.node}</FilterPlace></Panel>)}</div>
+      <div className="home-grid">{lead}{cards.map((c) => <HomePanel key={c.id} id={c.id} title={c.title} onOpen={() => setPopup(c.id)}>{c.node}</HomePanel>)}</div>
     </div>
     {dialog}
   </>

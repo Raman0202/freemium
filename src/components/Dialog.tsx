@@ -11,6 +11,11 @@ export function InDialogHeader({ children }: { children: ReactNode }) {
   const tools = useContext(DialogTools)
   return tools && createPortal(children, tools)
 }
+/** The same for a card: its toggle goes to the header that `DialogTools` names, or stays in place without one, as on phones. */
+export function InCardHeader({ children }: { children: ReactNode }) {
+  const tools = useContext(DialogTools)
+  return tools ? createPortal(children, tools) : children
+}
 /** The right end of the second bar, for the date and time block of a full view. Null in a dialog and on narrow screens. */
 export const BarEnd = createContext<HTMLElement | null>(null)
 /** Renders its children there, or else beside the view's own controls. */

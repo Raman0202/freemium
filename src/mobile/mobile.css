@@ -111,7 +111,7 @@
   .dialog.large .dialog .dialog-body { display: block; padding: 6px 16px calc(20px + env(safe-area-inset-bottom)); }
   .dialog.large > .dialog-body { padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); } .large .dialog-body > * { flex: none; } .large .dialog-body > .locked { flex: 1; } .large .dialog-body > .flow { overflow: visible; }
   .flow h3 { font-size: 12px; } .palette footer { display: none; } .hits { max-height: none; } .scopes button { height: 44px; padding: 0 16px; } .hits li[role=option] { height: 48px; }
-  .alerts button { min-height: 56px; font-size: 14px; } .state-view { font-size: 14px; }
+  .state-view { font-size: 14px; }
 }
 /* Phone held sideways: height is scarce, so the frame thins out */
 @media (max-height: 500px) and (pointer: coarse) {

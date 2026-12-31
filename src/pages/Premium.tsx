@@ -90,8 +90,8 @@ const mail = `mailto:${SALES}?subject=GNAi%20enterprise%20enquiry`
 
 /* ---------- Slides ---------- */
 type Slide = { part: string; title: string; lead: string; gets: [icon: LucideIcon, name: string, text: string][]; Scene: () => JSX.Element }
-const MARKET = 'Market Monitoring', INDIA = 'All India Demand Supply'
-/** What Premium gives: Market Monitoring first, then All India Demand Supply. */
+const MARKET = 'Market Monitoring', INDIA = 'Demand Supply Position'
+/** What Premium gives: Market Monitoring first, then Demand Supply Position. */
 const GIVES: Slide[] = [
   { part: MARKET, title: 'Power Exchange and Price Forecast', lead: 'Exchange prices, volumes and bids, with the DAM and RTM forecast.', Scene: PriceScene, gets: [
     [Zap, 'Power Exchange', 'Price, buy bids, sell bids and cleared volume in each time block'],

@@ -22,11 +22,12 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
 
 /* Shell */
 .app { height: 100dvh; display: flex; flex-direction: column; }
-.top { height: 48px; flex: none; border-bottom: 2px solid; border-image: var(--tab-bar) 1; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; }
+.top { height: 48px; flex: none; border-bottom: 1px solid var(--panel-edge); display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; }
 .brand { margin-right: auto; color: #1a2233; text-decoration: none; white-space: nowrap; border-radius: 8px; }
 .logo { display: block; height: 21px; width: auto; }
 /* The pages, after a line that sets them apart from the logo */
 .top > .brand { margin-right: 0; } .sections { flex: none; display: flex; align-items: center; gap: 2px; margin-right: auto; } .sections::before { content: ''; width: 1px; height: 24px; margin: 0 12px 0 8px; background: var(--panel-edge); }
+/* A line between the enterprise products and the search */ .top > .search-open { position: relative; } .top > .search-open::before { content: ""; position: absolute; left: -8px; top: 50%; width: 1px; height: 24px; margin-top: -12px; background: var(--panel-edge); }
 .sections a { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: var(--r-md); font-size: 13px; font-weight: 500; white-space: nowrap; color: var(--gray-600); text-decoration: none; transition: background var(--fast) var(--ease), color var(--fast) var(--ease); } .sections svg { flex: none; } .sections .short { display: none; }
 .sections a + a { position: relative; margin-left: 7px; } .sections a + a::before { content: ''; position: absolute; left: -5px; top: 8px; bottom: 8px; width: 1px; background: var(--panel-edge); }
 .sections a:hover { background: rgb(241 142 82 / .08); } .sections [aria-current] { background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary-soft-border); font-weight: 600; color: #b4562a; }
@@ -66,7 +67,7 @@ kbd { font: 400 10px var(--font-mono); padding: 2px 5px; border-radius: 5px; bac
   .cell { grid-area: auto !important; scroll-snap-align: start; }
 }
 
-/* All India Demand Supply: the map on a dotted grid, between two columns of cards. Each card opens its detail in a popup. */
+/* Demand Supply Position: the map on a dotted grid, between two columns of cards. Each card opens its detail in a popup. */
 /* The cards keep clear of the map at its full size: 82px is the page's header, .875 the map's width to height, 36px the gap to the map. */
 body:has(.atlas) { --side: clamp(340px, (100vw - (100dvh - 110px) * .875) / 2 - 36px, min(24vw + 44px, 460px)); }
 .atlas { position: relative; flex: 1; min-height: 0; display: flex; background: radial-gradient(circle, #c9d3dc 1.1px, transparent 1.6px) center / 22px 22px; }
@@ -323,7 +324,7 @@ em.now { margin-right: 8px; padding: 2px 8px; border-radius: var(--r-full); back
 .when-modes { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 2px; padding: 3px; border-radius: var(--r-lg); background: var(--tbl-head); } .when-modes button { height: 30px; padding: 0 6px; border-radius: 9px; font-size: 12px; font-weight: 500; color: var(--gray-600); } .when-modes button:not(:disabled):hover { color: var(--headline); } .when-modes button[aria-pressed=true] { background: #fff; box-shadow: var(--lift); font-weight: 600; color: var(--teal); }
 .when-blocks footer { display: flex; align-items: center; justify-content: space-between; min-height: 34px; } .when-blocks footer p { font-size: 12px; color: var(--muted); } .when-blocks footer button:not(.btn) { height: 34px; padding: 0 10px; margin-left: -10px; border-radius: 9px; font-weight: 600; color: #9c4417; } .when-blocks footer button:not(.btn):hover { background: var(--primary-soft); } .when-blocks .btn { height: 34px; padding: 0 22px; box-shadow: none; }
 @media (max-width: 767px) { .when-sheet > div { width: auto; padding: 4px 0 0; } .when-days button { height: 44px; } .when-ruler span { height: 36px; } .when-ruler small { padding-block: 6px; } .when-span { gap: 10px; padding: 12px; } .when-parts { gap: 0; } .when-parts small { display: none; } .when-modes { grid: auto / repeat(auto-fit, minmax(96px, 1fr)); } .when-modes button { height: 44px; font-size: 13px; } .when-blocks footer button:not(.btn), .when-blocks .btn { height: 44px; } .when-blocks .btn { padding: 0 32px; } }
-.nav-row { flex: none; display: flex; align-items: center; height: 40px; padding: 0 14px 0 10px; border-bottom: 1px solid var(--hairline); overflow: clip; }
+.nav-row { flex: none; display: flex; align-items: center; height: 40px; padding: 0 14px 0 10px; border-bottom: 2px solid; border-image: var(--tab-bar) 1; overflow: clip; }
 /* A full view as a page gets a row of its own: the section with a cross that goes back to it, then the view's title and controls */
 .nav-row:not(:has(.full-tools)) { height: 36px; padding-left: 16px; } .nav-page { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--teal); } .nav-page svg { color: var(--primary); }
 .nav-bar { flex: 1; min-width: 0; display: flex; align-items: center; height: 100%; }
@@ -631,6 +632,7 @@ td.open { width: 1px; } td.open button { display: grid; place-items: center; wid
 @container stock (max-height: 230px) { .coal .m-plants li { gap: 2px; } }
 @container stock (max-height: 190px) { .coal .m-plants div, .coal > .m-key { display: none; } .halves .m-tanks li > span { min-height: 0; margin-top: 2px; } .halves .m-tanks div { margin-top: 2px; } .coal > .m-dial > div { width: 90px; margin: 0 auto; } .coal .m-dial p b { font-size: 18px; } .coal .m-dial p small { font-size: 10px; } .coal .m-dial dl > div { padding: 1px 0; } }
 @media (min-width: 1100px) and (min-height: 521px) { .overview:has(.halves) { grid-template-rows: minmax(0, 1fr) minmax(266px, 1fr); } }
+/* Where the shares beside it are halves, the lower panel starts level with the line between them */ @media (min-width: 1480px) and (min-height: 800px) { .overview:has(.halves) { grid-template-rows: calc(50% + 14px) minmax(0, 1fr); } }
 .cell:has(.halves) { container-type: inline-size; }
 @container (max-width: 560px) { .halves { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; } .halves > section + section { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--hairline); } }
 /* Demand Supply Position: the day's curve over the sources, whose table takes just the height of its rows (and the two headers) */
@@ -908,8 +910,16 @@ td .tag { min-width: 34px; line-height: 20px; text-align: center; }
 .deal-gaps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 9px 14px; border-radius: var(--r-lg); background: #fdf3e0; color: #8a5a00; } .deal-gaps b { font-weight: 600; } .deal-gaps span { padding: 0 9px; border-radius: var(--r-full); background: #fff; font-size: 12px; font-weight: 500; line-height: 22px; } .deal-gaps.none { background: #e8f5ee; color: #20693f; }
 @media (max-width: 999px) { .detail-cards.detail-cards.detail-cards > .panel.panel { flex-basis: calc(50% - 5.1px); } .detail-cards.detail-cards.detail-cards > .wide.wide { flex-basis: 100%; } .side .kpis:has(> :nth-child(5)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 10px; } .side .table-area :is(th, td) { padding-inline: 3px; } .side .table-area tr > :first-child { padding-left: 10px; } .side .table-area tr > :last-child { padding-right: 10px; } }
 @media (max-width: 767px) { .side .sw-tiles { grid-template-columns: 1fr 1fr; } }
-.alerts li + li { border-top: 1px solid var(--hairline); }
-.alerts button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0 8px; border-radius: var(--r-md); text-align: left; } .alerts button:hover { background: rgb(241 142 82 / .08); }
+/* Notifications: a drawer on the right, each category a short list. Unread ones are tinted, with a dot */
+@media (min-width: 768px) and (min-height: 501px) { .dialog.side:has(.notes) { width: min(460px, calc(100vw - 24px)); } }
+.notes { display: flex; flex-direction: column; gap: 16px; font-variant-numeric: tabular-nums; } .notes small { font-size: 12px; font-weight: 400; color: var(--gray-600); } .notes > .seg button { flex: 1; }
+.notes section { --c: var(--teal); } .notes [data-status] { --c: #d98e1f; } .notes [data-status=Critical] { --c: var(--destructive); }
+.notes section > header { display: flex; align-items: baseline; gap: 8px; padding-bottom: 6px; } .notes h3 { flex: none; font: 600 13px var(--font-sans); letter-spacing: 0; color: var(--teal); } .notes header .badge { margin-left: auto; align-self: center; }
+.notes ul { overflow: hidden; border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--panel-edge); background: #fff; } .notes li + li { border-top: 1px solid var(--hairline); }
+.notes li button { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 9px 14px 9px 28px; text-align: left; color: var(--gray-600); } .notes li b { font-weight: 500; } .notes li strong { font-weight: 600; color: var(--headline); } .notes li small { grid-column: 1 / -1; } .notes li button:hover { background: rgb(241 142 82 / .08); } .notes li button:focus-visible { outline-offset: -2px; }
+.notes [data-unread] { background: color-mix(in srgb, var(--c) 5%, transparent); } .notes [data-unread] b { font-weight: 600; color: var(--headline); } .notes [data-unread]::before { content: ''; position: absolute; left: 12px; top: 15px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.notes-more { display: block; margin: 6px 0 0 auto; padding: 4px 8px; border-radius: 8px; font-size: 12px; font-weight: 600; color: #a5470f; } .notes-more:hover { background: var(--primary-soft); }
+@media (max-width: 767px) { .notes li button { min-height: 56px; } .notes-more { min-height: 44px; } }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tiles div { padding: 10px 12px; border: 1px solid var(--hairline); border-radius: var(--r-lg); } .tiles dt { font-size: 11px; color: var(--muted); } .tiles dd { font-size: 15px; font-weight: 500; color: var(--value); }
 .palette { margin-top: 10dvh; } .palette .dialog-body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }

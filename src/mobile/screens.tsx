@@ -21,7 +21,7 @@ import { DayRing, RingKey } from './ring.tsx'
 const maxAt = (v: number[]) => { const m = Math.max(...v); return { value: m, at: v.indexOf(m) } }
 const whole = (v: number) => fmt(v)
 
-/* ---------- All India Demand Supply ---------- */
+/* ---------- Demand Supply Position ---------- */
 const LAYER_IDS = (Object.keys(LAYERS) as Layer[]).filter((l) => l !== 'demand')
 const ATLAS_DETAILS = [
   ...LAYER_IDS.map((l) => ({ id: l as string, title: `${LAYERS[l].name} (${LAYERS[l].unit})`, View: () => <LayerDetail layer={l} /> })),

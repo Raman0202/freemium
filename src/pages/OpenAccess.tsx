@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { BarList, Segmented } from '../components/index.ts'
+import { BarList, InCardHeader, Segmented } from '../components/index.ts'
 import { access, buyers, sellers, type AccessMarket, type Party } from '../data/market-full.ts'
 import { fmt } from '../lib/format.ts'
 import { usePhone } from '../lib/hooks.ts'
@@ -20,15 +20,15 @@ function TopParties({ market, side }: { market: AccessMarket; side: 'buyers' | '
 
 export default function OpenAccess() {
   const [market, setMarket] = useState<AccessMarket>('GNA')
-  const [side, setSide] = useState<'buyers' | 'sellers'>('buyers')
+  const [side, setSide] = useState<'buyers' | 'sellers'>('buyers'), phone = usePhone()
   return (
     <div className="gna">
       <div className="gna-kinds" role="group" aria-label="Kind of access">{KINDS.map(([id, name, color]) => (
-        <button key={id} type="button" aria-pressed={id === market} style={{ '--c': color } as CSSProperties} onClick={() => setMarket(id)}>
-          <span><b>{id}</b>{name}</span><strong>{fmt(access.sold[id])} <small>MU</small></strong><small>Share {fmt(ofAll(id), 1)}%</small>
+        <button key={id} type="button" title={name} aria-pressed={id === market} style={{ '--c': color } as CSSProperties} onClick={() => setMarket(id)}>
+          <span><b>{id}</b>Share {fmt(ofAll(id), 1)}%</span><strong>{fmt(access.sold[id])} <small>MU</small></strong><i aria-hidden><i style={{ width: `${ofAll(id)}%` }} /></i>
         </button>
       ))}</div>
-      <div className="home-row"><p>Largest {side}</p><Segmented label="Side" value={side} onChange={setSide} options={[{ value: 'buyers', label: 'Buyers' }, { value: 'sellers', label: 'Sellers' }]} /></div>
+      <div className="home-row"><p>Largest {side}</p>{!phone && <small>MU</small>}<InCardHeader><Segmented label="Side" value={side} onChange={setSide} options={[{ value: 'buyers', label: 'Buyers' }, { value: 'sellers', label: 'Sellers' }]} /></InCardHeader></div>
       <TopParties market={market} side={side} />
     </div>
   )
